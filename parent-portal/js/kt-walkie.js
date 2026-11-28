@@ -209,7 +209,77 @@
     if (!t || S.played[t.id]) return;
     S.played[t.id] = 1;
     nativePlay(t);
+    webNote(t);
     S.queue.push(t); next();
+  }
+
+  /* INCOMING-TALK ALERTS (2026-11-28, Anthony: "an alert sent to the phone to ensure user hears it - walkie talkie beep
+     beep sound"). The Android app (vc81) posts its own notification with the beep-beep (KtWalkie.showNote). In a browser,
+     a talk that arrives while this tab is in the background also shows a browser notification - only where the person
+     allowed them (alertsRow asks). The page plays its own radio sound when it can (audio unlocked, sounds on), so the
+     notification is silent then; otherwise the browser's own notification sound plays. Clicking it opens this talk. */
+  function webNote(t) {
+    try {
+      if (S.nativeOn || !d.hidden || !('Notification' in w) || Notification.permission !== 'granted' || !navigator.serviceWorker) return;
+      var from = t.from || T('A colleague');
+      var title = t.emergency ? '🚨 ' + T('{name} · emergency channel').replace('{name}', from) : '📻 ' + T('{name} is talking').replace('{name}', from);
+      var url = '/dashboard.html#walkie' + (t.channel ? '?ch=' + encodeURIComponent(t.channel) : '');
+      navigator.serviceWorker.ready.then(function (reg) {
+        return reg.showNotification(title, { body: (t.label || T('Walkie-talkie')) + ' · ' + T('click to reply'), tag: 'kt-walkie', renotify: true,
+          icon: '/icon-192.png', badge: '/icon-192.png', silent: !!(unlocked() && (soundsOn() || t.emergency)), data: { url: url } });
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  /* ONE "can a talk alert me here?" row (My settings > Walkie-talkie, and once on the Walkie-talkie screen while alerts
+     are off). Android app: notifications on/off for KiddieTrac (askAlerts: the system prompt once, then the app's
+     notification settings) and, in builds that may use it (sideload APK; the Google Play build cannot), the full-screen
+     lock-screen alert. Browser: the notification permission. Resolves to an element, or null when there is nothing to
+     say (no support). onlyIfOff: null when alerts are already on. */
+  function alertsRow(onlyIfOff) {
+    var n = native();
+    function row(ok, html, btnLabel, act) {
+      var el = d.createElement('div'); el.className = 'wt-note wt-alerts' + (ok ? ' ok' : ''); el.setAttribute('data-wt-alertrow', '1');
+      el.innerHTML = html + (btnLabel ? ' <button type="button" class="btn" data-wt-allow style="height:28px;font-size:12.5px;margin-left:6px;">' + esc(btnLabel) + '</button>' : '');
+      var b = el.querySelector('[data-wt-allow]');
+      if (b) b.addEventListener('click', function () {
+        b.disabled = true;
+        Promise.resolve(act()).then(function () {
+          function again() { if (d.hidden) return; d.removeEventListener('visibilitychange', again); alertsRow(false).then(function (x) { if (x && el.parentNode) el.parentNode.replaceChild(x, el); else if (el.parentNode) el.remove(); }); }
+          d.addEventListener('visibilitychange', again); setTimeout(again, 2500);
+        }, function () { b.disabled = false; });
+      });
+      return el;
+    }
+    if (S.nativeOn && n && n.alerts) {
+      return n.alerts().then(function (a) {
+        var on = !!(a && a.notifications && a.channel);
+        if (!on) return row(false, '🔕 ' + esc(T('Notifications are off for KiddieTrac on this phone, so a talk can come in without an alert while the app is closed.')), T('Allow notifications'), function () { return n.askAlerts(); });
+        if (a.fullScreenPossible && !a.fullScreen) return onlyIfOff ? null : row(true, '✅ ' + esc(T('This phone beeps twice and shows who is talking, even when the app is closed.')) + ' ' + esc(T('It can also open full screen over the lock screen.')), T('Allow full screen'), function () { return n.openSettings({ what: 'fullscreen' }); });
+        return onlyIfOff ? null : row(true, '✅ ' + esc(T('This phone beeps twice and shows who is talking, even when the app is closed.')));
+      }).catch(function () { return null; });
+    }
+    if (!('Notification' in w) || !navigator.serviceWorker) return Promise.resolve(null);
+    var p = Notification.permission;
+    if (p === 'granted') return Promise.resolve(onlyIfOff ? null : row(true, '✅ ' + esc(T('Browser alerts are on: you get a notification when someone talks to you while this tab is in the background.'))));
+    if (p === 'denied') return Promise.resolve(row(false, '🔕 ' + esc(T('Browser alerts are blocked for this site. To get them, allow notifications in the browser\'s site settings.'))));
+    return Promise.resolve(row(false, '🔔 ' + esc(T('Get a notification when someone talks to you while this tab is in the background?')), T('Allow browser alerts'), function () { return Notification.requestPermission(); }));
+  }
+  /* The Walkie-talkie screen asks ONCE (per browser / phone) while alerts are off: "Not now" or asking ends it. */
+  var ASKED = 'kt-wt-alerts-asked';
+  function askedAlerts() { try { return w.localStorage.getItem(ASKED) === '1'; } catch (e) { return false; } }
+  function markAsked() { try { w.localStorage.setItem(ASKED, '1'); } catch (e) {} }
+  function screenAlerts(slot) {
+    if (!slot || askedAlerts()) return;
+    alertsRow(true).then(function (el) {
+      if (!el || !slot.isConnected) return;
+      var b = el.querySelector('[data-wt-allow]');
+      if (b) b.addEventListener('click', markAsked);
+      var x = d.createElement('button'); x.type = 'button'; x.className = 'btn'; x.textContent = T('Not now');
+      x.style.cssText = 'height:28px;font-size:12.5px;margin-left:6px;';
+      x.addEventListener('click', function () { markAsked(); el.remove(); });
+      el.appendChild(x);
+      slot.appendChild(el);
+    });
   }
   /* Inside the Android app (3.13.5 / vc81+) the native listener plays it straight away from the ring, without waiting
      for Google's push (which still comes, and is skipped as already played). Older apps: the push plays it. */
@@ -696,6 +766,7 @@
       + '.wt-sec{font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#0E7490;margin:16px 0 8px;}'
       + '.wt-set{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:10px;}.wt-set label{display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:3px;}.wt-set select,.wt-set input[type=text],.wt-set input[type=number]{width:100%;height:30px;border:1px solid #CBD5E1;border-radius:8px;padding:0 8px;font-size:13px;}'
       + '.wt-note{font-size:12.5px;color:#475569;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:8px 10px;margin-top:10px;}'
+      + '.wt-alerts{background:#FFFBEB;border-color:#FDE68A;color:#78350F;}.wt-alerts.ok{background:#F0FDFA;border-color:#99F6E4;color:#134E4A;}'
       + '.wt-links{display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:center;margin:4px 0 8px;font-size:13px;}.wt-links a{color:#0E7490;font-weight:700;text-decoration:none;}.wt-links a:hover{text-decoration:underline;}'
       + '.wt-dndon{font-size:12.5px;font-weight:700;color:#B45309;}.wt-card .wt-links{justify-content:flex-start;margin-top:10px;}';
     d.head.appendChild(s);
@@ -812,7 +883,7 @@
       + '<div class="wt-right"><div class="wt-talk"><div class="wt-head"><span class="wt-tto">' + esc(T('Talking to:')) + '</span><h2 data-wt-title data-no-i18n></h2><button type="button" class="wt-chg" data-wt-change data-kt-iconized="1">' + esc(T('change')) + '</button><span class="wt-state" data-wt-state></span></div>'
       + '<div class="wt-ptt"><button type="button" class="wt-btn kt-ptt-o" data-wt-ptt data-kt-iconized="1" aria-label="' + esc(T('Hold to talk')) + '">' + MIC + '</button>'
       + '<div class="wt-hint">' + esc(T('Hold to talk, let go to finish.')) + (matchMedia('(pointer:fine)').matches ? ' ' + esc(T('On a computer you can hold the spacebar.')) : '') + '</div></div>'
-      + '<div class="wt-links">' + (r.prefs && r.prefs.dnd ? '<span class="wt-dndon">🔕 ' + esc(T('Do not disturb is on')) + '</span>' : '')
+      + '<div data-wt-alerts></div><div class="wt-links">' + (r.prefs && r.prefs.dnd ? '<span class="wt-dndon">🔕 ' + esc(T('Do not disturb is on')) + '</span>' : '')
       + '<a href="' + MY_LINK + '">⚙️ ' + esc(T('My walkie settings')) + '</a>' + (r.can_admin ? '<a href="' + AGENCY_LINK + '">⚙️ ' + esc(T('Agency walkie settings')) + '</a>' : '')
       + '<span class="wt-tip" data-kttip="' + esc(tipNote + ' ' + T('The emergency channel always plays.') + ' ' + T('Talks are kept for') + ' ' + (r.settings.retention_days || 30) + ' ' + T('days, encrypted.')) + '">ⓘ</span></div></div>'
       + '<div class="wt-seg" role="tablist"><button type="button" role="tab" data-seg="list">' + esc(T('Talk to')) + '</button><button type="button" role="tab" data-seg="recent">' + esc(T('Recent talks')) + ' <span class="wt-badge" data-wt-newn hidden></span></button></div>'
@@ -822,6 +893,7 @@
 
     var wrap = body.querySelector('.wt-wrap');
     var title = body.querySelector('[data-wt-title]'), btn = body.querySelector('[data-wt-ptt]'), state = body.querySelector('[data-wt-state]');
+    screenAlerts(body.querySelector('[data-wt-alerts]'));
     var segView = 'list';
     function seg(v) {
       segView = v; wrap.classList.toggle('show-recent', v === 'recent');
@@ -1055,6 +1127,7 @@
       + '</div><div class="wt-note">' + esc(T('A beep when you press to talk, a roger beep when you let go, a chirp when someone starts talking to you and a soft squelch when they finish. The emergency channel always beeps and always plays.'))
       + ' ' + esc(nativeNote) + '</div>'
       + (r.enabled ? '<div class="wt-links"><a href="#walkie">📻 ' + esc(T('Open the Walkie-talkie')) + '</a></div>' : '<div class="wt-note">' + esc(T('The walkie-talkie is switched off for your agency.')) + '</div>');
+    alertsRow(false).then(function (el) { var at = box.querySelector('.wt-note'); if (el && at && box.isConnected && !box.querySelector('[data-wt-alertrow]')) at.parentNode.insertBefore(el, at.nextSibling); });
     var dnd = box.querySelector('[data-wt-dnd]'), dndNote = box.querySelector('[data-wt-dndnote]'), snd = box.querySelector('[data-wt-snd]');
     function showDnd(x) {
       dnd.value = x.dnd ? (x.dnd_until ? 'x' : '0') : 'off';

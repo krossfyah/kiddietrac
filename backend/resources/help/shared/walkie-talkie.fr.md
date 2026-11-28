@@ -96,6 +96,27 @@ Quand une prise de parole arrive, une carte montre qui parle :
 2. Appuyez sur **🎙 Répondre** pour ouvrir le même canal et répondre, ou
 3. Appuyez sur **Busy, can't talk** pour faire savoir que vous avez entendu mais ne pouvez pas parler maintenant.
 
+## Alertes quand l’application est fermée (bip-bip)
+
+Pour ne jamais manquer une prise de parole, celle qui arrive pendant que KiddieTrac est fermé ou en arrière-plan vous
+alerte aussi :
+
+- **Appli Android (3.13.5 et plus) :** une notification « 📻 *nom* parle » avec un **bip-bip** radio et une vibration,
+  visible sur l’écran verrouillé, et la prise de parole joue toute seule à voix haute. Touchez-la (ou **Répondre**) pour
+  ouvrir le walkie-talkie sur cette prise de parole ; **Occupé, je ne peux pas parler** le lui fait savoir. Avec **Sons
+  du walkie** désactivés, elle arrive sans le bip ; avec **Vibration du walkie** désactivée, sans la vibration. Le mode
+  Ne pas déranger (le vôtre dans KiddieTrac ou celui du téléphone) la garde silencieuse, sauf le canal d’urgence. Si les
+  notifications de KiddieTrac sont désactivées sur le téléphone, l’écran du walkie et vos paramètres du walkie affichent
+  **Autoriser les notifications**.
+- **Plein écran sur un téléphone verrouillé :** l’application KiddieTrac téléchargée depuis notre site peut aussi
+  ouvrir un écran plein écran « *nom* parle » par-dessus l’écran verrouillé, avec **Répondre**, **Occupé, je ne peux pas
+  parler** et **Fermer**. Sur Android 14 et plus, appuyez d’abord sur **Autoriser le plein écran** dans vos paramètres du
+  walkie. L’application Google Play ne le fait pas (Google réserve les alertes plein écran aux applications d’appel et
+  de réveil) ; elle affiche la notification à la place.
+- **Navigateur :** quand quelqu’un vous parle pendant que votre onglet KiddieTrac est en arrière-plan, vous recevez une
+  notification du navigateur. Appuyez sur **Autoriser les alertes du navigateur** sur l’écran du walkie ou dans vos
+  paramètres du walkie la première fois.
+
 ## Trouver quelqu’un rapidement
 
 - Tapez dans **Rechercher des canaux et des personnes** en haut de **Parler à** : canaux et noms se filtrent pendant

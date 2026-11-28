@@ -91,6 +91,23 @@ When a talk arrives, a card shows who is talking:
 2. Press **🎙 Reply** to open the same channel and answer, or
 3. Press **Busy, can't talk** to let the speaker know you heard but cannot talk right now.
 
+## Alerts when the app is closed (beep-beep)
+
+So you never miss a talk, a talk that comes in while KiddieTrac is closed or in the background also alerts you:
+
+- **Android app (3.13.5 and later):** a notification says "📻 *name* is talking" with a radio **beep-beep** and a buzz,
+  shows on the lock screen, and the talk plays out loud by itself. Tap it (or **Reply**) to open the Walkie-talkie on
+  that talk; **Busy, can't talk** tells them. With **Walkie sounds** off it comes without the beep; with **Walkie
+  vibration** off, without the buzz. Do not disturb (yours in KiddieTrac, or the phone's) keeps it quiet, except the
+  emergency channel. If KiddieTrac's notifications are off on the phone, the walkie screen and your walkie settings
+  show **Allow notifications**.
+- **Full screen on a locked phone:** the KiddieTrac app downloaded from our website can also open a full-screen "*name*
+  is talking" screen over the lock screen, with **Reply**, **Busy, can't talk** and **Close**. On Android 14 and later,
+  press **Allow full screen** in your walkie settings first. The Google Play app does not do this (Google keeps full
+  screen alerts for phone-call and alarm apps); it shows the notification instead.
+- **Browser:** when someone talks to you while your KiddieTrac tab is in the background, you get a browser
+  notification. Press **Allow browser alerts** on the walkie screen or in your walkie settings the first time.
+
 ## Finding someone quickly
 
 - Type in **Search channels and people** at the top of **Talk to**: channels and names filter as you type.

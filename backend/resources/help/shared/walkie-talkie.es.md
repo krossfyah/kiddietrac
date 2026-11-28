@@ -90,6 +90,27 @@ Cuando llega una intervención, una tarjeta muestra quién habla:
 2. Pulse **🎙 Responder** para abrir el mismo canal y contestar, o
 3. Pulse **Busy, can't talk** para avisar que oyó pero no puede hablar ahora.
 
+## Alertas con la app cerrada (bip-bip)
+
+Para que nunca se pierda una intervención, la que llega mientras KiddieTrac está cerrado o en segundo plano también le
+avisa:
+
+- **App de Android (3.13.5 o posterior):** una notificación dice «📻 *nombre* está hablando» con un **bip-bip** de radio
+  y una vibración, se ve en la pantalla de bloqueo y la intervención se reproduce sola en voz alta. Tóquela (o
+  **Responder**) para abrir el walkie-talkie en esa intervención; **Ocupado, no puedo hablar** se lo hace saber. Con
+  **Sonidos del walkie** apagados llega sin el bip; con **Vibración del walkie** apagada, sin la vibración. No molestar
+  (el suyo en KiddieTrac o el del teléfono) la mantiene en silencio, salvo el canal de emergencia. Si las notificaciones
+  de KiddieTrac están apagadas en el teléfono, la pantalla del walkie y sus ajustes del walkie muestran **Permitir
+  notificaciones**.
+- **Pantalla completa con el teléfono bloqueado:** la app de KiddieTrac descargada de nuestro sitio web también puede
+  abrir una pantalla completa «*nombre* está hablando» sobre la pantalla de bloqueo, con **Responder**, **Ocupado, no
+  puedo hablar** y **Cerrar**. En Android 14 o posterior, pulse primero **Permitir pantalla completa** en sus ajustes del
+  walkie. La app de Google Play no lo hace (Google reserva las alertas a pantalla completa para apps de llamadas y de
+  alarma); muestra la notificación en su lugar.
+- **Navegador:** cuando alguien le habla mientras su pestaña de KiddieTrac está en segundo plano, recibe una
+  notificación del navegador. Pulse **Permitir alertas del navegador** en la pantalla del walkie o en sus ajustes del
+  walkie la primera vez.
+
 ## Encontrar a alguien rápido
 
 - Escriba en **Buscar canales y personas** arriba de **Hablar con**: los canales y nombres se filtran al escribir.

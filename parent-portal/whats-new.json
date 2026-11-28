@@ -2,6 +2,26 @@
     "updated": "2026-11-28",
     "entries": [
         {
+            "type": "new",
+            "date": "2026-11-28",
+            "icon": "📻",
+            "title": "Walkie-talkie alerts you, even with the app closed",
+            "body": "When someone talks to you on the walkie-talkie, your Android phone now beeps twice, buzzes and shows \"📻 name is talking\" on the lock screen, and the talk plays by itself. Tap it to answer. In a browser, a talk that comes in while your KiddieTrac tab is in the background shows a notification. Your walkie sounds, vibration and Do not disturb settings still apply.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ],
+            "title_fr": "Le walkie-talkie vous alerte, même application fermée",
+            "body_fr": "Quand quelqu’un vous parle au walkie-talkie, votre téléphone Android émet maintenant deux bips, vibre et affiche « 📻 nom parle » sur l’écran verrouillé, et la prise de parole joue toute seule. Touchez la notification pour répondre. Dans un navigateur, une prise de parole qui arrive pendant que votre onglet KiddieTrac est en arrière-plan affiche une notification. Vos réglages de sons, de vibration et Ne pas déranger du walkie s’appliquent toujours.",
+            "title_es": "El walkie-talkie le avisa, incluso con la app cerrada",
+            "body_es": "Cuando alguien le habla por el walkie-talkie, su teléfono Android ahora suena dos veces, vibra y muestra «📻 nombre está hablando» en la pantalla de bloqueo, y la intervención se reproduce sola. Tóquela para responder. En un navegador, una intervención que llega mientras su pestaña de KiddieTrac está en segundo plano muestra una notificación. Sus ajustes de sonidos, vibración y No molestar del walkie se siguen aplicando.",
+            "title_hi": "वॉकी-टॉकी अब ऐप बंद होने पर भी अलर्ट करता है",
+            "body_hi": "जब कोई वॉकी-टॉकी पर आपसे बात करता है, तो आपका Android फ़ोन अब दो बार बीप करता है, वाइब्रेट करता है और लॉक स्क्रीन पर \"📻 नाम बात कर रहे हैं\" दिखाता है, और बात अपने-आप चलती है। जवाब देने के लिए इसे टैप करें। ब्राउज़र में, KiddieTrac टैब बैकग्राउंड में होने पर आने वाली बात एक सूचना दिखाती है। आपकी वॉकी की आवाज़, वाइब्रेशन और Do not disturb सेटिंग्स पहले की तरह लागू रहती हैं।"
+        },
+        {
             "type": "improved",
             "date": "2026-11-27",
             "icon": "🛡️",
