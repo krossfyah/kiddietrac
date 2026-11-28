@@ -74,7 +74,7 @@ final class LedgerController extends Controller
         DB::table('external_invoices')->where('family_id', $familyId)
             ->orderBy('issued_at')
             ->select('id', 'number', 'issued_at', 'due_at', 'total', 'amount_paid',
-                     'balance_due', 'status', 'description', 'external_updated_at')
+                     'balance_due', 'status', 'description', 'external_updated_at', 'pdf_url')
             ->get()->each(function ($inv) use ($entries, $internalNumbers) {
                 // A void invoice is not money owed and never was.
                 if (in_array(strtolower((string) $inv->status), ['void', 'cancelled', 'voided'], true)) {
@@ -96,6 +96,13 @@ final class LedgerController extends Controller
                     // Deliberately null: the per-invoice PDF and email actions are routes
                     // over OUR invoices table, and would 404 for one of these.
                     'invoice_id' => null,
+                    /* Its own actions instead (2026-11-28, "trying to view invoices doesn't appear to be
+                       working"): these rows had none, so an iLearn family could not open a single invoice
+                       from the ledger. /invoices/external/{id}/document (has_doc) or /pdf, and
+                       /parent/external-invoices/{id}/email - each checks the caller is this family's
+                       guardian. The source's signed link itself never leaves the server. */
+                    'external_invoice_id' => (int) $inv->id,
+                    'external_has_doc' => ! empty($inv->pdf_url),
                     'reference' => $inv->number,
                     'description' => 'Invoice ' . $inv->number
                         . ($inv->description ? ' — ' . $inv->description : ''),

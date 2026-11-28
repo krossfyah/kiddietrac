@@ -426,12 +426,19 @@ class AccountLedgerController extends Controller
            payment row has already been counted. */
         $settledByInvoice = [];
 
+        /* NO DOCUMENT LINKS IN THIS RESPONSE (2026-11-28, Anthony: "account ledgers and trying to view invoices
+           doesn't appear to be working"). Rows used to carry doc_url = the raw signed iLearn link, and the screen
+           opened it in the portal's document viewer. iLearn answers with X-Frame-Options: SAMEORIGIN and
+           frame-ancestors 'self', so the viewer showed a blank "refused to connect" page; and the link is
+           self-authenticating and permanent, which InvoiceController::externalDocument exists to keep on this
+           server. Rows now say has_doc + source + entity_id, and the screen fetches /invoices/{id}/pdf or
+           /invoices/external/{id}/document with the caller's token. */
         $invoiceRows = [];
         foreach (DB::table('invoices')->whereIn('family_id', $famIds)
             ->get(['id', 'invoice_number', 'issued_at', 'due_at', 'total', 'amount_paid',
                    'balance_due', 'status', 'pdf_url']) as $r) {
             $invoiceRows[] = ['row' => $r, 'label' => 'Invoice ' . $r->invoice_number,
-                'ref' => $r->invoice_number, 'doc' => $r->pdf_url,
+                'ref' => $r->invoice_number, 'doc' => true,
                 'source' => 'native_invoice', 'entity_id' => (int) $r->id];
         }
         foreach (DB::table('external_invoices')->whereIn('family_id', $famIds)
@@ -441,7 +448,7 @@ class AccountLedgerController extends Controller
                        ? '(SELECT n.invoice_number FROM invoices n WHERE n.id = external_invoices.applied_to_invoice_id) AS applied_to'
                        : 'NULL AS applied_to')]) as $r) {
             $invoiceRows[] = ['row' => $r, 'label' => trim(($r->source_label ?: 'External') . ' invoice ' . $r->number),
-                'ref' => $r->number, 'doc' => $r->pdf_url,
+                'ref' => $r->number, 'doc' => ! empty($r->pdf_url),
                 'source' => 'external_invoice', 'entity_id' => (int) $r->id];
         }
 
@@ -459,7 +466,7 @@ class AccountLedgerController extends Controller
                     'date' => $r->issued_at, 'kind' => 'void', 'direction' => 'owed',
                     'reference' => $iv['ref'], 'description' => $iv['label'] . ' — voided',
                     'status' => $status, 'debit' => 0.0, 'credit' => 0.0,
-                    'original' => $total, 'voided' => true, 'doc_url' => $iv['doc'],
+                    'original' => $total, 'voided' => true, 'has_doc' => $iv['doc'],
                     'source' => $iv['source'], 'entity_id' => $iv['entity_id'],
                     /* A partner's receipt shell (2026-11-02): its money was applied to our own invoice, which the
                        family actually paid - say where it went rather than "voided". */
@@ -476,7 +483,7 @@ class AccountLedgerController extends Controller
                 'date' => $r->issued_at, 'kind' => 'invoice', 'direction' => 'owed',
                 'reference' => $iv['ref'], 'description' => $iv['label'],
                 'status' => $status, 'debit' => $total, 'credit' => 0.0,
-                'due_at' => $r->due_at ?? null, 'outstanding' => $due, 'doc_url' => $iv['doc'],
+                'due_at' => $r->due_at ?? null, 'outstanding' => $due, 'has_doc' => $iv['doc'],
                 'source' => $iv['source'], 'entity_id' => $iv['entity_id'],
                 'note' => trim((string) ($r->description ?? '')) ?: null,
             ];
@@ -541,7 +548,8 @@ class AccountLedgerController extends Controller
                     'reference' => $iv['ref'], 'description' => $iv['label'],
                     'issued_at' => $r->issued_at, 'due_at' => $r->due_at ?? null,
                     'total' => $total, 'outstanding' => $due, 'status' => $status,
-                    'days_overdue' => $late, 'doc_url' => $iv['doc'],
+                    'days_overdue' => $late, 'has_doc' => $iv['doc'],
+                    'source' => $iv['source'], 'entity_id' => $iv['entity_id'],
                 ];
             }
         }
@@ -677,7 +685,7 @@ class AccountLedgerController extends Controller
                 $invoice = [
                     'kind' => 'native', 'id' => (int) $r->invoice_id,
                     'number' => (string) $r->invoice_number,
-                    'doc_url' => $r->invoice_pdf_url ?: null,
+                    'has_doc' => true,
                     'differs' => abs((float) $r->invoice_total - (float) $r->amount) >= 0.005,
                     'matched_by' => 'raised here',
                 ];
@@ -689,7 +697,7 @@ class AccountLedgerController extends Controller
                     $invoice = [
                         'kind' => 'external', 'id' => (int) $hit->id,
                         'number' => (string) ($hit->number ?: ('#' . $hit->id)),
-                        'doc_url' => $hit->pdf_url ?: null,
+                        'has_doc' => ! empty($hit->pdf_url),
                         'differs' => abs((float) $hit->total - (float) $r->amount) >= 0.005,
                         'matched_by' => 'due date',
                     ];

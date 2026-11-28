@@ -1300,37 +1300,29 @@
 
   /* WHAT A ROW CAN ACTUALLY DO.
 
-     Offered only where the document is genuinely reachable, which is not uniform:
+     Every invoice row - open, history and coming up - gets the same three actions, and
+     every one fetches the document from OUR server with the caller's token:
 
-       external invoice  a SIGNED doc_url on the source host, no auth header needed —
-                         the common case here, and it works today
-       native invoice    /parent/invoices/{id}/pdf answers 403 to an agency admin
-       payee invoice     needs a route this screen cannot reach yet
-       payslip           only a self-only /me/ route exists; no stored file
+       native invoice    /invoices/{id}/pdf (staff, centre-scoped). /parent/invoices/…
+                         answers 403 to an agency admin, which is why these rows used
+                         to have no buttons at all.
+       external invoice  /invoices/external/{id}/document (view) and …/pdf (download).
+
+     Not the source's own link (2026-11-28, Anthony: "account ledgers and trying to view
+     invoices doesn't appear to be working"). Rows used to open iLearn's signed URL in the
+     portal's document viewer; iLearn sends X-Frame-Options: SAMEORIGIN and
+     frame-ancestors 'self', so the viewer showed a blank "refused to connect" page. The
+     API no longer sends that link at all (AccountLedgerController: has_doc + source +
+     entity_id).
 
      A row with nothing reachable gets NO buttons rather than one that fails — the
-     lesson from the Void button that sat on paid invoices. And there is deliberately
-     no separate Download: the signed URL is cross-origin, so the download attribute is
-     ignored and fetch() is blocked by CORS; it could only ever open the same tab View
-     opens while promising something else. The PDF viewer it opens into has its own
-     download button.
+     lesson from the Void button that sat on paid invoices. Payee invoices and payslips
+     still have no route this screen can reach.
 
      Plain buttons in the LAST cell — kt-row-actions.js collapses them into the house
      kebab by itself. */
-  /* The URL is signed and belongs to the source host — opened verbatim. Rewriting a
-     signed URL's host is how every form download here once 404'd. */
   function bindDocButtons(root) {
-    root.querySelectorAll('.al-doc').forEach(function (b) {
-      if (b.dataset.bound) { return; }
-      b.dataset.bound = '1';
-      b.addEventListener('click', function () {
-        if (window.KT && KT.openFile) { KT.openFile(b.getAttribute('data-url'), { title: b.getAttribute('data-title') || b.textContent.trim() || 'Document', label: 'Document' }); return; }
-        var w = window.open(b.getAttribute('data-url'), '_blank', 'noopener');
-        if (!w && Dom.toast) { Dom.toast('Your browser blocked the pop-up — allow pop-ups for this site.', 'error'); }
-      });
-    });
-
-    /* The scheduled rows' invoice actions. Same bound-flag guard: this screen repaints
+    /* The invoice actions. Same bound-flag guard: this screen repaints
        on every filter chip and every account, so an unguarded listener would be added
        again each pass and fire N times on the Nth click. */
     root.querySelectorAll('.al-inv').forEach(function (b) {
@@ -1340,8 +1332,8 @@
     });
   }
 
-  /** Fetch an invoice document with the caller's token. */
-  function invoiceBlob(kind, id) {
+  /** Fetch an invoice document with the caller's token. `act` 'save' wants the PDF. */
+  function invoiceBlob(kind, id, act) {
     var t = '';
     try { t = sessionStorage.getItem('kt_token') || localStorage.getItem('kt_token') || ''; } catch (e) {}
     var base = (window.KT && KT.API_BASE) || (window.KT_CONFIG && KT_CONFIG.apiBase)
@@ -1351,9 +1343,11 @@
        it somebody who works in two agencies gets a 403 on the one they are not in. */
     try { var aid = sessionStorage.getItem('kt_active_agency_id'); if (aid) { h['X-Active-Agency-Id'] = aid; } } catch (e) {}
 
+    /* Staff routes. The external document is the source's own invoice (HTML, self-
+       contained) for reading; a download is the PDF made from it. */
     var path = kind === 'external'
-      ? '/invoices/external/' + id + '/document'
-      : '/parent/invoices/' + id + '/pdf';
+      ? '/invoices/external/' + id + (act === 'save' ? '/pdf' : '/document')
+      : '/invoices/' + id + '/pdf';
 
     return fetch(base + path, { headers: h }).then(function (r) {
       if (r.ok) { return r.blob(); }
@@ -1401,14 +1395,16 @@
     }
 
     b.disabled = true; b.textContent = 'Opening…';
-    invoiceBlob(kind, id).then(function (blob) {
+    var num = b.getAttribute('data-inv-num') || id;
+    invoiceBlob(kind, id, act).then(function (blob) {
       var url = URL.createObjectURL(blob);
+      var html = /html/i.test(blob.type || '');
       if (act === 'save') {
         var a = document.createElement('a');
-        a.href = url; a.download = 'invoice-' + id + '.pdf';
+        a.href = url; a.download = 'invoice-' + num + '.pdf';
         a.click();
       } else if (window.KT && KT.openFile) {
-        KT.openFile(blob, { title: 'Invoice ' + id, filename: 'invoice-' + id + '.pdf', label: 'Invoice' });
+        KT.openFile(blob, { title: 'Invoice ' + num, filename: 'invoice-' + num + (html ? '.html' : '.pdf'), label: 'Invoice' });
       } else {
         var w = window.open(url, '_blank');
         if (!w) { say('Your browser blocked the pop-up — allow pop-ups for this site.', 'error'); }
@@ -1429,21 +1425,23 @@
      into the portal's own kebab. Labels dodge view/open/preview/details/search/manage,
      each of which kt-icon-buttons.js would replace with a bare glyph. */
   function upActions(iv) {
-    if (!iv) { return ''; }
-    var a = 'data-inv-kind="' + esc(iv.kind) + '" data-inv-id="' + iv.id + '"';
+    if (!iv || !iv.id || iv.has_doc === false) { return ''; }
+    var a = 'data-inv-kind="' + esc(iv.kind) + '" data-inv-id="' + esc(String(iv.id)) + '"'
+      + (iv.number ? ' data-inv-num="' + esc(String(iv.number)) + '"' : '');
     return '<button type="button" class="al-inv" data-inv-act="open" ' + a + '>📄 Invoice document</button>'
       + '<button type="button" class="al-inv" data-inv-act="save" ' + a + '>⬇ Download invoice</button>'
-      + '<button type="button" class="al-inv" data-inv-act="email" ' + a + '>✉️ Email invoice</button>';
+      + (iv.voided ? '' : '<button type="button" class="al-inv" data-inv-act="email" ' + a + '>✉️ Email invoice</button>');
   }
 
+  /* An open item or a history row: the same actions as a coming-up row, keyed by the
+     invoice behind it. "Invoice document", not "View document": kt-icon-buttons rewrites
+     /\bview\b/ to 'ℹ️', and inside a kebab a button whose text became a bare glyph
+     renders as a blank menu row. */
   function rowActions(e) {
-    if (!e.doc_url) { return ''; }
-
-    /* "Invoice document", not "View document": kt-icon-buttons rewrites /\bview\b/
-       to 'ℹ️', and inside a kebab a button whose text became a bare glyph renders as a
-       blank menu row. */
-    return '<button type="button" class="al-doc" data-url="' + esc(e.doc_url)
-      + '" title="Open the invoice document">📄 Invoice document</button>';
+    if (!e || !e.has_doc || !e.entity_id) { return ''; }
+    var kind = e.source === 'native_invoice' ? 'native' : (e.source === 'external_invoice' ? 'external' : '');
+    if (!kind) { return ''; }
+    return upActions({ kind: kind, id: e.entity_id, number: e.reference, voided: e.kind === 'void' });   // a voided invoice is not sent to anyone
   }
 
   /* History is redrawn on its own so the filter does not rebuild the charts —

@@ -143,15 +143,46 @@
       : t === 'refund' ? { icon: '↩️', bg: '#FEF3C7', fg: '#B45309' }
       : { icon: '🧾', bg: '#EFF6FF', fg: '#1D4ED8' };
   }
+  /* The key the three invoice actions carry: our invoice's id, or "x<id>" for an invoice that
+     came from the billing integration (iLearn), which has its own document routes (2026-11-28). */
+  function ldInvKey(row) {
+    if (!row || row.type !== 'invoice') return null;
+    if (row.invoice_id) return String(row.invoice_id);
+    if (row.external_invoice_id) return 'x' + row.external_invoice_id + (row.external_has_doc ? '' : 'p');
+    return null;
+  }
+  // An imported invoice: the source's own document (HTML) when there is one, else the PDF made here.
+  async function ldOpenExternal(key) {
+    var id = String(key).replace(/^x/, '').replace(/p$/, '');
+    var paths = /p$/.test(key) ? ['/pdf'] : ['/document', '/pdf'];
+    var h = { Authorization: 'Bearer ' + (sessionStorage.getItem('kt_token') || localStorage.getItem('kt_token') || '') };
+    try { var aid = sessionStorage.getItem('kt_active_agency_id'); if (aid) h['X-Active-Agency-Id'] = aid; } catch (e) {}
+    var last = '';
+    for (var i = 0; i < paths.length; i++) {
+      try {
+        var r = await fetch(apiBase() + '/invoices/external/' + id + paths[i], { headers: h });
+        if (r.ok) {
+          var blob = await r.blob();
+          if (window.KT && KT.openFile) { KT.openFile(blob, { title: 'Invoice', filename: 'Invoice-' + id + (/html/i.test(blob.type) ? '.html' : '.pdf'), label: 'Invoice' }); }
+          else { window.open(URL.createObjectURL(blob), '_blank'); }
+          return;
+        }
+        last = ((await r.json().catch(function () { return {}; })) || {}).message || ('The invoice could not be opened (' + r.status + ').');
+        if (r.status !== 404 && r.status !== 502) break;   // 410 = deleted at source, 403 = not yours: the PDF would say the same
+      } catch (e) { last = (e && e.message) || ''; }
+    }
+    if (window.KT && KT.toast) KT.toast('⚠️', 'Could not open the invoice', last || 'Please try again.', '#DC2626');
+  }
+
   function ldTxnCard(row) {
     var m = ldTypeMeta(row.type);
-    var isInv = row.type === 'invoice' && row.invoice_id;
+    var isInv = ldInvKey(row);
     var amt = row.debit > 0 ? '−' + fmtMoney(row.debit) : (row.credit > 0 ? '+' + fmtMoney(row.credit) : fmtMoney(0));
     var amtColor = row.debit > 0 ? '#B91C1C' : (row.credit > 0 ? '#047857' : '#64748B');
     var late = row.days_late > 0 ? ' <span style="display:inline-block;margin-left:6px;padding:1px 8px;border-radius:10px;background:#FEE2E2;color:#B91C1C;font-size:10.5px;font-weight:800;white-space:nowrap;">' + row.days_late + ' day' + (row.days_late === 1 ? '' : 's') + ' late</span>' : '';
     // #34 — invoice rows carry the three per-invoice actions as a PURE last-child
     // bar so kt-row-actions collapses them into the standard ⋮ kebab.
-    var actionBar = isInv ? '<div style="flex:0 0 auto;display:flex;align-items:center;">' + ldActionButtons(row.invoice_id) + '</div>' : '';
+    var actionBar = isInv ? '<div style="flex:0 0 auto;display:flex;align-items:center;">' + ldActionButtons(isInv) + '</div>' : '';
     return '<div class="kt-ldx" style="display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #EDF1F6;border-radius:14px;padding:12px 10px 12px 13px;margin-bottom:9px;box-shadow:0 1px 4px rgba(15,23,42,.05);">'
       + '<span style="flex:0 0 auto;width:40px;height:40px;border-radius:50%;background:' + m.bg + ';color:' + m.fg + ';display:flex;align-items:center;justify-content:center;font-size:19px;">' + m.icon + '</span>'
       + '<div style="flex:1;min-width:0;">'
@@ -179,7 +210,8 @@
 
   async function ldEmailInvoice(invId) {
     try {
-      var r = await Api.post('/parent/invoices/' + invId + '/email', {});
+      var xid = /^x/.test(String(invId)) ? String(invId).replace(/^x/, '').replace(/p$/, '') : null;
+      var r = await Api.post(xid ? '/parent/external-invoices/' + xid + '/email' : '/parent/invoices/' + invId + '/email', {});
       if (window.KT && KT.toast) KT.toast('✉️', 'Invoice emailed', 'Sent to ' + (r.email || 'your email') + '.', '#16A34A');
     } catch (e) {
       if (window.KT && KT.toast) KT.toast('⚠️', 'Could not email invoice', (e && e.message) || 'Please try again.', '#DC2626');
@@ -238,14 +270,14 @@
                 <th style="text-align:right;white-space:nowrap;">Balance</th>
                 <th style="width:1%;"></th>
               </tr></thead>
-              <tbody>${rows.map(row => { const _inv = row.type === 'invoice' && row.invoice_id; return `<tr style="vertical-align:middle;">
+              <tbody>${rows.map(row => { const _inv = ldInvKey(row); return `<tr style="vertical-align:middle;">
                 <td style="white-space:nowrap;vertical-align:middle;">${fmtDate(row.date)}</td>
                 <td style="text-transform:capitalize;vertical-align:middle;">${esc(row.type)}</td>
                 <td style="vertical-align:middle;">${esc(row.description)}${row.days_late > 0 ? ' <span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:10px;background:#FEE2E2;color:#B91C1C;font-size:11px;font-weight:700;white-space:nowrap;">' + row.days_late + ' day' + (row.days_late === 1 ? '' : 's') + ' late</span>' : ''}</td>
                 <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:middle;color:${row.debit > 0 ? '#B91C1C' : '#94A3B8'};">${row.debit ? fmtMoney(row.debit) : ''}</td>
                 <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:middle;color:${row.credit > 0 ? '#047857' : '#94A3B8'};">${row.credit ? fmtMoney(row.credit) : ''}</td>
                 <td style="text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:middle;font-weight:700;">${fmtMoney(row.running_balance)}</td>
-                <td style="white-space:nowrap;vertical-align:middle;text-align:right;padding-right:10px;">${_inv ? ldActionButtons(row.invoice_id) : ''}</td>
+                <td style="white-space:nowrap;vertical-align:middle;text-align:right;padding-right:10px;">${_inv ? ldActionButtons(_inv) : ''}</td>
               </tr>`; }).join('')}</tbody>
             </table></div>`)
       : '<div style="text-align:center;padding:34px 16px;color:#64748B;background:#fff;border:1px dashed #CBD5E1;border-radius:14px;">No transactions yet.</div>';
@@ -281,9 +313,10 @@
     // forwarded by the kt-row-actions kebab menu (desktop) via el.click().
     main.addEventListener('click', (e) => {
       const v = e.target.closest('[data-inv-view]');
-      if (v) { e.preventDefault(); const id = v.getAttribute('data-inv-view'); if (window.KT && KT.openInvoiceById) KT.openInvoiceById(id); return; }
+      if (v) { e.preventDefault(); const id = v.getAttribute('data-inv-view'); if (/^x/.test(id)) { ldOpenExternal(id); return; } if (window.KT && KT.openInvoiceById) KT.openInvoiceById(id); return; }
       const dl = e.target.closest('[data-inv-dl]');
-      if (dl) { e.preventDefault(); const id = dl.getAttribute('data-inv-dl'); downloadAuthed('/parent/invoices/' + id + '/pdf', 'Invoice-' + id + '.pdf'); return; }
+      if (dl) { e.preventDefault(); const id = dl.getAttribute('data-inv-dl'); const xid = /^x/.test(id) ? id.replace(/^x/, '').replace(/p$/, '') : null;
+        downloadAuthed(xid ? '/invoices/external/' + xid + '/pdf' : '/parent/invoices/' + id + '/pdf', 'Invoice-' + (xid || id) + '.pdf'); return; }
       const em = e.target.closest('[data-inv-email]');
       if (em) { e.preventDefault(); ldEmailInvoice(em.getAttribute('data-inv-email')); return; }
     });
