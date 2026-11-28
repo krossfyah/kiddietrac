@@ -1692,7 +1692,25 @@ class IntegrationController extends Controller
 
             // allergies / dietary_restrictions are JSON arrays here but plain text in
             // iLearn, so they are flattened on the way out rather than at the far end.
-            return is_array($j) ? (implode(', ', array_filter($j)) ?: null) : (string) $v;
+            // The Health screen saves each entry as an object ({allergen, severity, ...}
+            // or {restriction, details}); older rows are plain strings. Both flatten the
+            // same way the CSV export does - an object handed to implode() made every
+            // pull 500 from 2026-11-28 14:45 UTC (child 789, iLearn).
+            if (! is_array($j)) {
+                return (string) $v;
+            }
+            $parts = array_map(function ($e) {
+                if (! is_array($e)) {
+                    return is_scalar($e) ? trim((string) $e) : '';
+                }
+                $name = trim((string) ($e['allergen'] ?? $e['restriction'] ?? $e['alert'] ?? $e['label'] ?? $e['name'] ?? ''));
+                if ($name !== '' && ! empty($e['severity']) && is_string($e['severity'])) {
+                    $name .= ' (' . $e['severity'] . ')';
+                }
+                return $name;
+            }, $j);
+
+            return implode(', ', array_filter($parts, fn ($x) => $x !== '')) ?: null;
         };
 
         $mapChild = fn ($c) => [
