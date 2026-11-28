@@ -111,6 +111,9 @@ final class WalkiePush
         $ok = 0;
         foreach ($hs as $i => $ch) {
             $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            // Google's refusals (2026-11-28: the "from" rejection was invisible). Warning = shown at prod LOG_LEVEL.
+            if ($code < 200 || $code >= 300) rescue(fn () => \Illuminate\Support\Facades\Log::warning('walkie fcm refused', ['user' => $msgs[$i]['user'] ?? null, 'kind' => $msgs[$i]['kind'] ?? null,
+                'http' => $code, 'resp' => mb_substr(preg_replace('/\s+/', ' ', (string) curl_multi_getcontent($ch)), 0, 240)]), null, false);
             if ($code >= 200 && $code < 300) $ok++;
             elseif ($code === 404) {
                 $tok = (string) ($msgs[$i]['message']['token'] ?? '');
