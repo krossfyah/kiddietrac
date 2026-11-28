@@ -54,7 +54,9 @@ final class WalkiePush
             $prefs = $talk ? DB::table('walkie_prefs')->whereIn('user_id', $ok)->get(['user_id', 'sounds', 'vibrate'])->keyBy('user_id') : collect();
             foreach ($walkie as $d) {
                 $wTokens[(string) $d->push_token] = true;
-                $data = ['kt_walkie' => '1', 'tx' => (string) $txId, 'from' => $from, 'ch' => $label, 'em' => $emergency ? '1' : '0'];
+                // NOT "from": FCM reserves that data key and rejects the whole message (400 "Invalid data payload key:
+                // from") - every walkie phone push failed that way from launch until 2026-11-28. The app reads tx/lk only.
+                $data = ['kt_walkie' => '1', 'tx' => (string) $txId, 'who' => $from, 'ch' => $label, 'em' => $emergency ? '1' : '0'];
                 $dk = $talk && is_string($d->secret_hash) && strlen($d->secret_hash) === 64 ? hex2bin($d->secret_hash) : false;
                 if ($dk !== false && $talk) {
                     $p = $prefs[(int) $d->user_id] ?? null;
