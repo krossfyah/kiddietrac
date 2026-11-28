@@ -305,7 +305,8 @@
 
     try {
       var sc = document.querySelector('script[src*="kt-account-panes.js"]')
-            || document.querySelector('script[src*="app-v2-shell.js"]');
+            || document.querySelector('script[src*="app-v2-shell.js"]')
+            || document.querySelector('script[data-kt-bundle][src*="/js/ktb-"]');   // bundled (deploy step, 2026-11-28)
       var mm = sc && sc.src.match(/[?&]v=([^&"]+)/);
       var px = window.innerWidth + '×' + window.innerHeight
         + ' · ≤768:' + (window.matchMedia && window.matchMedia('(max-width:768px)').matches ? 'yes' : 'no');

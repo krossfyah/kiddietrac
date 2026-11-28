@@ -1010,8 +1010,16 @@
     var meAg = null;
     try { meAg = sessionStorage.getItem('kt_active_agency_id'); } catch (e) {}
     if (meAg && /^[0-9]+$/.test(meAg)) meHdrs['X-Active-Agency-Id'] = meAg;
-    return fetch(API + '/auth/me', { headers: meHdrs, cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : null; })
+    var got = fetch(API + '/auth/me', { headers: meHdrs, cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; });
+    /* ONE /auth/me PER BOOT (2026-11-28, portal speed). screen-onboarding.js asked /auth/me again a moment later
+       (no agency header, so the shared in-flight read in app.js could not merge them), and copied that answer -
+       the default agency's plan fields included - over kt_user. Whichever landed first decided what the plan check
+       below compared against. The boot read is now offered as KT.bootMe ({tok, agency, at, p}); onboarding chains on
+       p, so it runs after this handler and sees the same answer for the agency in view. Mid-session refreshes
+       (kt:plan-changed, KT.refreshPlan) and KT.primeUserFor still ask on their own. */
+    if (opts && opts.boot) { try { window.KT = window.KT || {}; window.KT.bootMe = { tok: t, agency: meAg || '', at: Date.now(), p: got }; } catch (e) {} }
+    return got
       .then(function (d) {
         var fresh = d && (d.user || d); if (!fresh) return;
         var cur = user();

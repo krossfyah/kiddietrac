@@ -1792,8 +1792,16 @@
   // release any gate that fired off the stale cache.
   function syncOnboardingFromServer() {
     if (!token()) return;
-    fetch(apiBase() + '/auth/me', { headers: { 'Authorization': 'Bearer ' + token(), 'Accept': 'application/json' } })
-      .then(function (r) { return r.ok ? r.json() : null; })
+    /* The top bar's boot read (KT.bootMe, kt-topbar.js) when it belongs to this sign-in and is under 20 s old -
+       one /auth/me per boot. A copy, so neither side can change what the other was given. */
+    var bm = window.KT && window.KT.bootMe, ask = null;
+    try {
+      if (bm && bm.p && bm.tok === token() && Date.now() - bm.at < 20000) {
+        ask = bm.p.then(function (d) { return d && typeof d === 'object' ? JSON.parse(JSON.stringify(d)) : d; });
+      }
+    } catch (e) { ask = null; }
+    (ask || fetch(apiBase() + '/auth/me', { headers: { 'Authorization': 'Bearer ' + token(), 'Accept': 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; }))
       .then(function (fresh) {
         if (!fresh || !fresh.id) return;
         var u = getUser(); if (!u || !u.id) u = {};
