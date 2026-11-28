@@ -252,13 +252,18 @@ final class WalkieController extends Controller
         $wakeLabel = $to ? 'Direct' : $label;
         $fromName = Walkie::firstName($me);
         $startedAt = (string) DB::table('walkie_transmissions')->where('id', $txId)->value('started_at');
-        $row = fn (int $u) => ['id' => $txId, 'from' => $fromName, 'from_id' => $me, 'label' => $wakeLabel,
-            'channel' => $to ? Walkie::dmKey($u, $me) : $key, 'emergency' => $emergency, 'done' => false, 'chunks' => $first !== null ? 1 : 0,
-            'live' => '/wt/' . $liveDir . '/', 'key' => $liveKey, 'started_at' => $startedAt];
-        Walkie::ring($sent, $row);
+        // ONLY PLAIN TEXT AND NUMBERS GO INTO THE AFTER-RESPONSE JOB (2026-11-28 fix). dispatch()->afterResponse() still
+        // serialises the closure to JSON (SyncQueue::createPayload). The first version captured a row-closure that
+        // itself captured $first - raw mu-law bytes - so json_encode failed ("Malformed UTF-8"), the job never ran and
+        // NO phone got its walkie push (69 talks, 04:33-16:39 UTC). $base is plain strings / ints / bools.
+        $base = ['id' => $txId, 'from' => $fromName, 'from_id' => $me, 'label' => $wakeLabel, 'emergency' => $emergency, 'done' => false,
+            'chunks' => $first !== null ? 1 : 0, 'live' => '/wt/' . $liveDir . '/', 'key' => $liveKey, 'started_at' => $startedAt];
+        $dmFrom = $to ? $me : null;
+        Walkie::ring($sent, fn (int $u) => $base + ['channel' => $dmFrom ? Walkie::dmKey($u, $dmFrom) : $key]);
         if ($sent) {
-            dispatch(function () use ($aid, $sent, $txId, $me, $wakeLabel, $emergency, $row) {
-                WalkiePush::wake($aid, $sent, $txId, $me, $wakeLabel, $emergency, $row);
+            dispatch(function () use ($aid, $sent, $txId, $me, $wakeLabel, $emergency, $base, $dmFrom, $key) {
+                WalkiePush::wake($aid, $sent, $txId, $me, $wakeLabel, $emergency,
+                    fn (int $u) => $base + ['channel' => $dmFrom ? Walkie::dmKey($u, $dmFrom) : $key]);
             })->afterResponse();
         }
 
