@@ -1078,12 +1078,17 @@ html.kt-app #kt-gear    { top: calc(max(var(--kt-safe-top, env(safe-area-inset-t
    The role-widget cards had (a) a secondary "hint" line + a redundant "View ›"
    chevron (the whole card is already a tappable link) and (b) stretched to match
    the tallest card in each row — both of which created visible empty/white space.
-   Now: cards size to their OWN content (align-items:start), the hint + chevron are
-   dropped, the icon sits inline top-left, and the number/label are tight. Applied
-   to BOTH the ≤768 and html.kt-native paths so it wins over the earlier condense
-   rules on every mobile/APK width. */
+   Now: the hint + chevron are dropped, the icon sits inline left, and the number/label
+   are tight. Applied to BOTH the ≤768 and html.kt-native paths so it wins over the
+   earlier condense rules on every mobile/APK width.
+   SAME HEIGHT PER ROW (2026-11-29, Anthony, after the alignment sweep: "Same height per
+   row"). Cards used to size to their OWN content (align-items:start), so a card whose
+   label wrapped ("Not checked in (9:30am)") stood ~12px taller than its row-mate and the
+   two icons sat at different heights. With the hint and chevron gone, stretching adds at
+   most one label line, so cards in a row now match the tallest and their centred icons
+   line up. Rows still size to their content (no fixed heights, no dead rows). */
 @media (max-width: 768px) {
-  #appMain .kt-rw-strip { align-items: start !important; grid-auto-rows: min-content !important; }
+  #appMain .kt-rw-strip { align-items: stretch !important; grid-auto-rows: min-content !important; }
   /* Force the HORIZONTAL layout in STATIC css so it never depends on the JS-injected
      .kt-rw-card{display:flex} being present — without it the card falls back to block
      and the icon/value stack vertically. Icon left, value + label to its right. */
@@ -1095,7 +1100,7 @@ html.kt-app #kt-gear    { top: calc(max(var(--kt-safe-top, env(safe-area-inset-t
   #appMain .kt-rw-value { font-size: 19px !important; line-height: 1.1 !important; margin: 0 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; word-break: normal !important; overflow-wrap: normal !important; }
   #appMain .kt-rw-label { font-size: 9px !important; letter-spacing: .4px !important; margin: 2px 0 0 !important; line-height: 1.2 !important; white-space: normal !important; }
 }
-html.kt-native #appMain .kt-rw-strip { align-items: start !important; grid-auto-rows: min-content !important; }
+html.kt-native #appMain .kt-rw-strip { align-items: stretch !important; grid-auto-rows: min-content !important; }
 html.kt-native #appMain .kt-rw-card { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 10px !important; text-align: left !important; padding: 9px 11px 10px !important; min-height: 0 !important; }
 html.kt-native #appMain .kt-rw-body { flex: 1 1 auto !important; min-width: 0 !important; text-align: left !important; }
 html.kt-native #appMain .kt-rw-hint, html.kt-native #appMain .kt-rw-go { display: none !important; }
@@ -2537,12 +2542,17 @@ html.kt-app #kt-gear    { top: calc(max(var(--kt-safe-top, env(safe-area-inset-t
    The role-widget cards had (a) a secondary "hint" line + a redundant "View ›"
    chevron (the whole card is already a tappable link) and (b) stretched to match
    the tallest card in each row — both of which created visible empty/white space.
-   Now: cards size to their OWN content (align-items:start), the hint + chevron are
-   dropped, the icon sits inline top-left, and the number/label are tight. Applied
-   to BOTH the ≤768 and html.kt-native paths so it wins over the earlier condense
-   rules on every mobile/APK width. */
+   Now: the hint + chevron are dropped, the icon sits inline left, and the number/label
+   are tight. Applied to BOTH the ≤768 and html.kt-native paths so it wins over the
+   earlier condense rules on every mobile/APK width.
+   SAME HEIGHT PER ROW (2026-11-29, Anthony, after the alignment sweep: "Same height per
+   row"). Cards used to size to their OWN content (align-items:start), so a card whose
+   label wrapped ("Not checked in (9:30am)") stood ~12px taller than its row-mate and the
+   two icons sat at different heights. With the hint and chevron gone, stretching adds at
+   most one label line, so cards in a row now match the tallest and their centred icons
+   line up. Rows still size to their content (no fixed heights, no dead rows). */
 @media (max-width: 768px) {
-  #appMain .kt-rw-strip { align-items: start !important; grid-auto-rows: min-content !important; }
+  #appMain .kt-rw-strip { align-items: stretch !important; grid-auto-rows: min-content !important; }
   /* Force the HORIZONTAL layout in STATIC css so it never depends on the JS-injected
      .kt-rw-card{display:flex} being present — without it the card falls back to block
      and the icon/value stack vertically. Icon left, value + label to its right. */
@@ -2554,7 +2564,7 @@ html.kt-app #kt-gear    { top: calc(max(var(--kt-safe-top, env(safe-area-inset-t
   #appMain .kt-rw-value { font-size: 19px !important; line-height: 1.1 !important; margin: 0 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; word-break: normal !important; overflow-wrap: normal !important; }
   #appMain .kt-rw-label { font-size: 9px !important; letter-spacing: .4px !important; margin: 2px 0 0 !important; line-height: 1.2 !important; white-space: normal !important; }
 }
-html.kt-native #appMain .kt-rw-strip { align-items: start !important; grid-auto-rows: min-content !important; }
+html.kt-native #appMain .kt-rw-strip { align-items: stretch !important; grid-auto-rows: min-content !important; }
 html.kt-native #appMain .kt-rw-card { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 10px !important; text-align: left !important; padding: 9px 11px 10px !important; min-height: 0 !important; }
 html.kt-native #appMain .kt-rw-body { flex: 1 1 auto !important; min-width: 0 !important; text-align: left !important; }
 html.kt-native #appMain .kt-rw-hint, html.kt-native #appMain .kt-rw-go { display: none !important; }
