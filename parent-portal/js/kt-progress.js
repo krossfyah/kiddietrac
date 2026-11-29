@@ -15,7 +15,8 @@
        writes (presence, diagnostics, push registration, read receipts, draft autosave) stay silent - QUIET.
      · Not for chat sends (the bubble appears at once, chat-optimistic), file uploads (kt-upload-progress.js has
        its own popup with a percentage) or a card already showing KT.busy (check-in, clock-in).
-     · Deleting… / Deleted and Sending… / Sent where that is what the write does.
+     · Deleting… / Deleted and Sending… / Sent where that is what the write does - and Archived, Approved, Moved,
+       Done … (THE RIGHT WORD, 2026-11-29, below). A call site can name it: init.ktWord (KT.Api: { word: 'del' }).
      · A call site can opt out with init.ktQuiet = true (KT.Api: the last argument { quiet: true }).
 
    NOT FOR TIDYING UP (2026-11-25, Anthony: "when closing a chat message why does the save toast show up - full
@@ -115,6 +116,9 @@
      a body, but nothing is saved: opening a sub-tab that shows an email or reminder preview (or a family's billing
      split) said "Saving... Saved". */
   var READS = /[\/-]preview(\?|$)|\/(options|check|search|view|lookup|validate|estimate)(\?|$)/;
+  /* More reads sent as a POST (2026-11-29): AI suggestions and questions (the text lands in the box, nothing is kept),
+     showing a hidden value, reading a file or an address, and setting up a payment form (the form is the next step). */
+  var AI_READS = /\/ai\/assist\/|\/(ask|ai|reveal|parse|parse-file|doc-extract|classify|discover|translate-message|checkout|stripe-intent|setup-intent|ach-setup-intent)$/;
 
   /* WHAT COUNTS AS ASKING FOR A SAVE (2026-11-12, Anthony: "the save popup randomly pops up when scrolling through
      subtabs"). Any finger on the screen used to count - pointerdown and any key - so swiping a tab row, scrolling a
@@ -136,13 +140,121 @@
   // A control that saves on its own: a switch, checkbox or toggle (the click) or any field that changed.
   var AUTO = 'input[type="checkbox"], input[type="radio"], [role="switch"], [role="checkbox"], [aria-pressed], .kt-sw-btn, .kt-toggle, [data-kt-autosave]';
   document.addEventListener('click', function (e) {
-    try { if (isAction(e.target)) { lastGesture = Date.now(); if (e.target.closest(AUTO)) lastAuto = lastGesture; } } catch (x) {}
+    // The latest action decides: ticking row checkboxes and then pressing Delete is a delete, not an auto-save
+    // (2026-11-29 - the email list's checkboxes made a bulk delete add "✅ Saved").
+    try { if (isAction(e.target)) { lastGesture = Date.now(); lastAuto = e.target.closest(AUTO) ? lastGesture : 0; } } catch (x) {}
   }, true);
   document.addEventListener('change', function (e) { try { if (isAction(e.target)) lastGesture = lastAuto = Date.now(); } catch (x) {} }, true);
   document.addEventListener('submit', function () { lastGesture = Date.now(); }, true);
 
   var sv = null, svText = null, svJobs = 0, svBad = false, svStarted = 0, svTimer = null, svWord = null;
-  var WORDS = { save: ['Saving…', 'Saved', 'Not saved'], del: ['Deleting…', 'Deleted', 'Not deleted'], send: ['Sending…', 'Sent', 'Not sent'] };
+  /* THE RIGHT WORD (2026-11-29, Anthony: "when deleting emails from email client i get a toast that says saved - this
+     behaviour has been seen a few times with other functions - full sweep to make sure the toast shows the right
+     wording"). The word came only from the method and three URL endings (DELETE or /delete → Deleted, /send → Sent,
+     anything else → Saved). The email client deletes with POST /email/messages/bulk { action: 'delete' }, so it said
+     "Saving… Saved" for a delete - and the row checkboxes made it add the ✅ Saved toast too. Now, in this order:
+       1. the call site says it: init.ktWord = 'del' | 'send' | 'archive' | … | 'quiet' (KT.Api: { word: 'del' });
+       2. the body says it: { action | decision | choice | response: 'delete' | 'approve' | 'read' … } (and status on
+          /status, /mark, /bulk, /action, /state) - read/unread/flag/dismiss/snooze are tidying, so no prompt;
+       3. the last word of the URL (ids skipped): /archive → Archived, /approve → Approved, /resend-welcome → Sent …;
+       4. DELETE → Deleted;
+       5. anything else is a record or a setting being written: Saved.
+     An action with no word of its own (run, generate, claim, offboard …) says Done, never Saved. Two kinds at once
+     say Working… / Done. */
+  var WORDS = {
+    save: ['Saving…', 'Saved', 'Not saved'], done: ['Working…', 'Done', 'Not done'],
+    del: ['Deleting…', 'Deleted', 'Not deleted'], send: ['Sending…', 'Sent', 'Not sent'],
+    archive: ['Archiving…', 'Archived', 'Not archived'], restore: ['Restoring…', 'Restored', 'Not restored'],
+    undo: ['Undoing…', 'Undone', 'Not undone'], move: ['Moving…', 'Moved', 'Not moved'],
+    approve: ['Approving…', 'Approved', 'Not approved'], accept: ['Accepting…', 'Accepted', 'Not accepted'],
+    decline: ['Declining…', 'Declined', 'Not declined'], cancel: ['Cancelling…', 'Cancelled', 'Not cancelled'],
+    sign: ['Signing…', 'Signed', 'Not signed'], submit: ['Submitting…', 'Submitted', 'Not submitted'],
+    publish: ['Publishing…', 'Published', 'Not published'], issue: ['Issuing…', 'Issued', 'Not issued'],
+    upload: ['Uploading…', 'Uploaded', 'Not uploaded'], copy: ['Copying…', 'Copied', 'Not copied'],
+    assign: ['Assigning…', 'Assigned', 'Not assigned'],
+    checkin: ['Checking in…', 'Checked in', 'Not checked in'], checkout: ['Checking out…', 'Checked out', 'Not checked out'],
+    clockin: ['Clocking in…', 'Clocked in', 'Not clocked in'], clockout: ['Clocking out…', 'Clocked out', 'Not clocked out'],
+    void: ['Voiding…', 'Voided', 'Not voided'], resolve: ['Resolving…', 'Resolved', 'Not resolved'],
+    close: ['Closing…', 'Closed', 'Not closed'], reopen: ['Reopening…', 'Reopened', 'Not reopened'],
+    withdraw: ['Withdrawing…', 'Withdrawn', 'Not withdrawn'], import: ['Importing…', 'Imported', 'Not imported'],
+    sync: ['Syncing…', 'Synced', 'Not synced'], connect: ['Connecting…', 'Connected', 'Not connected'],
+    disconnect: ['Disconnecting…', 'Disconnected', 'Not disconnected'], start: ['Starting…', 'Started', 'Not started'],
+    end: ['Ending…', 'Ended', 'Not ended'], pause: ['Pausing…', 'Paused', 'Not paused'], resume: ['Resuming…', 'Resumed', 'Not resumed'],
+    test: ['Testing…', 'Tested', 'Test failed'], pay: ['Paying…', 'Paid', 'Not paid'], charge: ['Charging…', 'Charged', 'Not charged'],
+    unlock: ['Unlocking…', 'Unlocked', 'Not unlocked'], verify: ['Checking…', 'Verified', 'Not verified'],
+    reactivate: ['Reactivating…', 'Reactivated', 'Not reactivated'], suspend: ['Suspending…', 'Suspended', 'Not suspended'],
+    clear: ['Clearing…', 'Cleared', 'Not cleared']
+  };
+  // The last word of the URL. Only verbs that exist in routes/api.php and the portal's calls (sweep 2026-11-29).
+  var VERBS = [
+    ['del', /^(delete|remove|destroy|purge|trash|bulk-delete|discard-all)$/],
+    ['send', /^(send|send-now|send-all|resend|resend-(welcome|invite|one|bounced)|redeliver|reply|forward|email|email-bulk|email-batch|text-email|texts?|notify|notify-parent|notify-all|quick-notify|message-parents|invite|invites|send-invite|login-invite|consent-invites|remind|reminders-send|nudge|broadcast|announce|provider-welcome|sign-link|reach-out|reask|thanks|alert|respond|login-request|test-send|reminders-test|test-confirmation|test-fcm|test-call)$/],
+    ['send', /^running-late$/, 'POST'], ['cancel', /^running-late$/, 'DELETE'],
+    // Tidying or a call control the screen shows itself: no prompt.
+    ['', /^(answer|reactions)$/],
+    ['archive', /^archive$/], ['restore', /^(restore|unarchive)$/], ['undo', /^(undo|reverse)$/],
+    ['move', /^(move|transfer)$/], ['approve', /^(approve|bulk-approve)$/], ['accept', /^accept$/],
+    ['decline', /^(decline|reject|deny)$/], ['cancel', /^cancel$/], ['sign', /^(sign|countersign|sign-document)$/],
+    ['submit', /^submit$/], ['publish', /^publish$/], ['issue', /^(issue|reissue)$/], ['upload', /^upload$/],
+    ['copy', /^(copy|duplicate)$/], ['assign', /^(assign|bulk-assign)$/],
+    ['checkin', /^(check-in|check-in-batch)$/], ['checkout', /^check-out$/], ['clockin', /^clock-in$/], ['clockout', /^clock-out$/],
+    ['void', /^void$/], ['resolve', /^(resolve|resolve-all)$/], ['close', /^close$/], ['reopen', /^(reopen|reopen-onboarding)$/],
+    ['withdraw', /^withdraw$/], ['import', /^import$/], ['sync', /^(sync|sync-documents)$/],
+    ['connect', /^connect$/], ['disconnect', /^disconnect$/], ['start', /^start$/], ['end', /^(end|stop|hangup)$/],
+    ['pause', /^pause$/], ['resume', /^resume$/], ['test', /^test$/], ['pay', /^(pay|demo-pay|prepay-year)$/, 'POST'],
+    ['charge', /^charge$/], ['unlock', /^(unlock|unlock-login)$/], ['verify', /^verify$/], ['reactivate', /^reactivate$/],
+    ['suspend', /^suspend$/], ['clear', /^clear$/],
+    ['done', /^(done|complete|finish|finalize|run|generate|generate-[a-z-]+|regenerate|redraw|recheck|scan|apply|apply-template|use|claim|offboard|accrue|convert|convert-to-bill|merge|not-duplicates|promote|release|waive|skip|return|share|seed-[a-z-]+|backfill|auto-link|tag-confirm|activate|deactivate|disable|refresh|count-approved|mark|decide|leaving|rehire|cover|acting|reset-password|sign-out|keep|confirm|acknowledge|reviewed|kiosk-token|demo-token|report-payment|renew|retry|match)$/]
+  ];
+  // What the body asks for. '' = tidying (no prompt).
+  var BODY = {
+    'delete': 'del', deleted: 'del', purge: 'del', trash: 'del', remove: 'del',
+    archive: 'archive', archived: 'archive', restore: 'restore', unarchive: 'restore', move: 'move',
+    approve: 'approve', approved: 'approve', accept: 'accept', accepted: 'accept',
+    decline: 'decline', declined: 'decline', reject: 'decline', rejected: 'decline', deny: 'decline', denied: 'decline',
+    cancel: 'cancel', cancelled: 'cancel', canceled: 'cancel', withdraw: 'withdraw', withdrawn: 'withdraw',
+    'void': 'void', voided: 'void', resolve: 'resolve', resolved: 'resolve', close: 'close', closed: 'close',
+    done: 'done', complete: 'done', completed: 'done', send: 'send', submit: 'submit', sign: 'sign', signoff: 'sign',
+    read: '', unread: '', seen: '', star: '', unstar: '', flag: '', unflag: '', pin: '', unpin: '', dismiss: '', snooze: ''
+  };
+  var IDSEG = /^(\d+|m|(?=[^\/]*\d)[A-Za-z0-9_=%.-]{16,})$/;
+  function lastSeg(url) {
+    var p = String(url).split('?')[0].split('#')[0].replace(/^[a-z]+:\/\/[^\/]+/i, '').replace(/^\/api\/v1(?=\/)/, '');
+    var segs = p.split('/').filter(function (s) { return s && !IDSEG.test(s); });
+    return (segs[segs.length - 1] || '').toLowerCase();
+  }
+  function bodyWord(body, seg) {
+    if (typeof body !== 'string' || body.length > 8192 || body.charAt(0) !== '{') return undefined;
+    var j; try { j = JSON.parse(body); } catch (e) { return undefined; }
+    if (!j || typeof j !== 'object') return undefined;
+    var keys = ['action', 'decision', 'choice', 'response'];
+    if (/^(status|mark|bulk|action|state)$/.test(seg)) keys.push('status');
+    for (var i = 0; i < keys.length; i++) {
+      var v = j[keys[i]];
+      if (typeof v === 'string' && Object.prototype.hasOwnProperty.call(BODY, v.toLowerCase())) return BODY[v.toLowerCase()];
+    }
+    return undefined;
+  }
+  // Which word a write gets, before the "did a person ask for it" checks. null = no prompt.
+  function wordFor(method, url, init) {
+    var w = init && init.ktWord;
+    if (w === 'quiet') return null;
+    if (w && WORDS[w]) return w;
+    var path = String(url).split('?')[0];
+    if (QUIET.test(url) || READS.test(path) || (method === 'POST' && AI_READS.test(path))) return null;
+    var seg = lastSeg(url);
+    var b = bodyWord(init && init.body, seg);
+    if (b === '') return null;
+    if (b) return b;
+    for (var i = 0; i < VERBS.length; i++) {
+      if (VERBS[i][2] && VERBS[i][2] !== method) continue;
+      if (VERBS[i][1].test(seg)) return VERBS[i][0] || null;
+    }
+    if (method === 'DELETE') return 'del';
+    return 'save';
+  }
+  // The words go through the portal's dictionary (kt-i18n-base.js) when another language is on.
+  function tr(s) { try { return (window.KT && KT.i18n && typeof KT.i18n.t === 'function') ? KT.i18n.t(s) : s; } catch (e) { return s; } }
 
   function svEnsure() {
     ensure();
@@ -160,7 +272,8 @@
   function svWanted(method, url, init) {
     if (init && init.ktQuiet) return null;
     if (Date.now() - lastGesture > GESTURE_MS) return null;      // nobody asked for this one
-    if (QUIET.test(url) || READS.test(url.split('?')[0])) return null;
+    var word = wordFor(method, url, init);
+    if (!word) return null;
     var body = init && init.body;
     try {
       if (body && typeof FormData !== 'undefined' && body instanceof FormData) {
@@ -170,9 +283,7 @@
       if (typeof body === 'string' && body.length >= 150 * 1024) return null;   // a file sent as text: kt-upload-progress
     } catch (e) {}
     if (document.querySelector('.kt-busy-ovl, #kt-upwait.kt-up-show')) return null;   // this card already says it is working
-    if (method === 'DELETE' || /\/(delete|remove|destroy)(\?|$)/.test(url)) return 'del';
-    if (/\/(send|send-now|resend|email|text-email)(\?|$)/.test(url)) return 'send';
-    return 'save';
+    return word;
   }
 
   // Just under the bar pinned at the top (desktop topbar, phone header), so it never covers the header's controls.
@@ -197,10 +308,10 @@
     if (!svJobs) svTop();
     clearTimeout(svTimer);
     if (!svJobs) { svBad = false; svStarted = Date.now(); svWord = kind; }
-    else if (svWord !== kind) svWord = 'save';                        // two kinds at once: plain "Saving…"
+    else if (svWord !== kind) svWord = 'done';                        // two kinds at once: plain "Working… / Done"
     svJobs++;
     sv.classList.remove('kt-sv-ok', 'kt-sv-bad');
-    svText.textContent = WORDS[svWord][0];
+    svText.textContent = tr(WORDS[svWord][0]);
     sv.style.display = 'flex';
     void sv.offsetWidth;
     sv.classList.add('kt-sv-show');
@@ -218,7 +329,7 @@
       // The screen answered for this write itself (a toast since it started): no "Saved" on top of it.
       if (toastAt >= svStarted) { svHide(0); return; }
       sv.classList.add(svBad ? 'kt-sv-bad' : 'kt-sv-ok');
-      svText.textContent = WORDS[svWord][svBad ? 2 : 1];
+      svText.textContent = tr(WORDS[svWord][svBad ? 2 : 1]);
       svHide(svBad ? BAD_MS : OK_MS);
     }, wait);
   }
@@ -268,6 +379,8 @@
   }
   window.KT = window.KT || {};
   window.KT.savedToast = savedToast;
+  // For checks and tests: the word a write would get (ignores whether a person asked for it). null = no prompt.
+  window.KT.saveWord = function (method, url, init) { try { var w = wordFor(String(method || 'POST').toUpperCase(), String(url || ''), init); return w ? { kind: w, words: WORDS[w] } : null; } catch (e) { return null; } };
   function confirmSave(outcome, since) {
     if (outcome === 'quiet') return;
     setTimeout(function () {

@@ -1208,7 +1208,8 @@
       }
       drawList();
     }
-    return api().post(BASE + '/messages/bulk', body).then(function (r) {
+    // The prompt's word (2026-11-29): the body says delete / move; an archive is a move to Archive, so say Archived.
+    return api().post(BASE + '/messages/bulk', body, action === 'move' && opt.dest === 'archive' ? { word: 'archive' } : undefined).then(function (r) {
       var failed = (r && r.failed) || [], done = (r && r.done) || [];
       if (failed.length) {
         putBack(failed.map(function (f) { return f.id; }));
@@ -1218,7 +1219,7 @@
       if (isGone && done.length && action !== 'purge') {
         var moved = done.map(function (d) { return d.new_id || d.id; });
         undoBar((opt.label || 'Done') + (done.length > 1 ? ' · ' + done.length + ' messages' : ''), function () {
-          return api().post(BASE + '/messages/bulk', { account_id: a.id, folder: opt.dest || 'deleteditems', action: 'move', dest: folder, ids: moved }).then(function (u) {
+          return api().post(BASE + '/messages/bulk', { account_id: a.id, folder: opt.dest || 'deleteditems', action: 'move', dest: folder, ids: moved }, { word: 'undo' }).then(function (u) {
             var nf = (u && u.failed) || [];
             toast(nf.length ? nf.length + ' could not be put back. ' + (nf[0].message || '') : 'Put back.', nf.length ? 'info' : 'success');
             if (STATE.acct === a && STATE.folder === folder) loadList(false, true);

@@ -299,7 +299,7 @@
         if (_ktScreenReq) { try { window.__ktScreenInflight = Math.max(0, (window.__ktScreenInflight || 1) - 1); } catch (e) {} }
       }
     },
-    async _request(path, { method = 'GET', body = null, query = null, quiet = false, _retried = false } = {}) {
+    async _request(path, { method = 'GET', body = null, query = null, quiet = false, word = null, _retried = false } = {}) {
       const opts_retried = _retried;
       let url = API_BASE + path;
       if (query) {
@@ -342,6 +342,8 @@
           // Housekeeping the person did not ask to save (archive a chat, mark read): kt-progress shows no
           // "Saving... Saved" for it. fetch() ignores the extra key.
           ktQuiet: quiet || undefined,
+          // The word the prompt says for this write ('del', 'send', 'archive' …) when the URL and body cannot tell it.
+          ktWord: word || undefined,
         });
       } catch (e) {
         /* "NETWORK ERROR — CHECK YOUR CONNECTION" WAS USUALLY A LIE (2026-09-18).
@@ -384,7 +386,7 @@
         if (_idempotent && !offline && !opts_retried) {
           await new Promise(r => setTimeout(r, 900));
           try {
-            return await this._request(path, { method, body, query, quiet, _retried: true });
+            return await this._request(path, { method, body, query, quiet, word, _retried: true });
           } catch (again) {
             Api._reportFailure(path, method, 0, Date.now() - _started, 'fetch_rejected');
             throw again;
@@ -615,14 +617,16 @@
     },
     /* QUIET WRITES (2026-11-25, Anthony: "when closing a chat message why does the save toast show up"). The last
        argument { quiet: true } marks a write that tidies rather than saves - archiving a conversation, marking
-       something read, a chat action whose result is already on screen - so kt-progress.js shows no "Saved" for it. */
-    post(path, body, o) { return this.request(path, { method: 'POST', body, quiet: !!(o && o.quiet) }); },
+       something read, a chat action whose result is already on screen - so kt-progress.js shows no "Saved" for it.
+       THE RIGHT WORD (2026-11-29): { word: 'del' | 'send' | 'archive' | 'move' | … } names what the prompt says when
+       the URL and body cannot tell it (kt-progress.js WORDS). */
+    post(path, body, o) { return this.request(path, { method: 'POST', body, quiet: !!(o && o.quiet), word: (o && o.word) || null }); },
     /** Multipart upload. Same as post() — request() detects FormData — but named
      *  so call sites reading as an upload are obvious. */
-    postForm(path, formData) { return this.request(path, { method: 'POST', body: formData }); },
-    patch(path, body, o) { return this.request(path, { method: 'PATCH', body, quiet: !!(o && o.quiet) }); },
-    put(path, body, o) { return this.request(path, { method: 'PUT', body, quiet: !!(o && o.quiet) }); },
-    delete(path, o) { return this.request(path, { method: 'DELETE', quiet: !!(o && o.quiet) }); },
+    postForm(path, formData, o) { return this.request(path, { method: 'POST', body: formData, quiet: !!(o && o.quiet), word: (o && o.word) || null }); },
+    patch(path, body, o) { return this.request(path, { method: 'PATCH', body, quiet: !!(o && o.quiet), word: (o && o.word) || null }); },
+    put(path, body, o) { return this.request(path, { method: 'PUT', body, quiet: !!(o && o.quiet), word: (o && o.word) || null }); },
+    delete(path, o) { return this.request(path, { method: 'DELETE', quiet: !!(o && o.quiet), word: (o && o.word) || null }); },
   };
 
   class ApiError extends Error {

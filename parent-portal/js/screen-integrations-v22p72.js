@@ -129,7 +129,7 @@
       bulkBtn.disabled = true; bulkBtn.textContent = 'Syncing…';
       var out = document.getElementById('qbo-out');
       try {
-        var r = await api().post('/qbo/sync/invoices/bulk', {});
+        var r = await api().post('/qbo/sync/invoices/bulk', {}, { word: 'sync' });
         out.innerHTML = '<div style="background:#DCFCE7;color:#15803D;padding:12px;border-radius:9px;">✓ Synced ' + (r.synced != null ? r.synced : '') + ' invoice(s).' + (r.failed ? ' ' + r.failed + ' failed.' : '') + '</div>';
       } catch (e) {
         out.innerHTML = '<div style="background:#FEE2E2;color:#B91C1C;padding:12px;border-radius:9px;">' + esc(e.message || 'Sync failed') + '</div>';
