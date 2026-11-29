@@ -1,6 +1,79 @@
 {
-    "updated": "2026-11-28",
+    "updated": "2026-11-29",
     "entries": [
+        {
+            "type": "improved",
+            "date": "2026-11-29",
+            "icon": "✅",
+            "title": "The saving message now says what you did",
+            "body": "The little message at the top used to say \"Saved\" for almost everything. Now it says what actually happened: Deleted when you delete emails, Archived, Moved, Sent, Approved, Declined, Cancelled, Signed and more. Marking an email read or flagging it no longer shows a message at all.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ],
+            "title_fr": "Le message d’enregistrement dit maintenant ce que vous avez fait",
+            "body_fr": "Le petit message en haut disait « Enregistré » pour presque tout. Il dit maintenant ce qui s’est vraiment passé : Supprimé quand vous supprimez des courriels, Archivé, Déplacé, Envoyé, Approuvé, Refusé, Annulé, Signé et plus. Marquer un courriel comme lu ou le signaler n’affiche plus de message.",
+            "title_es": "El mensaje de guardado ahora dice lo que hizo",
+            "body_es": "El pequeño mensaje de arriba decía «Guardado» para casi todo. Ahora dice lo que realmente pasó: Eliminado cuando elimina correos, Archivado, Movido, Enviado, Aprobado, Rechazado, Cancelado, Firmado y más. Marcar un correo como leído o marcarlo con bandera ya no muestra ningún mensaje.",
+            "title_hi": "सहेजने का संदेश अब बताता है कि आपने क्या किया",
+            "body_hi": "ऊपर का छोटा संदेश लगभग हर काम के लिए \"सहेजा गया\" कहता था। अब यह बताता है कि असल में क्या हुआ: ईमेल हटाने पर हटाया गया, संग्रहित, ले जाया गया, भेजा गया, स्वीकृत, अस्वीकार किया गया, रद्द किया गया, हस्ताक्षरित और भी बहुत कुछ। ईमेल को पढ़ा हुआ या फ़्लैग करने पर अब कोई संदेश नहीं दिखता।"
+        },
+        {
+            "type": "new",
+            "date": "2026-11-28",
+            "icon": "📻",
+            "title": "Your own walkie-talkie channels",
+            "body": "Admins and directors can now make walkie-talkie channels for any group of staff, like a Kitchen team or Bus duty. On the Walkie-talkie screen press ＋ New channel, name it, pick an icon and tick the people. Only the people in it see it and hear it, and everyone in it can talk. Directors can add staff from their own centres. When someone adds you to a channel, you get a notice on the bell and your phone; tap it to open the channel.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ],
+            "title_fr": "Vos propres canaux de walkie-talkie",
+            "body_fr": "Les administrateurs et les directions peuvent maintenant créer des canaux de walkie-talkie pour n’importe quel groupe du personnel, comme une Équipe cuisine ou la Surveillance de l’autobus. Dans l’écran Walkie-talkie, appuyez sur ＋ Nouveau canal, nommez-le, choisissez une icône et cochez les personnes. Seules les personnes du canal le voient et l’entendent, et chacune peut y parler. Les directions peuvent ajouter le personnel de leurs propres centres. Quand quelqu’un vous ajoute à un canal, vous recevez un avis sur la cloche et sur votre téléphone; touchez-le pour ouvrir le canal.",
+            "title_es": "Sus propios canales de walkie-talkie",
+            "body_es": "Los administradores y directores ahora pueden crear canales de walkie-talkie para cualquier grupo del personal, como un Equipo de cocina o la Guardia del autobús. En la pantalla Walkie-talkie pulse ＋ Canal nuevo, póngale nombre, elija un icono y marque a las personas. Solo las personas que están en él lo ven y lo oyen, y todas pueden hablar. Los directores pueden agregar personal de sus propios centros. Cuando alguien lo agrega a un canal, recibe un aviso en la campana y en su teléfono; tóquelo para abrir el canal.",
+            "title_hi": "आपके अपने वॉकी-टॉकी चैनल",
+            "body_hi": "एडमिन और निदेशक अब स्टाफ़ के किसी भी समूह के लिए वॉकी-टॉकी चैनल बना सकते हैं, जैसे रसोई टीम या बस ड्यूटी। वॉकी-टॉकी स्क्रीन पर ＋ नया चैनल दबाएँ, नाम दें, आइकन चुनें और लोगों पर टिक करें। केवल इसमें शामिल लोग इसे देखते और सुनते हैं, और इसमें हर कोई बोल सकता है। निदेशक अपने केंद्रों के स्टाफ़ को जोड़ सकते हैं। जब कोई आपको किसी चैनल में जोड़ता है, तो आपको घंटी और फ़ोन पर सूचना मिलती है; चैनल खोलने के लिए उस पर टैप करें।"
+        },
+        {
+            "type": "improved",
+            "date": "2026-11-28",
+            "icon": "📳",
+            "title": "Walkie-talkie vibrates stronger",
+            "body": "When a walkie-talkie talk comes in, your phone now gives a strong triple buzz (and an even longer one for the emergency channel), in the Android app and in Android Chrome. Turn it off with Walkie vibration in My settings › Notifications.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ],
+            "title_fr": "Le walkie-talkie vibre plus fort",
+            "body_fr": "Quand un message de walkie-talkie arrive, votre téléphone vibre maintenant fort trois fois (et encore plus longtemps pour le canal d’urgence), dans l’application Android et dans Chrome sur Android. Désactivez-le avec Vibration du walkie-talkie dans Mes paramètres › Notifications.",
+            "title_es": "El walkie-talkie vibra más fuerte",
+            "body_es": "Cuando llega un mensaje del walkie-talkie, su teléfono ahora vibra fuerte tres veces (y aún más para el canal de emergencia), en la app de Android y en Chrome para Android. Desactívelo con Vibración del walkie-talkie en Mis ajustes › Notificaciones.",
+            "title_hi": "वॉकी-टॉकी अब ज़ोर से वाइब्रेट करता है",
+            "body_hi": "वॉकी-टॉकी पर बात आने पर आपका फ़ोन अब तीन बार ज़ोर से वाइब्रेट करता है (आपातकालीन चैनल के लिए और भी लंबा), Android ऐप और Android Chrome में। इसे मेरी सेटिंग्स › सूचनाएँ में वॉकी-टॉकी वाइब्रेशन से बंद करें।"
+        },
+        {
+            "type": "improved",
+            "date": "2026-11-28",
+            "icon": "📒",
+            "title": "Invoices open from the account ledger",
+            "body": "Every invoice line in Account ledgers now has Invoice document, Download and Email in its ⋮ menu, including invoices brought over from your previous billing system. Families can open, download and email those imported invoices from their own Account ledger too.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "guardian"
+            ]
+        },
         {
             "type": "new",
             "date": "2026-11-28",
@@ -20,6 +93,37 @@
             "body_es": "Cuando alguien le habla por el walkie-talkie, su teléfono Android ahora suena dos veces, vibra y muestra «📻 nombre está hablando» en la pantalla de bloqueo, y la intervención se reproduce sola. Tóquela para responder. En un navegador, una intervención que llega mientras su pestaña de KiddieTrac está en segundo plano muestra una notificación. Sus ajustes de sonidos, vibración y No molestar del walkie se siguen aplicando.",
             "title_hi": "वॉकी-टॉकी अब ऐप बंद होने पर भी अलर्ट करता है",
             "body_hi": "जब कोई वॉकी-टॉकी पर आपसे बात करता है, तो आपका Android फ़ोन अब दो बार बीप करता है, वाइब्रेट करता है और लॉक स्क्रीन पर \"📻 नाम बात कर रहे हैं\" दिखाता है, और बात अपने-आप चलती है। जवाब देने के लिए इसे टैप करें। ब्राउज़र में, KiddieTrac टैब बैकग्राउंड में होने पर आने वाली बात एक सूचना दिखाती है। आपकी वॉकी की आवाज़, वाइब्रेशन और Do not disturb सेटिंग्स पहले की तरह लागू रहती हैं।"
+        },
+        {
+            "type": "improved",
+            "date": "2026-11-28",
+            "icon": "⚡",
+            "title": "The portal opens faster",
+            "body": "The portal now loads its pieces in fewer, larger downloads and remembers a few small settings for the rest of your visit, so it opens and switches screens more quickly, especially on phones and slower connections.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor",
+                "guardian",
+                "sales_rep",
+                "reseller_admin"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-11-28",
+            "icon": "📻",
+            "title": "Walkie-talkie is faster",
+            "body": "Talks now reach the other person in about a second and a half instead of three or more: the incoming beep plays as soon as someone presses, and their voice follows right after.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ]
         },
         {
             "type": "improved",
@@ -65,7 +169,52 @@
             "icon": "📈",
             "title": "NPS survey setting moved to Settings",
             "body": "Turn the NPS survey on or off, and choose how often and who it asks, in Settings › Agency notifications › NPS survey. The NPS screen keeps the results and Send now, with a Survey settings link.",
-            "roles": ["agency_admin", "platform_admin"]
+            "roles": [
+                "agency_admin",
+                "platform_admin"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-11-28",
+            "icon": "🛡",
+            "title": "Custom roles you can give",
+            "body": "Make your own roles, like Lead educator, based on a built-in role: turn off what the job should not do and give it to staff in User management. A custom role only takes things away; the person keeps the same centres and children.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-11-28",
+            "icon": "📻",
+            "title": "Quick walkie-talkie and notes panel",
+            "body": "The 📻 button in the top bar opens a quick walkie: hold the big orange mic to talk, search for anyone or any channel, play the latest talk or turn on Do not disturb. On phones it is the first tile in Quick access. When someone talks to you, a card pops up with a mic so you can answer straight back. It remembers who you last talked to, and your phone now gives a little buzz (switch it off in My settings › Notifications › Walkie vibration). Quick notes moved from the top bar to the right-hand panel, next to the calendar, with a dot for today's reminders.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ],
+            "title_fr": "Walkie rapide et notes rapides",
+            "body_fr": "Le bouton 📻 de la barre du haut ouvre un walkie rapide : maintenez le gros micro orange pour parler, cherchez une personne ou un canal, écoutez le dernier message ou activez Ne pas déranger. Sur téléphone, c’est la première tuile de l’Accès rapide. Quand quelqu’un vous parle, une carte s’affiche avec un micro pour répondre aussitôt. Il se souvient de la dernière personne à qui vous avez parlé, et votre téléphone vibre légèrement (désactivable dans Mes réglages › Notifications › Vibration du walkie-talkie). Les notes rapides passent de la barre du haut au panneau de droite, à côté du calendrier, avec un point pour les rappels du jour.",
+            "title_es": "Walkie rápido y notas rápidas",
+            "body_es": "El botón 📻 de la barra superior abre un walkie rápido: mantén pulsado el gran micrófono naranja para hablar, busca a cualquier persona o canal, escucha el último mensaje o activa No molestar. En el teléfono es el primer mosaico de Acceso rápido. Cuando alguien te habla, aparece una tarjeta con un micrófono para responder al instante. Recuerda con quién hablaste por última vez y tu teléfono vibra un poco (puedes apagarlo en Mis ajustes › Notificaciones › Vibración del walkie-talkie). Las notas rápidas pasan de la barra superior al panel derecho, junto al calendario, con un punto para los recordatorios de hoy.",
+            "title_hi": "तेज़ वॉकी और क्विक नोट्स",
+            "body_hi": "ऊपर की पट्टी में 📻 बटन एक तेज़ वॉकी खोलता है: बात करने के लिए बड़ा नारंगी माइक दबाए रखें, किसी भी व्यक्ति या चैनल को खोजें, नवीनतम संदेश सुनें या परेशान न करें चालू करें। फ़ोन पर यह क्विक एक्सेस की पहली टाइल है। जब कोई आपसे बात करता है, तो तुरंत जवाब देने के लिए माइक के साथ एक कार्ड दिखता है। यह याद रखता है कि आपने आख़िरी बार किससे बात की थी, और आपका फ़ोन हल्का वाइब्रेट करता है (मेरी सेटिंग्स › सूचनाएँ › वॉकी-टॉकी वाइब्रेशन में बंद करें)। क्विक नोट्स ऊपर की पट्टी से दाईं ओर के पैनल में कैलेंडर के पास आ गए हैं, आज के रिमाइंडर के लिए एक बिंदु के साथ।"
+        },
+        {
+            "type": "improved",
+            "date": "2026-11-28",
+            "icon": "📲",
+            "title": "App updates are now enforced before the app opens",
+            "body": "Set the oldest Android build still allowed under Platform › Maintenance › Mobile app updates. From Android 3.13.3 the app checks Google Play and this minimum before it opens: an older app shows a full-screen Update required screen (Google Play’s own update) and cannot be used until it updates. Raise the minimum only after a release is live for everyone.",
+            "roles": [
+                "platform_admin"
+            ]
         },
         {
             "type": "improved",
@@ -135,6 +284,28 @@
             "body_es": "Ahora los padres también pueden responder a un mensaje concreto: pulse la ↩ junto a él, o deslícelo hacia la derecha en un teléfono, y su respuesta muestra el mensaje al que contesta. Todos los chats tienen ahora el mismo + discreto para reaccionar y la misma ↩ para responder, y la misma fila de reacciones al pulsar +.",
             "title_hi": "किसी एक संदेश का जवाब, हर जगह",
             "body_hi": "अब अभिभावक भी किसी एक खास संदेश का जवाब दे सकते हैं: उसके पास वाले ↩ को दबाएँ, या फ़ोन पर उसे दाईं ओर स्वाइप करें, और आपके जवाब के साथ वह संदेश दिखेगा जिसका आप जवाब दे रहे हैं। अब हर चैट में प्रतिक्रिया के लिए एक जैसा हल्का + और जवाब के लिए एक जैसा ↩ है, और + दबाने पर प्रतिक्रियाओं की एक जैसी पंक्ति खुलती है।"
+        },
+        {
+            "type": "improved",
+            "date": "2026-11-28",
+            "icon": "📍",
+            "title": "Day changes reach the centre",
+            "body": "When you change your child's days on Attendance, the centre and your family now get an email about the change, so nobody is caught out.",
+            "roles": [
+                "guardian"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-11-28",
+            "icon": "📈",
+            "title": "NPS survey sends itself",
+            "body": "Engagement › NPS can now ask families and staff the 0 to 10 question for you. Turn it on and pick every 3, 6 or 12 months, or use Send now (it shows how many people first). People answer from the email or app notice without signing in, a low score tells the centre's managers, and directors see their own centres. Off until you turn it on.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
         },
         {
             "type": "new",
@@ -264,6 +435,49 @@
                 "agency_admin",
                 "platform_admin",
                 "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-11-28",
+            "icon": "🌐",
+            "title": "More screens in your language",
+            "body": "Running late, the phone PIN, Play Spark, quick notes, the clock-in strip, the medication request form and time-off balances now show in French, Spanish and Hindi. Open buttons now read as an action.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor",
+                "guardian",
+                "sales_rep",
+                "reseller_admin"
+            ],
+            "title_fr": "Plus d’écrans dans votre langue",
+            "body_fr": "En retard, le NIP téléphonique, Play Spark, les notes rapides, la bande de pointage, le formulaire de demande de médicament et les soldes de congé s’affichent maintenant en français, en espagnol et en hindi. Les boutons Ouvrir se lisent maintenant comme une action.",
+            "title_es": "Más pantallas en su idioma",
+            "body_es": "Llegaré tarde, el PIN telefónico, Play Spark, las notas rápidas, la barra de fichaje, el formulario de solicitud de medicamento y los saldos de permisos ya se muestran en francés, español e hindi. Los botones Abrir ahora se leen como una acción.",
+            "title_hi": "आपकी भाषा में और स्क्रीनें",
+            "body_hi": "देर हो रही है, फ़ोन PIN, Play Spark, त्वरित नोट्स, क्लॉक-इन पट्टी, दवा अनुरोध फ़ॉर्म और छुट्टी शेष अब फ़्रेंच, स्पेनिश और हिंदी में दिखते हैं। खोलें बटन अब एक क्रिया की तरह पढ़े जाते हैं।"
+        },
+        {
+            "type": "improved",
+            "date": "2026-11-28",
+            "icon": "🛠️",
+            "title": "Safer maintenance emails",
+            "body": "Email all users now shows who it will reach by agency, leaves out test agencies, closed homes and deactivated accounts, goes through the normal mail gate, and only sends after you type the count back. The test box starts empty.",
+            "roles": [
+                "platform_admin"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-11-28",
+            "icon": "🗄️",
+            "title": "Backups show the off-site copy",
+            "body": "Backups and Compliance evidence now say when Cloudways last backed up the whole server, and the restore note shows the encrypted restore command. Feature flags lists every agency with a search box.",
+            "roles": [
+                "platform_admin"
             ]
         },
         {

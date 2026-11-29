@@ -7,8 +7,8 @@
         "mandatory": false
     },
     "play": {
-        "versionName": "3.12.17",
-        "versionCode": 73,
+        "versionName": "3.13.2",
+        "versionCode": 78,
         "url": "https://play.google.com/store/apps/details?id=com.kiddietrac.app",
         "note": "What is live on Google Play. Update with every Play release (About shows it)."
     },
