@@ -599,8 +599,29 @@
     }
     tk.cap = setTimeout(function () { if (S.talk === tk) talkEnd(); }, ((S.me && S.me.max_secs) || 60) * 1000);
   }
+  /* VOICE LEVEL (2026-11-29, Anthony: "walkie talkie volume still too low - make this louder"). Measured on the stored
+     talks: the same phone sent anything from a whisper (RMS 66 of 32768) to clipped full scale, and a normal talk sat
+     around -15 dBFS - quiet next to a real radio. Each piece is now levelled to one loud radio level before it is
+     encoded: gain = LV_TARGET / the piece's RMS (1x to LV_MAX), never raised on a near-silent piece (no hiss pumped
+     up), ramped across the piece (down at once, up at most 2x per piece) so it never jumps, then a soft limiter so
+     the loud parts round off instead of clipping. Done here, at the sender, so every listener and every app build
+     hears it, and the stored copy (Play latest) is the levelled one. */
+  var LV_TARGET = 0.3, LV_MAX = 12, LV_GATE = 0.004, LV_KNEE = 0.55;
+  function soft(x) { var a = x < 0 ? -x : x; if (a <= LV_KNEE) return x; var y = LV_KNEE + (0.98 - LV_KNEE) * Math.tanh((a - LV_KNEE) / (0.98 - LV_KNEE)); return x < 0 ? -y : y; }
+  function level(tk, n) {
+    var sq = 0, i;
+    for (i = 0; i < n; i++) sq += tk.buf[i] * tk.buf[i];
+    var rms = Math.sqrt(sq / Math.max(1, n)), g0 = tk.lvg, want;
+    if (rms > LV_GATE) want = Math.max(1, Math.min(LV_MAX, LV_TARGET / rms));
+    else want = g0 || 1;   // silence: hold the gain it had
+    if (!g0) g0 = want;    // the first piece starts at its own level (no ramp up from 1x)
+    var g1 = Math.min(want, g0 * 2);
+    for (i = 0; i < n; i++) tk.buf[i] = soft(tk.buf[i] * (g0 + (g1 - g0) * i / n));
+    tk.lvg = g1;
+  }
   function piece(tk) {
     var n = tk.fill, out = new Uint8Array(n);
+    level(tk, n);
     for (var i = 0; i < n; i++) out[i] = mulaw(tk.buf[i]);
     tk.fill = 0;
     var p = { seq: tk.seq++, data: b64(out) };

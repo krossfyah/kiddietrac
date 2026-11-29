@@ -4,6 +4,20 @@
         {
             "type": "improved",
             "date": "2026-11-29",
+            "icon": "📻",
+            "title": "Louder walkie-talkie voice",
+            "body": "Walkie-talkie messages now play at one loud, clear level, whether the speaker was close to the phone or far from it. Loud voices are smoothed instead of crackling.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-11-29",
             "icon": "✅",
             "title": "The saving message now says what you did",
             "body": "The little message at the top used to say \"Saved\" for almost everything. Now it says what actually happened: Deleted when you delete emails, Archived, Moved, Sent, Approved, Declined, Cancelled, Signed and more. Marking an email read or flagging it no longer shows a message at all.",
