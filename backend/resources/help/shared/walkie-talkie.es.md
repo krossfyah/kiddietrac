@@ -32,8 +32,8 @@ toque; **✕** la cierra. El canal de emergencia conserva su propia tarjeta.
 
 ## Vibración
 
-Su teléfono da un pequeño toque al pulsar para hablar y al soltar, una vibración corta cuando llega un mensaje y una
-larga para el canal de emergencia. Desactívela con **Vibración del walkie-talkie** en **Mis ajustes › Notificaciones ›
+Su teléfono da un pequeño toque al pulsar para hablar y al soltar, una vibración triple fuerte cuando llega un mensaje
+y una aún más larga para el canal de emergencia. Desactívela con **Vibración del walkie-talkie** en **Mis ajustes › Notificaciones ›
 📻 Walkie-talkie** (pulse **📳 Probar** para sentirla). Nada vibra en No molestar, salvo el canal de emergencia. Los
 navegadores de iPhone no pueden vibrar; la app de Android y Chrome en Android sí.
 
@@ -71,10 +71,34 @@ espere un momento e intente de nuevo. Una intervención se detiene sola después
 | 🏫 Personal del *centro* | El personal de ese centro. |
 | 🧭 Líderes del *centro* | Los directores de ese centro y los administradores de la agencia. |
 | 🧸 Educadores de la *sala* | Los educadores de esa sala. |
+| 👥 *Sus propios canales* | Solo las personas que un administrador o director agregó. Todas pueden hablar. |
 | Personas | Una sola persona. |
 
 Los administradores llegan a toda la agencia. Los directores y educadores llegan al personal de sus propios centros y
 a sus líderes.
+
+## Sus propios canales (administradores y directores)
+
+Los administradores de la agencia y los directores de centro pueden crear un canal para cualquier grupo del personal,
+por ejemplo **Equipo de cocina**, **Guardia del autobús** o **Suplentes**. Solo las personas que están en él ven el
+canal y lo oyen, y todas pueden hablar.
+
+1. En la pantalla Walkie-talkie, pulse **＋ Canal nuevo** al final de **Canales** (o **👥 Administrar canales** debajo
+   del botón para hablar y luego **＋ Canal nuevo**).
+2. Escriba el **Nombre del canal** y elija un **Icono**.
+3. En **Personas en él**, marque a las personas (busque para encontrarlas rápido; **Seleccionar todos los mostrados**
+   marca a todos los que muestra la búsqueda). Un canal necesita al menos dos personas. Usted aparece marcado al inicio.
+4. Pulse **Guardar**. El canal aparece en **Canales** para todos los que están en él.
+
+Para cambiar o eliminar un canal, selecciónelo y pulse **⋮** junto a su nombre (**Quién está en él**, **Editar
+canal**, **Eliminar canal**), o abra **👥 Administrar canales**, que lista todos los canales que usted administra,
+incluso aquellos en los que no está.
+
+- Los **administradores** pueden agregar a cualquier persona del personal de la agencia. Los **directores** pueden
+  agregar al personal de sus propios centros y a sus líderes, y administran los canales que crearon para sus centros.
+- Los educadores y visitadores a domicilio no crean canales, pero hablan en los que están.
+- Quien deja el personal, o sale de los centros del canal, deja de oírlo enseguida. Los padres nunca están en un canal.
+- Eliminar un canal lo quita para todos; sus charlas anteriores siguen en **Charlas recientes**.
 
 ## Oír y responder
 

@@ -551,6 +551,7 @@ route voice/ivr
 route voice/phone
 route voice/telnyx
 route voice/voicemail
+route walkie/channels
 route walkie/device
 route walkie/history
 route walkie/inbox

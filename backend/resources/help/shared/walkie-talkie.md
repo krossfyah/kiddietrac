@@ -36,8 +36,8 @@ it. The emergency channel keeps its own card.
 
 ## Vibration
 
-Your phone gives a tiny tick when you press to talk and when you let go, a short buzz when a talk comes in, and a long
-one for the emergency channel. Turn it off with **Walkie vibration** in **My settings › Notifications › 📻
+Your phone gives a tiny tick when you press to talk and when you let go, a strong triple buzz when a talk comes in,
+and an even longer one for the emergency channel. Turn it off with **Walkie vibration** in **My settings › Notifications › 📻
 Walkie-talkie** (press **📳 Try** to feel it). Nothing buzzes during Do not disturb, except the emergency channel.
 iPhone browsers cannot vibrate; the Android app and Android Chrome can.
 
@@ -73,9 +73,32 @@ moment and try again. A talk stops by itself after one minute.
 | 🏫 *Centre* staff | The staff of that centre. |
 | 🧭 *Centre* leaders | That centre's directors and the agency's admins. |
 | 🧸 *Room* educators | The educators of that room. |
+| 👥 *Your own channels* | Only the people an admin or director put in it. Everyone in it can talk. |
 | People | One person. |
 
 Admins reach the whole agency. Directors and educators reach the staff of their own centres and their leaders.
+
+## Your own channels (admins and directors)
+
+Agency admins and centre directors can make a channel for any group of staff, for example **Kitchen team**, **Bus
+duty** or **Floaters**. Only the people in it see the channel and hear it, and everyone in it can talk.
+
+1. On the Walkie-talkie screen, press **＋ New channel** at the end of **Channels** (or **👥 Manage channels** under
+   the talk button, then **＋ New channel**).
+2. Type the **Channel name** and pick an **Icon**.
+3. Under **People in it**, tick the people (search to find them quickly; **Select all shown** ticks everyone the
+   search shows). A channel needs at least two people. You are ticked to start with.
+4. Press **Save**. The channel shows under **Channels** for everyone in it.
+
+To change or delete a channel, select it and press **⋮** next to its name (**Who's in it**, **Edit channel**,
+**Delete channel**), or open **👥 Manage channels**, which lists every channel you look after, even ones you are not in.
+
+- **Admins** can put anyone on the agency's staff in a channel. **Directors** can put in the staff of their own
+  centres and their leaders, and look after the channels they made for their centres.
+- Educators and home visitors cannot make channels, but they talk on the ones they are in.
+- Someone who leaves your staff, or moves out of the channel's centres, stops hearing it straight away. Parents are
+  never in a channel.
+- Deleting a channel removes it for everyone; its old talks stay in **Recent talks**.
 
 ## Hearing and answering a talk
 

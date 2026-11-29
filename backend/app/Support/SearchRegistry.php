@@ -216,6 +216,8 @@ final class SearchRegistry
         'walkie_floor' => 'which channel someone is talking on right now (machine state): never searched',
         'walkie_prefs' => 'a person\'s walkie-talkie Do not disturb (a preference): never searched',
         'walkie_devices' => 'phones listening for the walkie-talkie (hashed device secret): never searched',
+        'walkie_channels' => 'custom walkie-talkie channels (a name and an icon): listed in Walkie-talkie > Channels for their members; never searched',
+        'walkie_channel_members' => 'who is in a custom walkie-talkie channel: shown under Manage channels / Who\'s in it; never searched',
         'hr_kudos' => 'peer recognition messages (HR): shown on the team feed under Educator awards > Recognition and My HR; never searched',
         'hr_approver_grants' => 'who else approves time off for named people, and cover while a director is away (HR): HR settings > Approvers; never searched',
         // KiddieTrac HR Phase 4, batch 7 (2026-11-27): health & safety. Centre records, found on their own screens.

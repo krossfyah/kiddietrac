@@ -37,8 +37,8 @@ vous la touchez ; **✕** la ferme. Le canal d’urgence garde sa propre carte.
 
 ## Vibration
 
-Votre téléphone fait un petit tic quand vous appuyez pour parler et quand vous relâchez, une courte vibration quand un
-message arrive et une longue pour le canal d’urgence. Désactivez-la avec **Vibration du walkie-talkie** dans **Mes
+Votre téléphone fait un petit tic quand vous appuyez pour parler et quand vous relâchez, une forte triple vibration quand un
+message arrive et une encore plus longue pour le canal d’urgence. Désactivez-la avec **Vibration du walkie-talkie** dans **Mes
 réglages › Notifications › 📻 Walkie-talkie** (appuyez sur **📳 Essayer** pour la sentir). Rien ne vibre en mode Ne pas
 déranger, sauf le canal d’urgence. Les navigateurs d’iPhone ne peuvent pas vibrer ; l’application Android et Chrome sur
 Android le peuvent.
@@ -77,10 +77,38 @@ attendez un instant et réessayez. Une prise de parole s’arrête d’elle-mêm
 | 🏫 Personnel du *centre* | Le personnel de ce centre. |
 | 🧭 Direction du *centre* | Les directions de ce centre et les administrateurs de l’agence. |
 | 🧸 Éducatrices du *groupe* | Les éducatrices de ce groupe. |
+| 👥 *Vos propres canaux* | Seules les personnes qu’un administrateur ou une direction y a ajoutées. Chacune peut y parler. |
 | Personnes | Une seule personne. |
 
 Les administrateurs joignent toute l’agence. Les directions et les éducatrices joignent le personnel de leurs propres
 centres et leur direction.
+
+## Vos propres canaux (administrateurs et directions)
+
+Les administrateurs de l’agence et les directeurs de centre peuvent créer un canal pour n’importe quel groupe du
+personnel, par exemple **Équipe cuisine**, **Surveillance de l’autobus** ou **Remplaçantes**. Seules les personnes qui
+en font partie voient le canal et l’entendent, et chacune peut y parler.
+
+1. Dans l’écran Walkie-talkie, appuyez sur **＋ Nouveau canal** à la fin des **Canaux** (ou sur **👥 Gérer les
+   canaux** sous le bouton pour parler, puis **＋ Nouveau canal**).
+2. Saisissez le **Nom du canal** et choisissez une **Icône**.
+3. Sous **Personnes du canal**, cochez les personnes (cherchez pour les trouver vite; **Tout sélectionner
+   (affichés)** coche toutes celles que la recherche affiche). Un canal doit compter au moins deux personnes. Vous êtes
+   coché au départ.
+4. Appuyez sur **Enregistrer**. Le canal apparaît sous **Canaux** pour toutes les personnes qui en font partie.
+
+Pour modifier ou supprimer un canal, sélectionnez-le et appuyez sur **⋮** à côté de son nom (**Qui en fait partie**,
+**Modifier le canal**, **Supprimer le canal**), ou ouvrez **👥 Gérer les canaux**, qui liste tous les canaux dont vous
+vous occupez, même ceux dont vous ne faites pas partie.
+
+- Les **administrateurs** peuvent ajouter n’importe quel membre du personnel de l’agence. Les **directions** peuvent
+  ajouter le personnel de leurs propres centres et leurs responsables, et s’occupent des canaux qu’elles ont créés pour
+  leurs centres.
+- Les éducatrices et les visiteuses à domicile ne créent pas de canaux, mais parlent sur ceux dont elles font partie.
+- Une personne qui quitte votre personnel, ou qui n’est plus dans les centres du canal, cesse aussitôt de l’entendre.
+  Les parents ne sont jamais dans un canal.
+- Supprimer un canal le retire pour tout le monde; ses anciennes prises de parole restent dans **Prises de parole
+  récentes**.
 
 ## Entendre une prise de parole et y répondre
 

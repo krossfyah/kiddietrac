@@ -307,6 +307,23 @@ final class KtLeakCanary extends Command
                     'deadline' => '2030-06-30', 'status' => 'closed', 'total_invited' => 0, 'created_at' => $now, 'updated_at' => $now,
                 ]));
             }
+
+            /* CUSTOM WALKIE CHANNELS (2026-11-28, App\Support\Walkie::customFor). One agency-wide channel (the canary admin,
+               director, educator and home visitor; agency marker) and one scoped to the SIBLING centre (the sibling educator
+               + the admin; centre marker) - the canary director is not at that centre, so seeing it is a centre-scope
+               leak. Real people never see either (WalkieController hides canary-made channels). */
+            if (\Illuminate\Support\Facades\Schema::hasTable('walkie_channels')) {
+                foreach (['' => [null, 'Canary channel ' . $marker, [$admin, $director, $educator, $hv]],
+                          '_sibling' => [[$sib], 'Canary sibling channel ' . $cm, [$admin, $sibEdu]]] as $k => [$scope, $nm, $mem]) {
+                    $wc = $get('walkie_channel' . $k, 'walkie_channels', fn () => DB::table('walkie_channels')->insertGetId([
+                        'agency_id' => $agencyId, 'name' => $nm, 'icon' => '📻', 'scope_centres' => $scope === null ? null : json_encode($scope),
+                        'created_by' => $admin, 'updated_by' => $admin, 'created_at' => $now, 'updated_at' => $now,
+                    ]));
+                    foreach ($mem as $uid) {
+                        DB::table('walkie_channel_members')->insertOrIgnore(['channel_id' => $wc, 'user_id' => $uid, 'added_by' => $admin, 'created_at' => $now]);
+                    }
+                }
+            }
             return $made;
         });
     }
@@ -318,6 +335,9 @@ final class KtLeakCanary extends Command
         foreach ($rows as $r) {
             if ($r->table_name === 'announcements') {
                 DB::table('announcement_recipients')->where('announcement_id', $r->row_id)->delete();
+            }
+            if ($r->table_name === 'walkie_channels') {
+                DB::table('walkie_channel_members')->where('channel_id', $r->row_id)->delete();
             }
             $n += DB::table($r->table_name)->where('id', $r->row_id)->delete();
         }

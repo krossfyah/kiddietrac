@@ -107,7 +107,7 @@ final class WalkieController extends Controller
             'bell' => Walkie::bellPath($me), 'bell_key' => base64_encode(Walkie::bellKey($me)), 'channels' => $channels, 'people' => $people,
             'prefs' => ['dnd' => Walkie::dnd($me), 'dnd_until' => $p && $p->dnd ? self::local($p->dnd_until, $aid) : null, 'sounds' => Walkie::sounds($me), 'vibrate' => self::vibrate($me)],
             'settings' => $isAdmin ? $s : ['listen' => $s['listen'], 'retention_days' => $s['retention_days'], 'emergency' => $s['emergency'], 'emergency_name' => $s['emergency_name']],
-            'can_admin' => $isAdmin, 'rate' => Walkie::SAMPLE_RATE, 'max_secs' => Walkie::MAX_SECS,
+            'can_admin' => $isAdmin, 'can_channels' => $s['enabled'] && Walkie::canManage($who), 'rate' => Walkie::SAMPLE_RATE, 'max_secs' => Walkie::MAX_SECS,
             'last' => self::lastFor($p, $aid, $channels, $people),
         ] + self::unplayed($aid, $me));
     }
@@ -530,6 +530,173 @@ final class WalkieController extends Controller
             'payload' => ['before' => $before, 'after' => $after]]);
 
         return response()->json(['settings' => $after]);
+    }
+
+    // ---- custom channels (2026-11-28; how they work: Walkie::customFor) ---------------------------------------------
+
+    /** id => name / photo / role label / centres, for the channel member picker. */
+    private function peopleInfo(int $aid, array $ids): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $ids)));
+        if (! $ids) return [];
+        $centres = DB::table('centres')->where('agency_id', $aid)->pluck('name', 'id');
+        $guests = Walkie::guests($aid);
+        $roles = [];
+        foreach (DB::table('role_assignments')->whereIn('user_id', $ids)->where('active', 1)->whereIn('role', Walkie::STAFF)
+            ->where(fn ($w) => $w->where('agency_id', $aid)->orWhereIn('centre_id', $centres->keys()->all() ?: [0]))->get(['user_id', 'role', 'centre_id']) as $r) {
+            $roles[(int) $r->user_id]['r'][$r->role] = true;
+            if ($r->centre_id && isset($centres[$r->centre_id])) $roles[(int) $r->user_id]['c'][$centres[$r->centre_id]] = true;
+        }
+        $out = [];
+        foreach (DB::table('users')->whereIn('id', $ids)->orderBy('first_name')->orderBy('last_name')->get(['id', 'first_name', 'last_name', 'preferred_name', 'photo_url', 'sex']) as $u) {
+            $rs = array_keys($roles[(int) $u->id]['r'] ?? []);
+            usort($rs, fn ($a, $b) => array_search($a, Walkie::STAFF, true) <=> array_search($b, Walkie::STAFF, true));
+            $out[(int) $u->id] = ['id' => (int) $u->id, 'name' => trim((($u->preferred_name ?: $u->first_name) ?? '') . ' ' . ($u->last_name ?? '')),
+                'photo_url' => $u->photo_url, 'sex' => $u->sex,
+                'role' => in_array((int) $u->id, $guests, true) ? 'Super admin' : (self::ROLE_LABEL[$rs[0] ?? ''] ?? ''),
+                'centres' => array_keys($roles[(int) $u->id]['c'] ?? [])];
+        }
+
+        return $out;
+    }
+
+    /** Leak-guard canary people / channels are hidden from real people (they stay in for the canaries themselves). */
+    private static function hideCanary(int $me, array $ids): array
+    {
+        if (\App\Support\LeakGuard::isCanaryUser($me)) return $ids;
+
+        return array_values(array_filter($ids, fn ($i) => ! \App\Support\LeakGuard::isCanaryUser((int) $i)));
+    }
+
+    /**
+     * GET walkie/channels - Manage channels: the custom channels this person may manage (admins: every one in the
+     * agency; directors: those inside their own centres), each with its current members, and the people they may add.
+     * Anyone else gets can_manage false and nothing else.
+     */
+    public function channelList(Request $request): JsonResponse
+    {
+        [$aid, $me, $who] = $this->ctx($request);
+        if (! Walkie::canManage($who) || ! Walkie::settings($aid)['enabled']) {
+            return response()->json(['can_manage' => false, 'items' => [], 'people' => [], 'icons' => Walkie::ICONS]);
+        }
+        $canary = \App\Support\LeakGuard::isCanaryUser($me);
+        $rows = DB::table('walkie_channels')->where('agency_id', $aid)->whereNull('deleted_at')->orderBy('name')->get();
+        $pick = self::hideCanary($me, Walkie::pickable($aid, $me, $who));
+        $info = $this->peopleInfo($aid, $pick);
+        $items = [];
+        $cache = [];
+        foreach ($rows as $c) {
+            $scope = Walkie::decodeScope($c->scope_centres);
+            if (! Walkie::mayManage($aid, $who, $scope)) continue;
+            if (! $canary && $c->created_by && \App\Support\LeakGuard::isCanaryUser((int) $c->created_by)) continue;
+            $sk = $scope === null ? '*' : implode(',', $scope);
+            $ok = $cache[$sk] ??= Walkie::scopePeople($aid, $scope);
+            $saved = Walkie::savedMembers((int) $c->id);
+            $valid = self::hideCanary($me, array_values(array_intersect($saved, $ok)));
+            $missing = array_values(array_diff($valid, array_keys($info)));
+            $more = $missing ? $this->peopleInfo($aid, $missing) : [];
+            $members = [];
+            foreach ($valid as $u) if ($p = ($info[$u] ?? $more[$u] ?? null)) $members[] = $p;
+            usort($members, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
+            $items[] = ['id' => (int) $c->id, 'key' => 'custom:' . $c->id, 'name' => (string) $c->name,
+                'icon' => in_array($c->icon, Walkie::ICONS, true) ? $c->icon : '📻', 'members' => $members,
+                'left_out' => count($saved) - count(array_intersect($saved, $ok)), 'in_it' => in_array($me, $valid, true),
+                'agency_wide' => $scope === null, 'updated_at' => self::local($c->updated_at, $aid)];
+        }
+
+        return response()->json(['can_manage' => true, 'items' => $items, 'people' => array_values($info), 'icons' => Walkie::ICONS,
+            'max_members' => Walkie::MAX_MEMBERS, 'me' => $me]);
+    }
+
+    /** The checked name / icon / members of a save. Every member must be someone this manager may add (fails closed). */
+    private function channelInput(Request $request, int $aid, int $me, array $who): array
+    {
+        $name = trim(preg_replace('/\s+/u', ' ', (string) $request->input('name', '')));
+        abort_unless($name !== '' && mb_strlen($name) <= 60, 422, 'Give the channel a name (up to 60 characters).');
+        $icon = (string) $request->input('icon', '📻');
+        if (! in_array($icon, Walkie::ICONS, true)) $icon = '📻';
+        $raw = $request->input('members', []);
+        abort_unless(is_array($raw), 422, 'Choose the people in this channel.');
+        $ids = array_values(array_unique(array_filter(array_map('intval', $raw), fn ($v) => $v > 0)));
+        abort_unless(count($ids) >= 2, 422, 'A channel needs at least two people.');
+        abort_unless(count($ids) <= Walkie::MAX_MEMBERS, 422, 'A channel can have up to ' . Walkie::MAX_MEMBERS . ' people.');
+        $ok = self::hideCanary($me, Walkie::pickable($aid, $me, $who));
+        abort_unless(! array_diff($ids, $ok), 422, 'Someone in the list cannot be added: only your agency\'s staff you can reach on the walkie.');
+
+        return [$name, $icon, $ids];
+    }
+
+    /** Write the member list (adds and removes) and audit the save. */
+    private function saveMembers(int $aid, int $me, int $id, string $name, array $ids, string $action, array $before = []): void
+    {
+        $add = array_values(array_diff($ids, $before));
+        $drop = array_values(array_diff($before, $ids));
+        if ($drop) DB::table('walkie_channel_members')->where('channel_id', $id)->whereIn('user_id', $drop)->delete();
+        foreach (array_chunk($add, 300) as $part) {
+            DB::table('walkie_channel_members')->insertOrIgnore(array_map(fn ($u) => ['channel_id' => $id, 'user_id' => $u, 'added_by' => $me, 'created_at' => now()], $part));
+        }
+        Audit::write(['user_id' => $me, 'agency_id' => $aid, 'action' => $action, 'entity_type' => 'walkie_channel', 'entity_id' => $id,
+            'payload' => ['channel' => $name, 'people' => count($ids), 'added' => Walkie::names(array_slice($add, 0, 50)), 'removed' => Walkie::names(array_slice($drop, 0, 50))]]);
+    }
+
+    /** POST walkie/channels {name, icon, members[]} - admins (agency-wide) and directors (their centres). */
+    public function channelCreate(Request $request): JsonResponse
+    {
+        [$aid, $me, $who] = $this->ctx($request);
+        $this->needOn($aid);
+        abort_unless(Walkie::canManage($who), 403, 'Only agency admins and centre directors can make walkie channels.');
+        [$name, $icon, $ids] = $this->channelInput($request, $aid, $me, $who);
+        abort_unless(DB::table('walkie_channels')->where('agency_id', $aid)->whereNull('deleted_at')->count() < Walkie::MAX_CHANNELS, 422, 'Your agency has the most channels it can have. Delete one first.');
+        $scope = Walkie::scopeFor($who);
+        $id = DB::transaction(function () use ($aid, $me, $name, $icon, $ids, $scope) {
+            $id = (int) DB::table('walkie_channels')->insertGetId(['agency_id' => $aid, 'name' => $name, 'icon' => $icon,
+                'scope_centres' => $scope === null ? null : json_encode($scope), 'created_by' => $me, 'updated_by' => $me, 'created_at' => now(), 'updated_at' => now()]);
+            $this->saveMembers($aid, $me, $id, $name, $ids, 'walkie.channel_created');
+
+            return $id;
+        });
+
+        return response()->json(['id' => $id, 'key' => 'custom:' . $id, 'name' => $name, 'members' => count($ids)], 201);
+    }
+
+    /** PUT walkie/channels/{id} {name, icon, members[]} */
+    public function channelUpdate(Request $request, int $id): JsonResponse
+    {
+        [$aid, $me, $who] = $this->ctx($request);
+        $this->needOn($aid);
+        $c = Walkie::customRow($aid, $id);
+        abort_unless($c && Walkie::mayManage($aid, $who, Walkie::decodeScope($c->scope_centres)), 404, 'That channel was not found.');
+        [$name, $icon, $ids] = $this->channelInput($request, $aid, $me, $who);
+        // The scope follows who saves it: a director's centres; an admin keeps the channel's scope while everyone fits
+        // in it, and makes it agency-wide when they add someone from outside it.
+        $old = Walkie::decodeScope($c->scope_centres);
+        $scope = $who['kind'] === 'admin' ? ($old !== null && ! array_diff($ids, Walkie::scopePeople($aid, $old)) ? $old : null) : Walkie::scopeFor($who);
+        DB::transaction(function () use ($aid, $me, $id, $name, $icon, $ids, $scope) {
+            $before = DB::table('walkie_channel_members')->where('channel_id', $id)->lockForUpdate()->pluck('user_id')->map(fn ($v) => (int) $v)->all();
+            DB::table('walkie_channels')->where('id', $id)->update(['name' => $name, 'icon' => $icon,
+                'scope_centres' => $scope === null ? null : json_encode($scope), 'updated_by' => $me, 'updated_at' => now()]);
+            $this->saveMembers($aid, $me, $id, $name, $ids, 'walkie.channel_updated', $before);
+        });
+
+        return response()->json(['id' => $id, 'key' => 'custom:' . $id, 'name' => $name, 'members' => count($ids)]);
+    }
+
+    /** DELETE walkie/channels/{id} - gone for everyone; its old talks keep their name in Recent talks. */
+    public function channelDelete(Request $request, int $id): JsonResponse
+    {
+        [$aid, $me, $who] = $this->ctx($request);
+        $c = Walkie::customRow($aid, $id);
+        abort_unless($c && Walkie::mayManage($aid, $who, Walkie::decodeScope($c->scope_centres)), 404, 'That channel was not found.');
+        $n = 0;
+        DB::transaction(function () use ($aid, $id, &$n) {
+            DB::table('walkie_channels')->where('id', $id)->update(['deleted_at' => now(), 'updated_at' => now()]);
+            $n = DB::table('walkie_channel_members')->where('channel_id', $id)->delete();
+            DB::table('walkie_floor')->where('agency_id', $aid)->where('channel', 'custom:' . $id)->delete();
+        });
+        Audit::write(['user_id' => $me, 'agency_id' => $aid, 'action' => 'walkie.channel_deleted', 'entity_type' => 'walkie_channel', 'entity_id' => $id,
+            'payload' => ['channel' => (string) $c->name, 'people' => $n]]);
+
+        return response()->json(['ok' => true]);
     }
 
     // ---- the phone's listener (Android app 3.13+) -------------------------------------------------------------------

@@ -4472,6 +4472,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'role:agency_admin,platform_adm
     Route::post('workforce-funding/receipts/{id}/void', [App\Http\Controllers\Api\WorkforceFundingController::class, 'voidReceipt'])->whereNumber('id');
     Route::get ('workforce-funding/year-end', [App\Http\Controllers\Api\WorkforceFundingController::class, 'yearEnd']);
 });
+
 /* 📻 WALKIE-TALKIE (2026-11-27, App\Support\Walkie): live push-to-talk between an agency's own staff. Staff roles only;
    the controller re-checks the ACTIVE agency's staff list (no outsiders, parents or leavers) on every call. The phone
    listener's two calls authenticate with their own device secret (X-KT-Walkie), not a sign-in token. */
@@ -4486,6 +4487,11 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'role:educator,home_visitor,cen
     Route::get ('walkie/tx/{id}/audio',      [App\Http\Controllers\Api\WalkieController::class, 'audio'])->whereNumber('id')->middleware('throttle:60,1,walkieaudio');
     Route::put ('walkie/prefs',              [App\Http\Controllers\Api\WalkieController::class, 'prefs']);
     Route::put ('walkie/settings',           [App\Http\Controllers\Api\WalkieController::class, 'settings']);
+    // Custom channels (2026-11-28): admins + directors manage; Walkie::customFor / customMembers decide who hears.
+    Route::get ('walkie/channels',           [App\Http\Controllers\Api\WalkieController::class, 'channelList']);
+    Route::post('walkie/channels',           [App\Http\Controllers\Api\WalkieController::class, 'channelCreate'])->middleware('throttle:30,1,walkiechan');
+    Route::put ('walkie/channels/{id}',      [App\Http\Controllers\Api\WalkieController::class, 'channelUpdate'])->whereNumber('id')->middleware('throttle:60,1,walkiechan');
+    Route::delete('walkie/channels/{id}',    [App\Http\Controllers\Api\WalkieController::class, 'channelDelete'])->whereNumber('id');
     Route::post('walkie/device',             [App\Http\Controllers\Api\WalkieController::class, 'device'])->middleware('throttle:20,1,walkiedev');
     Route::post('walkie/device/remove',      [App\Http\Controllers\Api\WalkieController::class, 'deviceRemove']);
 });
@@ -4493,4 +4499,3 @@ Route::prefix('v1')->group(function () {
     Route::get ('walkie/device/wake',        [App\Http\Controllers\Api\WalkieController::class, 'wake'])->middleware('throttle:120,1,walkiewake');
     Route::post('walkie/device/heard',       [App\Http\Controllers\Api\WalkieController::class, 'wakeHeard'])->middleware('throttle:120,1,walkiewake');
 });
-

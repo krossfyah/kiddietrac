@@ -201,6 +201,7 @@ final class Walkie
      *   room:<id>     the educators of a room          centre:<id>   a centre's staff
      *   leaders:<id>  a centre's directors + admins    agency        everyone (admins talk, everyone listens)
      *   emergency     everyone, always plays (admin setting: who may talk)
+     *   custom:<id>   a channel an admin / director made, its members only (customFor, 2026-11-28)
      * A one-to-one channel is dm:<low id>-<high id> (dmKey).
      */
     public static function channels(int $aid, int $uid, array $who): array
@@ -216,6 +217,11 @@ final class Walkie
                 'can_talk' => $set['emergency_talkers'] === 'admins' ? $isAdmin : $isLeader, 'emergency' => true];
         }
         $out['agency'] = ['key' => 'agency', 'kind' => 'agency', 'label' => 'All staff', 'icon' => '🏢', 'can_talk' => $isAdmin, 'emergency' => false];
+        // Custom channels this person is IN (and still allowed to hear): a non-member never sees one exists.
+        foreach (self::customFor($aid, $uid) as $cc) {
+            $out[$cc['key']] = $cc + ['can_manage' => self::mayManage($aid, $who, $cc['scope'])];
+            unset($out[$cc['key']]['scope']);
+        }
         foreach ($centres as $c) {
             $n = (string) ($names[$c] ?? 'Centre');
             $out['centre:' . $c] = ['key' => 'centre:' . $c, 'kind' => 'centre', 'label' => $n . ' staff', 'icon' => '🏫', 'can_talk' => true, 'emergency' => false, 'centre_id' => (int) $c];
@@ -264,11 +270,140 @@ final class Walkie
                 DB::table('educator_rooms')->where('room_id', (int) $m[1])->pluck('user_id')->map(fn ($v) => (int) $v)->all(),
                 self::staff($aid, [$centre ?: 0])
             ));
+        } elseif (preg_match('/^custom:(\d+)$/', $key, $m)) {
+            // A custom channel: its CURRENT members, each re-checked (still staff, inside the channel's scope). The
+            // speaker must be one of them too - anyone else gets nobody (fails closed).
+            $ids = self::customMembers($aid, (int) $m[1]);
+            if (! in_array($speaker, $ids, true)) $ids = [];
         } elseif (($o = self::dmOther($key, $speaker)) !== null) {
             $ids = in_array($o, $all, true) ? [$o] : [];
         }
 
         return array_values(array_diff(array_unique(array_map('intval', $ids)), [$speaker]));
+    }
+
+    // ---- custom channels (2026-11-28) ---------------------------------------------------------------------------------
+    /*
+     * CUSTOM CHANNELS (2026-11-28, Anthony: "have the ability to create new custom channels for walkie talkie to add
+     * people to a channel"). Key custom:<id>; rows in walkie_channels / walkie_channel_members.
+     *  - WHO MAKES THEM: agency admins (and a super admin guest) for the whole agency; centre directors with people from
+     *    their own centres and their leaders (exactly who they can call: reach()). Educators and home visitors do not.
+     *  - SCOPE, saved with the channel: NULL = agency-wide (an admin saved it), or the saving director's centres. At every
+     *    talk the members are re-checked: still on this agency's staff (staff(): no leavers, closed accounts, parents,
+     *    outsiders) AND inside the scope (that scope's staff, or its leaders). Anyone else never hears it, never sees it.
+     *  - Only members see it in their channel list (channels()); managers also see it under Manage channels.
+     *  - Every member may talk on it. The speaker must be a member at talk time.
+     */
+    public const ICONS = ['📻', '⭐', '👥', '🧸', '🍎', '🍳', '🚌', '🌳', '🎨', '🧹', '🛠️', '🩺', '📚', '⚽', '🎵', '🔔'];
+    public const MAX_CHANNELS = 200;
+    public const MAX_MEMBERS = 500;
+
+    /** May this person manage (create / edit / delete) channels at all? Admins and directors. */
+    public static function canManage(array $who): bool
+    {
+        return $who['kind'] === 'admin' || $who['kind'] === 'director';
+    }
+
+    /**
+     * May this person manage a channel with this scope? Admins: any. Directors: only a centre-scoped channel whose
+     * centres are all theirs (never an agency-wide one).
+     */
+    public static function mayManage(int $aid, array $who, ?array $scope): bool
+    {
+        if ($who['kind'] === 'admin') return true;
+        if ($who['kind'] !== 'director' || $scope === null || ! $scope) return false;
+
+        return ! array_diff($scope, array_map('intval', $who['centres']));
+    }
+
+    /** The scope a channel saved by this person gets: NULL (admin, agency-wide) or the director's centres. */
+    public static function scopeFor(array $who): ?array
+    {
+        return $who['kind'] === 'admin' ? null : array_values(array_map('intval', $who['centres']));
+    }
+
+    /** Everyone this manager may put in a channel: themself plus everyone they can call. @return int[] */
+    public static function pickable(int $aid, int $uid, array $who): array
+    {
+        if (! self::canManage($who)) return [];
+
+        return array_values(array_unique(array_merge([$uid], self::reach($aid, $uid, $who))));
+    }
+
+    /** Who a channel of this scope may reach right now (NULL scope = all staff). Never cached across calls. @return int[] */
+    public static function scopePeople(int $aid, ?array $scope): array
+    {
+        $all = self::staff($aid);
+        if ($scope === null) return $all;
+        if (! $scope) return [];
+        $ids = array_merge(self::staff($aid, $scope), array_values(array_intersect(self::leaders($aid, $scope), $all)));
+
+        return array_values(array_unique(array_map('intval', $ids)));
+    }
+
+    public static function decodeScope($raw): ?array
+    {
+        if ($raw === null || $raw === '') return null;
+        $a = json_decode((string) $raw, true);
+
+        return is_array($a) ? array_values(array_unique(array_map('intval', $a))) : [];   // unreadable = no centres (nobody)
+    }
+
+    /** A live (not deleted) channel of THIS agency, or null. */
+    public static function customRow(int $aid, int $id): ?object
+    {
+        if ($aid <= 0 || $id <= 0) return null;
+
+        return DB::table('walkie_channels')->where('id', $id)->where('agency_id', $aid)->whereNull('deleted_at')->first() ?: null;
+    }
+
+    /** A channel's members as saved (unchecked). @return int[] */
+    public static function savedMembers(int $channelId): array
+    {
+        return DB::table('walkie_channel_members')->where('channel_id', $channelId)->pluck('user_id')->map(fn ($v) => (int) $v)->all();
+    }
+
+    /** A channel's members who may hear it NOW (saved members ∩ the scope's people). Unknown channel = nobody. @return int[] */
+    public static function customMembers(int $aid, int $id): array
+    {
+        $ch = self::customRow($aid, $id);
+        if (! $ch) return [];
+
+        return array_values(array_intersect(self::savedMembers((int) $ch->id), self::scopePeople($aid, self::decodeScope($ch->scope_centres))));
+    }
+
+    /** The custom channels this person is a current, valid member of, as channels() entries (+ 'scope'). */
+    public static function customFor(int $aid, int $uid): array
+    {
+        if ($aid <= 0 || $uid <= 0) return [];
+        $rows = rescue(fn () => DB::table('walkie_channels as c')->join('walkie_channel_members as m', 'm.channel_id', '=', 'c.id')
+            ->where('c.agency_id', $aid)->whereNull('c.deleted_at')->where('m.user_id', $uid)
+            ->orderBy('c.name')->get(['c.id', 'c.name', 'c.icon', 'c.scope_centres']), collect(), false);
+        $out = [];
+        $cache = [];
+        foreach ($rows as $c) {
+            $scope = self::decodeScope($c->scope_centres);
+            $sk = $scope === null ? '*' : implode(',', $scope);
+            $ok = $cache[$sk] ??= self::scopePeople($aid, $scope);
+            if (! in_array($uid, $ok, true)) continue;      // out of the channel's scope now: it is not theirs
+            $members = array_values(array_intersect(self::savedMembers((int) $c->id), $ok));
+            $out[] = ['key' => 'custom:' . $c->id, 'kind' => 'custom', 'id' => (int) $c->id, 'label' => (string) $c->name,
+                'icon' => in_array($c->icon, self::ICONS, true) ? $c->icon : '📻', 'can_talk' => true, 'emergency' => false,
+                'members' => count($members), 'member_names' => self::names(array_slice($members, 0, 60)), 'scope' => $scope];
+        }
+
+        return $out;
+    }
+
+    /** Full names, sorted (for "Who's in it"). @return string[] */
+    public static function names(array $ids): array
+    {
+        if (! $ids) return [];
+        $n = DB::table('users')->whereIn('id', $ids)->get(['first_name', 'preferred_name', 'last_name'])
+            ->map(fn ($u) => trim((($u->preferred_name ?: $u->first_name) ?? '') . ' ' . ($u->last_name ?? '')))->filter()->values()->all();
+        sort($n, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return $n;
     }
 
     /** Do not disturb right now? */

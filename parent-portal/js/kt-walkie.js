@@ -126,7 +126,9 @@
      Notifications; nothing in Do not disturb. navigator.vibrate: Android Chrome and the app's WebView; iPhone Safari
      has none (skipped). With the app listening natively (screen off / closed) KtWalkie.buzz() does it instead. */
   function vibOn() { return !(S.me && S.me.prefs && S.me.prefs.vibrate === false); }
-  var BUZZ = { press: [14], release: [8, 50, 8], rx: [90, 70, 90], em: [400, 150, 400, 150, 600] };
+  /* STRONG (2026-11-28, Anthony: "make the walkie-talkie vibrate strong"): the same patterns as the Android app's
+     native listener (3.13.7). The press / release ticks stay tiny. */
+  var BUZZ = { press: [14], release: [8, 50, 8], rx: [450, 150, 450, 150, 450], em: [700, 200, 700, 200, 1000] };
   function buzz(kind) {
     try {
       if (!navigator.vibrate) return;
@@ -768,7 +770,19 @@
       + '.wt-note{font-size:12.5px;color:#475569;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:8px 10px;margin-top:10px;}'
       + '.wt-alerts{background:#FFFBEB;border-color:#FDE68A;color:#78350F;}.wt-alerts.ok{background:#F0FDFA;border-color:#99F6E4;color:#134E4A;}'
       + '.wt-links{display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:center;margin:4px 0 8px;font-size:13px;}.wt-links a{color:#0E7490;font-weight:700;text-decoration:none;}.wt-links a:hover{text-decoration:underline;}'
-      + '.wt-dndon{font-size:12.5px;font-weight:700;color:#B45309;}.wt-card .wt-links{justify-content:flex-start;margin-top:10px;}';
+      + '.wt-dndon{font-size:12.5px;font-weight:700;color:#B45309;}.wt-card .wt-links{justify-content:flex-start;margin-top:10px;}'
+      /* custom channels (2026-11-28): ＋ row, the ⋮ by a selected channel, Manage channels + the editor popups */
+      + '.wt-row.wt-addch .wt-ico{color:#0E7490;font-weight:800;}.wt-row.wt-addch .wt-nm{color:#0E7490;font-weight:700;}'
+      + '.wt-head .wt-chmore{align-self:center;height:26px;}.wt-head .wt-chmore[hidden]{display:none;}'
+      + '.wt-mrow{display:flex;align-items:center;gap:10px;padding:7px 4px 7px 8px;border-bottom:1px solid #F1F5F9;cursor:pointer;border-radius:8px;}.wt-mrow:hover{background:#F0FAFC;}'
+      + '.wt-fl{display:block;font-size:12px;font-weight:700;color:#334155;margin:10px 0 4px;}.wt-ed .wt-fl:first-child{margin-top:0;}.wt-flrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}.wt-cnt{font-weight:600;color:#0E7490;}'
+      + '.wt-in{display:block;width:100%;height:30px;border:1px solid #CBD5E1;border-radius:8px;padding:0 9px;font-size:13px;box-sizing:border-box;background:#fff;color:#0F172A;}'
+      + '.wt-icons{display:flex;flex-wrap:wrap;gap:4px;}button.wt-ic{width:32px;height:30px;min-height:0;min-width:0;padding:0;border:1px solid #CBD5E1;border-radius:8px;background:#fff;font-size:16px;line-height:1;cursor:pointer;box-shadow:none;}button.wt-ic.on{border-color:#0E7490;background:#E0F4F7;box-shadow:inset 0 0 0 1px #0E7490;}'
+      + '.wt-edq{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}.wt-edq .wt-in{flex:1 1 180px;width:auto;}'
+      + '.wt-plist{margin-top:6px;border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;}'
+      + '.wt-pgh{padding:5px 10px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#0E7490;background:#F1F7F9;border-bottom:1px solid #E2E8F0;}'
+      + '.wt-prow{display:flex;align-items:center;gap:9px;padding:5px 10px;border-bottom:1px solid #F1F5F9;cursor:pointer;min-height:36px;font-size:13.5px;margin:0;font-weight:400;}.wt-prow:hover{background:#F0FAFC;}.wt-prow input{flex:0 0 auto;width:16px;height:16px;margin:0;accent-color:#0E7490;}'
+      + '.wt-names{margin:0;padding-left:18px;font-size:13.5px;line-height:1.7;color:#0F172A;}';
     d.head.appendChild(s);
   }
 
@@ -845,7 +859,9 @@
       return;
     }
     var q = (location.hash.split('?')[1] || '').split('&').reduce(function (a, kv) { var p = kv.split('='); if (p[0]) a[p[0]] = decodeURIComponent(p[1] || ''); return a; }, {});
-    var all = {}; r.channels.forEach(function (c) { all[c.key] = { key: c.key, label: c.label, icon: c.icon, can_talk: c.can_talk, emergency: c.emergency, talking: c.talking }; });
+    var all = {}; r.channels.forEach(function (c) { all[c.key] = { key: c.key, label: c.label, icon: c.icon, can_talk: c.can_talk, emergency: c.emergency, talking: c.talking,
+      custom: c.kind === 'custom', id: c.id, members: c.members, member_names: c.member_names, can_manage: !!c.can_manage }; });
+    S.redraw = function (sel) { if (sel) S.sel = sel; load().then(function (r2) { if (d.body.contains(body)) draw(main, body, r2); }, function () {}); };
     r.people.forEach(function (p) { all[p.key] = { key: p.key, label: p.name, person: p, can_talk: true, talking: p.talking }; });
     var first = r.channels.filter(function (c) { return c.can_talk && !c.emergency; })[0] || r.channels[0] || null;
     /* THE LAST CHAT (2026-11-28, Anthony: "keep that as the last chat to make it easier to continue talking"): the person
@@ -860,8 +876,10 @@
     function up(p) { return p.on_shift || p.listening ? 0 : 1; }
     var chRows = r.channels.map(function (c) {
       return '<button type="button" class="wt-row" data-ch="' + esc(c.key) + '" data-name="' + esc(String(c.label).toLowerCase()) + '"><span class="wt-ico">' + c.icon + '</span><span class="wt-rt"><span class="wt-nm" data-no-i18n>' + esc(c.label) + '</span>'
-        + (c.can_talk ? '' : '<span class="wt-sub">' + esc(T('Listen only')) + '</span>') + '</span>' + (c.talking ? '<span class="wt-live">' + esc(c.talking) + ' ' + esc(T('is talking')) + '</span>' : '') + '</button>';
+        + (c.can_talk ? (c.kind === 'custom' ? '<span class="wt-sub">' + esc(T('Custom channel')) + ' · ' + (+c.members || 0) + ' ' + esc(T('people')) + '</span>' : '') : '<span class="wt-sub">' + esc(T('Listen only')) + '</span>') + '</span>' + (c.talking ? '<span class="wt-live">' + esc(c.talking) + ' ' + esc(T('is talking')) + '</span>' : '') + '</button>';
     }).join('');
+    // Admins and directors: make a channel of their own choosing (2026-11-28).
+    if (r.can_channels) chRows += '<button type="button" class="wt-row wt-addch" data-wt-newch data-kt-iconized="1" data-name="' + esc(T('New channel').toLowerCase()) + '"><span class="wt-ico">＋</span><span class="wt-rt"><span class="wt-nm">' + esc(T('New channel')) + '</span><span class="wt-sub">' + esc(T('Pick the people in it')) + '</span></span></button>';
     var pRows = order.map(function (g) {
       var list = groups[g].slice().sort(function (a, b) { return up(a) - up(b) || String(a.name).localeCompare(String(b.name)); });
       var on = list.filter(function (p) { return up(p) === 0; }).length;
@@ -880,11 +898,12 @@
       + '<div class="wt-list"><div class="wt-lhead"><input class="wt-q" type="search" data-wtq placeholder="' + esc(T('Search channels and people')) + '"></div>'
       + '<div class="wt-scroll" data-wt-lscroll><div class="wt-grp" data-grp data-gk="__channels"><div class="wt-gh wt-ghc" data-gtog role="button" tabindex="0" aria-expanded="true"><span><span class="wt-gchev" aria-hidden="true">▾</span>' + esc(T('Channels')) + '</span><span class="wt-gn">' + r.channels.length + '</span></div>' + chRows + '</div>'
       + (pRows || '<div class="wt-empty">' + esc(T('Nobody to call yet.')) + '</div>') + '<div class="wt-empty" data-wt-none hidden>' + esc(T('No match.')) + '</div></div></div>'
-      + '<div class="wt-right"><div class="wt-talk"><div class="wt-head"><span class="wt-tto">' + esc(T('Talking to:')) + '</span><h2 data-wt-title data-no-i18n></h2><button type="button" class="wt-chg" data-wt-change data-kt-iconized="1">' + esc(T('change')) + '</button><span class="wt-state" data-wt-state></span></div>'
+      + '<div class="wt-right"><div class="wt-talk"><div class="wt-head"><span class="wt-tto">' + esc(T('Talking to:')) + '</span><h2 data-wt-title data-no-i18n></h2><button type="button" class="wt-chg" data-wt-change data-kt-iconized="1">' + esc(T('change')) + '</button><button type="button" class="kt-ka-kebab wt-more wt-chmore" data-wt-chmore hidden aria-label="' + esc(T('Channel options')) + '" data-kttip="' + esc(T('Channel options')) + '">⋮</button><span class="wt-state" data-wt-state></span></div>'
       + '<div class="wt-ptt"><button type="button" class="wt-btn kt-ptt-o" data-wt-ptt data-kt-iconized="1" aria-label="' + esc(T('Hold to talk')) + '">' + MIC + '</button>'
       + '<div class="wt-hint">' + esc(T('Hold to talk, let go to finish.')) + (matchMedia('(pointer:fine)').matches ? ' ' + esc(T('On a computer you can hold the spacebar.')) : '') + '</div></div>'
       + '<div data-wt-alerts></div><div class="wt-links">' + (r.prefs && r.prefs.dnd ? '<span class="wt-dndon">🔕 ' + esc(T('Do not disturb is on')) + '</span>' : '')
       + '<a href="' + MY_LINK + '">⚙️ ' + esc(T('My walkie settings')) + '</a>' + (r.can_admin ? '<a href="' + AGENCY_LINK + '">⚙️ ' + esc(T('Agency walkie settings')) + '</a>' : '')
+      + (r.can_channels ? '<a href="#walkie" data-wt-manage>👥 ' + esc(T('Manage channels')) + '</a>' : '')
       + '<span class="wt-tip" data-kttip="' + esc(tipNote + ' ' + T('The emergency channel always plays.') + ' ' + T('Talks are kept for') + ' ' + (r.settings.retention_days || 30) + ' ' + T('days, encrypted.')) + '">ⓘ</span></div></div>'
       + '<div class="wt-seg" role="tablist"><button type="button" role="tab" data-seg="list">' + esc(T('Talk to')) + '</button><button type="button" role="tab" data-seg="recent">' + esc(T('Recent talks')) + ' <span class="wt-badge" data-wt-newn hidden></span></button></div>'
       + '<div class="wt-recent"><div class="wt-rhead"><button type="button" class="wt-rtog" data-wt-rtog aria-expanded="true" data-kt-iconized="1"><span class="wt-rchev" aria-hidden="true">▾</span><b class="wt-rt-title">' + esc(T('Recent talks')) + '</b><span class="wt-badge" data-wt-newn2 hidden></span></button><div class="wt-chips" data-kt-noband>' + chip('all', 'All') + chip('to_me', 'To me') + chip('mine', 'Mine') + chip('channel', 'This channel') + '</div>'
@@ -910,8 +929,26 @@
       btn.classList.toggle('busy', !!(c && c.talking)); btn.classList.toggle('em', !!(c && c.emergency));
       state.textContent = c && !c.can_talk ? T('Listen only') : (c && c.talking ? c.talking + ' ' + T('is talking') : '');
       var chc = body.querySelector('[data-scope="channel"]'); if (chc) chc.title = c ? c.label : '';
+      var cm = body.querySelector('[data-wt-chmore]'); if (cm) cm.hidden = !(c && c.custom);
       if (HSCOPE === 'channel') history();
     }
+    /* CUSTOM CHANNELS on the screen (2026-11-28): ＋ New channel (last row under Channels), 👥 Manage channels (links),
+       and ⋮ next to a selected custom channel (Who's in it; Edit / Delete for the people who manage it). */
+    var nb = body.querySelector('[data-wt-newch]');
+    if (nb) nb.addEventListener('click', function () { nb.blur(); openChannelEditor(null); });
+    var mg = body.querySelector('[data-wt-manage]');
+    if (mg) mg.addEventListener('click', function (e) { e.preventDefault(); openChannels(); });
+    var cmb = body.querySelector('[data-wt-chmore]');
+    if (cmb) cmb.addEventListener('click', function () {
+      var c = all[S.sel]; if (!c || !c.custom) return;
+      var mk = function (l, fn) { var b = d.createElement('button'); b.type = 'button'; b.textContent = l; b.addEventListener('click', fn); return b; };
+      var acts = [mk('👥 ' + T('Who\'s in it'), function () { whoIn(c); })];
+      if (c.can_manage) {
+        acts.push(mk('✏️ ' + T('Edit channel'), function () { editById(c.id); }));
+        acts.push(mk('🗑 ' + T('Delete channel'), function () { deleteChannel({ id: c.id, name: c.label }); }));
+      }
+      if (KT.openActionMenu) KT.openActionMenu(cmb, acts);
+    });
     var ui = { state: function (s, x) {
       clearInterval(ui._iv);
       btn.classList.toggle('on', s === 'live' || s === 'opening');
@@ -926,7 +963,7 @@
     function ku(e) { if (e.code !== 'Space' || !d.body.contains(btn)) return; if (S.talk) upEv(e); }
     if (S.keys) { d.removeEventListener('keydown', S.keys[0]); d.removeEventListener('keyup', S.keys[1]); }
     S.keys = [kd, ku]; d.addEventListener('keydown', kd); d.addEventListener('keyup', ku);
-    body.querySelectorAll('.wt-row').forEach(function (b) { b.addEventListener('click', function () { select(b.getAttribute('data-ch'), true); b.blur(); }); });
+    body.querySelectorAll('.wt-row[data-ch]').forEach(function (b) { b.addEventListener('click', function () { select(b.getAttribute('data-ch'), true); b.blur(); }); });
     var chg = body.querySelector('[data-wt-change]');
     if (chg) chg.addEventListener('click', function () { seg('list'); var q2 = body.querySelector('[data-wtq]'); if (q2) { try { q2.focus({ preventScroll: true }); } catch (e) {} } });
     var qi = body.querySelector('[data-wtq]');
@@ -1057,6 +1094,126 @@
     S.fitter = function () { fitWrap(wrap); }; w.addEventListener('resize', S.fitter);
   }
 
+  /* ---- CUSTOM CHANNELS (2026-11-28, Anthony: "have the ability to create new custom channels for walkie talkie to add
+     people to a channel"). Agency admins (whole agency) and centre directors (people of their own centres and their
+     leaders) make a channel, name it, pick an icon and the people in it. Only its people see it and hear it; everyone in
+     it can talk. The server re-checks every person on save and at every talk (Walkie::customFor / customMembers).
+     All in the house popup (KT.Shell.Modal); ⋮ menus are KT.openActionMenu. ---- */
+  function modal(o) { if (KT.Shell && KT.Shell.Modal && KT.Shell.Modal.open) return KT.Shell.Modal.open(o); }
+  function chanData() { return api().get('/walkie/channels'); }
+  function refreshAfter(sel) { if (S.redraw) S.redraw(sel); else load().catch(function () {}); }
+  function openChannels() {
+    css();
+    chanData().then(function (m) {
+      if (!m.can_manage) { toast('📻', 'Only agency admins and centre directors can manage channels', '', '#B45309'); return; }
+      var box = d.createElement('div'); box.className = 'wt-mg'; box.setAttribute('data-i18n-ctx', 'walkie');
+      var items = m.items || [];
+      box.innerHTML = '<div class="wt-note" style="margin:0 0 10px;">' + esc(T('Make a channel for any group of staff: only the people in it see it and hear it, and everyone in it can talk.')) + '</div>'
+        + (items.length ? items.map(function (it) {
+          var meta = [it.members.length + ' ' + T('people'), it.agency_wide ? T('Whole agency') : T('Your centres')];
+          if (it.in_it) meta.push(T('You are in it'));
+          if (it.left_out) meta.push(it.left_out + ' ' + T('no longer on staff (left out)'));
+          return '<div class="wt-mrow" data-id="' + it.id + '"><span class="wt-ico">' + esc(it.icon) + '</span><div class="wt-mb"><div class="wt-m1"><b data-no-i18n>' + esc(it.name) + '</b></div><div class="wt-m2">' + meta.map(esc).join(' · ') + '</div></div>'
+            + '<button type="button" class="kt-ka-kebab wt-more" data-mmore aria-label="' + esc(T('More')) + '">⋮</button></div>';
+        }).join('') : '<div class="wt-empty">' + esc(T('No channels yet. Press ＋ New channel to make one.')) + '</div>');
+      box.addEventListener('click', function (e) {
+        var row = e.target.closest('.wt-mrow'); if (!row) return;
+        var it = items.filter(function (x) { return String(x.id) === row.getAttribute('data-id'); })[0]; if (!it) return;
+        if (!e.target.closest('[data-mmore]')) { openChannelEditor(it, m, openChannels); return; }
+        var mk = function (l, fn) { var b = d.createElement('button'); b.type = 'button'; b.textContent = l; b.addEventListener('click', fn); return b; };
+        var acts = [mk('✏️ ' + T('Edit channel'), function () { openChannelEditor(it, m, openChannels); })];
+        if (it.in_it) acts.push(mk('📻 ' + T('Talk on it'), function () {
+          var x = d.querySelector('#modalRoot .modal-close'); if (x) x.click();
+          if (onWalkieScreen() && S.redraw) S.redraw(it.key); else location.hash = '#walkie?ch=' + encodeURIComponent(it.key);
+        }));
+        acts.push(mk('🗑 ' + T('Delete channel'), function () { deleteChannel(it, openChannels); }));
+        if (KT.openActionMenu) KT.openActionMenu(e.target.closest('[data-mmore]'), acts);
+      });
+      modal({ title: '👥 ' + T('Walkie channels'), body: box, actions: [{ label: T('Close') }, { label: '＋ ' + T('New channel'), primary: true, handler: function () { openChannelEditor(null, m, openChannels); } }] });
+    }, function (e) { toast('⚠️', 'Could not load the channels', errMsg(e), '#DC2626'); });
+  }
+  function editById(id) {
+    chanData().then(function (m) {
+      var it = (m.items || []).filter(function (x) { return x.id === +id; })[0];
+      if (!it) { toast('📻', 'That channel was not found.', '', '#B45309'); return; }
+      openChannelEditor(it, m);
+    }, function (e) { toast('⚠️', 'Could not load the channels', errMsg(e), '#DC2626'); });
+  }
+  function openChannelEditor(it, m, after) {
+    css();
+    if (!m) { chanData().then(function (x) { if (!x.can_manage) { toast('📻', 'Only agency admins and centre directors can manage channels', '', '#B45309'); return; } openChannelEditor(it, x, after); }, function (e) { toast('⚠️', 'Could not load the channels', errMsg(e), '#DC2626'); }); return; }
+    var icons = m.icons && m.icons.length ? m.icons : ['📻'];
+    var icon = it && icons.indexOf(it.icon) >= 0 ? it.icon : icons[0];
+    var chosen = {};
+    if (it) it.members.forEach(function (p) { chosen[p.id] = 1; }); else if (m.me) chosen[m.me] = 1;
+    var people = (m.people || []).slice();
+    // People by centre, admins and leaders first (the same grouping as Talk to).
+    var groups = {}, order = [], LEAD = T('Admins and leaders');
+    people.forEach(function (p) { var g = (p.centres && p.centres[0]) || LEAD; if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(p); });
+    order.sort(function (a, b) { return a === LEAD ? -1 : b === LEAD ? 1 : a.localeCompare(b); });
+    var box = d.createElement('div'); box.className = 'wt-ed'; box.setAttribute('data-i18n-ctx', 'walkie');
+    box.innerHTML = '<label class="wt-fl" for="wt-ed-name">' + esc(T('Channel name')) + '</label><input id="wt-ed-name" class="wt-in" data-ed-name maxlength="60" autocomplete="off" placeholder="' + esc(T('For example: Kitchen team')) + '" value="' + esc(it ? it.name : '') + '">'
+      + '<div class="wt-fl">' + esc(T('Icon')) + '</div><div class="wt-icons" data-kt-noband>' + icons.map(function (x) { return '<button type="button" class="wt-ic' + (x === icon ? ' on' : '') + '" data-ic="' + esc(x) + '" data-kt-iconized="1">' + esc(x) + '</button>'; }).join('') + '</div>'
+      + '<div class="wt-fl wt-flrow"><span>' + esc(T('People in it')) + '</span><span class="wt-cnt" data-ed-n></span></div>'
+      + '<div class="wt-edq"><input type="search" class="wt-in" data-ed-q autocomplete="off" placeholder="' + esc(T('Search people')) + '"><button type="button" class="wt-chg" data-ed-all data-kt-iconized="1">' + esc(T('Select all shown')) + '</button><button type="button" class="wt-chg" data-ed-none data-kt-iconized="1">' + esc(T('Clear')) + '</button></div>'
+      + '<div class="wt-plist" data-ed-list>' + (people.length ? order.map(function (g) {
+        return '<div class="wt-pg" data-pg><div class="wt-pgh" data-no-i18n>' + esc(g) + '</div>' + groups[g].map(function (p) {
+          return '<label class="wt-prow" data-name="' + esc(String(p.name).toLowerCase()) + '"><input type="checkbox" value="' + p.id + '"' + (chosen[p.id] ? ' checked' : '') + '>'
+            + '<span class="wt-av">' + avatar(p) + '</span><span class="wt-rt"><span class="wt-nm" data-no-i18n>' + esc(p.name) + (p.id === m.me ? ' (' + esc(T('you')) + ')' : '') + '</span><span class="wt-sub">' + esc(T(p.role || '')) + (p.centres && p.centres.length ? ' · <span data-no-i18n>' + esc(p.centres.join(', ')) + '</span>' : '') + '</span></span></label>';
+        }).join('') + '</div>';
+      }).join('') : '<div class="wt-empty">' + esc(T('Nobody to call yet.')) + '</div>') + '<div class="wt-empty" data-ed-none-hit hidden>' + esc(T('No match.')) + '</div></div>'
+      + '<div class="wt-note">' + esc(T('Only the people in it see this channel and hear it, and everyone in it can talk. Anyone who leaves your staff is taken out automatically.')) + '</div>';
+    var nEl = box.querySelector('[data-ed-n]'), q = box.querySelector('[data-ed-q]');
+    function boxes() { return [].slice.call(box.querySelectorAll('[data-ed-list] input[type=checkbox]')); }
+    function count() { var n = boxes().filter(function (b) { return b.checked; }).length; nEl.textContent = n + ' ' + T('chosen'); return n; }
+    count();
+    box.addEventListener('change', function (e) { if (e.target.type === 'checkbox') count(); });
+    box.querySelectorAll('[data-ic]').forEach(function (b) { b.addEventListener('click', function () { icon = b.getAttribute('data-ic'); box.querySelectorAll('[data-ic]').forEach(function (x) { x.classList.toggle('on', x === b); }); }); });
+    q.addEventListener('input', function () {
+      var s = q.value.trim().toLowerCase(), any = false;
+      box.querySelectorAll('.wt-prow').forEach(function (r) { var hit = !s || r.getAttribute('data-name').indexOf(s) >= 0; r.style.display = hit ? '' : 'none'; if (hit) any = true; });
+      box.querySelectorAll('[data-pg]').forEach(function (g) { g.style.display = [].some.call(g.querySelectorAll('.wt-prow'), function (r) { return r.style.display !== 'none'; }) ? '' : 'none'; });
+      var nh = box.querySelector('[data-ed-none-hit]'); if (nh) nh.hidden = any || !people.length;
+    });
+    box.querySelector('[data-ed-all]').addEventListener('click', function () { boxes().forEach(function (b) { if (b.closest('.wt-prow').style.display !== 'none') b.checked = true; }); count(); });
+    box.querySelector('[data-ed-none]').addEventListener('click', function () { boxes().forEach(function (b) { if (b.closest('.wt-prow').style.display !== 'none') b.checked = false; }); count(); });
+    function save() {
+      var name = box.querySelector('[data-ed-name]').value.trim();
+      var ids = boxes().filter(function (b) { return b.checked; }).map(function (b) { return +b.value; });
+      if (!name) { toast('⚠️', 'Give the channel a name', '', '#B45309'); box.querySelector('[data-ed-name]').focus(); return false; }
+      if (ids.length < 2) { toast('⚠️', 'A channel needs at least two people.', '', '#B45309'); return false; }
+      var body = { name: name, icon: icon, members: ids };
+      var p = it ? api().put('/walkie/channels/' + it.id, body) : api().post('/walkie/channels', body);
+      return p.then(function (x) {
+        toast('✅', it ? 'Channel saved' : 'Channel made', '', '#16A34A');
+        refreshAfter(x && x.key);
+        if (after) setTimeout(after, 0);
+      }, function (e) { toast('⚠️', 'Could not save', errMsg(e), '#DC2626'); return false; });
+    }
+    modal({ title: (it ? '✏️ ' + T('Edit channel') : '＋ ' + T('New channel')), body: box, actions: [{ label: T('Cancel') }, { label: T('Save'), primary: true, busyLabel: T('Saving…'), handler: save }] });
+  }
+  function whoIn(c) {
+    css();
+    var names = c.member_names || [];
+    var box = d.createElement('div'); box.className = 'wt-mg';
+    box.innerHTML = '<div class="wt-sub" style="margin-bottom:8px;">' + (+c.members || names.length) + ' ' + esc(T('people')) + ' · ' + esc(T('everyone in it can talk')) + '</div>'
+      + '<ul class="wt-names" data-no-i18n>' + names.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>'
+      + ((+c.members || 0) > names.length ? '<div class="wt-sub">' + esc(T('and more')) + '</div>' : '');
+    modal({ title: (c.icon || '📻') + ' ' + c.label, body: box, actions: [{ label: T('Close') }] });
+  }
+  function deleteChannel(it, after) {
+    var ask = KT.confirm ? KT.confirm({ title: T('Delete this channel?'), description: '“' + it.name + '” ' + T('goes for everyone in it. Its old talks stay in Recent talks.'), okLabel: T('Delete') }) : Promise.resolve(w.confirm(T('Delete this channel?')));
+    Promise.resolve(ask).then(function (ok) {
+      if (!ok) return;
+      api().delete('/walkie/channels/' + it.id).then(function () {
+        toast('🗑', 'Channel deleted', '', '#475569');
+        if (S.sel === 'custom:' + it.id) S.sel = null;
+        refreshAfter();
+        if (after) after();
+      }, function (e) { toast('⚠️', 'Could not delete it', errMsg(e), '#DC2626'); });
+    });
+  }
+
   function playClip(id) {
     var c = ctx(); if (!c) return Promise.resolve(0);
     return api().get('/walkie/tx/' + id + '/audio').then(function (a) {
@@ -1141,7 +1298,7 @@
     var vtry = box.querySelector('[data-wt-vtry]');
     if (vtry) vtry.addEventListener('click', function () {
       if (vib.value !== '1') { toast('📴', 'Walkie vibration is off', '', '#475569'); return; }
-      try { navigator.vibrate && navigator.vibrate([14, 400, 90, 70, 90, 400, 8, 50, 8]); } catch (e) {}
+      try { navigator.vibrate && navigator.vibrate([14, 400].concat(BUZZ.rx, [400], BUZZ.release)); } catch (e) {}
     });
     function save(body, after) {
       return api().request('/walkie/prefs', { method: 'PUT', body: body }).then(function (x) {
