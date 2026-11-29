@@ -36,11 +36,15 @@
    * The pill. Green and definite when something is stored, quiet and grey when not —
    * "Not set" rather than red, because an unconfigured integration is a normal state
    * and not an error to be alarmed about.
+   *
+   * It never makes its line taller (2026-11-28 alignment sweep): at its old line height the pill grew the
+   * label by ~14px, so "Auth token [Not set]" put its box lower than "Account SID" beside it. line-height:1
+   * plus a small negative vertical margin keeps the label exactly one text line high.
    */
   KT.secretPill = function (stored) {
     var c = stored ? ['#ECFDF5', '#A7F3D0', '#065F46'] : ['#F1F5F9', '#E2E8F0', '#64748B'];
     return '<span data-kt-secret-pill="' + (stored ? '1' : '0') + '" style="display:inline-flex;'
-      + 'align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:11px;'
+      + 'align-items:center;gap:5px;padding:2px 9px;margin:-3px 0;line-height:1;border-radius:999px;font-size:11px;'
       + 'font-weight:800;letter-spacing:.02em;background:' + c[0] + ';color:' + c[2] + ';'
       + 'border:1px solid ' + c[1] + ';vertical-align:middle;">'
       + (stored ? '✓ Stored' : 'Not set') + '</span>';

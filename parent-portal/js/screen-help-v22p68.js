@@ -1415,6 +1415,7 @@
       .kt-help-markdown strong { font-weight: 700; }
 
       .kt-help-toc { background: white; padding: 20px; border-radius: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); position: sticky; top: 150px; max-height: calc(100vh - 180px); overflow-y: auto; }
+      .kt-help-toc:empty { display: none; }   /* help home / a topic page has no "On this page": no empty white card */
       .kt-help-toc-title { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #6B7280; margin-bottom: 12px; }
       .kt-help-toc-list { display: flex; flex-direction: column; gap: 4px; }
       .kt-help-toc-link { display: block; padding: 6px 8px; font-size: 13px; color: #4B5563; text-decoration: none; border-left: 2px solid transparent; transition: all 0.12s; line-height: 1.4; }
@@ -1435,6 +1436,9 @@
       .kt-help-panel-h { font-size: 14px; font-weight: 700; letter-spacing: 0.5px; color: #4B5563; margin: 0 0 12px; text-transform: uppercase; }
       .kt-help-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
       .kt-help-card { background: white; border: 1px solid #E5E7EB; border-radius: 12px; padding: 16px; cursor: pointer; text-align: left; transition: all 0.15s; }
+      /* A <button> centres its content up and down, so in a row of cards a one-line title sat 9px lower than a
+         two-line one beside it (2026-11-28 alignment sweep): the topic and title start at the top of every card. */
+      .kt-help-card { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
       .kt-help-card:hover { border-color: #1F6080; box-shadow: 0 4px 12px rgba(31, 96, 128, 0.12); transform: translateY(-2px); }
       .kt-help-card-cat { font-size: 10px; font-weight: 700; letter-spacing: 0.5px; color: #8EC73C; text-transform: uppercase; margin-bottom: 4px; }
       .kt-help-card-ttl { font-size: 14px; font-weight: 600; color: #1F2937; line-height: 1.3; }
@@ -1481,13 +1485,17 @@
       }
 
       /* Friendly category tiles (home) */
-      .kt-help-cattiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 11px; }
+      /* 196px, not 158 (2026-11-28 alignment sweep): at 158 a desktop row of four left ~80px for the name, so
+         "Administr-ation", "Communi-cations", "Complian-ce" broke mid-word. A name now breaks only when one word is
+         wider than the whole tile. Phones keep two across (the 520px rule below). */
+      .kt-help-cattiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 11px; }
       .kt-help-cattile { display: flex; align-items: center; gap: 11px; background: #fff; border: 1px solid #E7EDF3; border-radius: 15px; padding: 13px 14px; cursor: pointer; text-align: left; transition: transform .15s, box-shadow .15s, border-color .15s; box-shadow: 0 2px 8px -4px rgba(15,23,42,.12); }
       .kt-help-cattile:hover { border-color: #1F6080; transform: translateY(-2px); box-shadow: 0 8px 18px -6px rgba(31,96,128,.22); }
       .kt-help-cattile-ic { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
       .kt-help-cattile > div:not(.kt-help-cattile-ic) { min-width: 0; }
-      .kt-help-cattile-nm { font-size: 14px; font-weight: 800; color: #0F172A; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
+      .kt-help-cattile-nm { font-size: 14px; font-weight: 800; color: #0F172A; line-height: 1.25; overflow-wrap: break-word; }
       @media (max-width: 520px) {
+        .kt-help-cattiles { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
         .kt-help-cattile { flex-direction: column; align-items: flex-start; gap: 8px; }
         .kt-help-cattile-ic { width: 38px; height: 38px; font-size: 19px; }
         .kt-help-cattile-nm { font-size: 13.5px; }

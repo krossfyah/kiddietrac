@@ -209,10 +209,25 @@
     container.style.setProperty('grid-template-columns', 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))', 'important');
     container.style.setProperty('column-gap', '16px', 'important');
     container.style.setProperty('align-items', 'start', 'important');
-    kids.forEach(function (k) {
+    /* ROW-MATES START LEVEL (2026-11-28 alignment sweep). The blocks were spaced for a stack by their own
+       margin-top (the first none, the rest 14px), and kept it in the grid: "Auth token" sat 14px under
+       "Account SID" beside it (Carrier settings, and every form built the same way). The spacing moves to the
+       grid's row-gap, field blocks lose their stacking margins, and a full-row item keeps only what it had beyond
+       that gap, so the distances down the form stay as they were. */
+    var mts = kids.map(function (k) { return parseFloat(getComputedStyle(k).marginTop) || 0; });
+    var rowGap = 0;
+    kids.forEach(function (k, i) { if (fields.indexOf(k) !== -1 && mts[i] > rowGap) { rowGap = mts[i]; } });
+    rowGap = Math.min(rowGap, 24);
+    if (rowGap) { container.style.setProperty('row-gap', rowGap + 'px', 'important'); }
+    kids.forEach(function (k, i) {
       var wide = fields.indexOf(k) === -1 || !!k.querySelector('textarea');
-      if (wide) { k.style.setProperty('grid-column', '1 / -1', 'important'); }
-      else { var c = k.querySelector(CONTROL); if (c) { c.__ktFitDone = false; } }
+      if (wide) {
+        k.style.setProperty('grid-column', '1 / -1', 'important');
+        if (rowGap && i > 0) { k.style.setProperty('margin-top', Math.max(0, mts[i] - rowGap) + 'px', 'important'); }
+      } else {
+        k.style.setProperty('margin-top', '0px', 'important');
+        var c = k.querySelector(CONTROL); if (c) { c.__ktFitDone = false; }
+      }
     });
   }
   function tighten(root) {

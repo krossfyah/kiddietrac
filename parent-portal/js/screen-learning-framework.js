@@ -24,6 +24,9 @@
   var css = '<style id="lf-css">'
     + '.lf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:14px}'
     + '.lf-card{border:1.5px solid #E2E8F0;border-radius:14px;padding:14px 16px;background:#fff;cursor:pointer;text-align:left;font-family:inherit;transition:border-color .15s,box-shadow .15s}'
+    // A <button> centres its content up and down: in a row of cards a short framework floated mid-card while its
+    // neighbours started at the top (2026-11-28 alignment sweep). Every card's name now starts at the top.
+    + '.lf-card{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}'
     + '.lf-card:hover{border-color:#94A3B8}'
     + '.lf-card.sel{border-color:#1F6080;box-shadow:0 0 0 3px rgba(31,96,128,.14)}'
     + '.lf-card b{display:block;font-size:14.5px;color:#0F172A}'
