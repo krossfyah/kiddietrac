@@ -333,6 +333,13 @@ final class SearchRegistry
         'hr_goal_checkins' => 'the check-ins of a goal, shown with the goal',
         'sign_in_lock_people' => 'who a sign-in lock held when it was made, for its unlock report (App\\Support\\SignInLocks)',
         // 'example_log' => 'telemetry',
+        // 2026-11-28 (tickets #369-#371)
+        'file_owners' => 'which agency and record own each stored file (App\\Support\\FileRefs, rebuilt by FileRefIntegrity), used for access checks; never a record',
+        'leak_canaries' => 'planted canary rows the leak guard watches for (kt:leak-probe / LeakSentinel); never shown or searched',
+        'leak_guard_runs' => 'log of leak-guard runs (kt:leak-probe, kt:leak-integrity); Platform only, never searched',
+        'leak_sentinel_hits' => 'log of a canary seen outside its own agency (LeakSentinel middleware); Platform only, never searched',
+        'nps_invites' => 'who was asked in an NPS survey round, so nobody is asked twice (App\\Support\\NpsSurvey)',
+        'nps_surveys' => 'NPS survey rounds and their scores, shown on the Parent feedback report; never looked up one by one',
         // 2026-11-10 (ticket #244)
         'ai_content_log' => 'what each AI writer said recently, so it never repeats itself (AiFresh); read only by the writers, never a record',
         'drill_schedule_sends' => 'drill reminder send log: one per person + occurrence + kind, so a reminder never goes twice',

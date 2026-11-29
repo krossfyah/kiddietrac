@@ -559,6 +559,7 @@ final class PermissionRoutes
         'POST api/v1/billing/vacation-holds' => 'invoices.generate',
         'POST api/v1/billing/vacation-holds/{id}/cancel' => 'invoices.generate',
         'POST api/v1/care/logs' => 'care_logs.manage',
+        'POST api/v1/care/logs/undo' => 'care_logs.manage',   // the Saved toast's Undo (2026-11-28)
         'POST api/v1/care/milestones' => 'care_logs.manage',
         'POST api/v1/chat-archive' => 'messages.use',
         'POST api/v1/chat-calls/{id}/answer' => 'messages.use',

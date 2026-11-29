@@ -468,6 +468,10 @@ route push/subscribe
 route push/test
 route push/test-fcm
 route push/unsubscribe
+route quick-notes
+route quick-notes/link-search
+route quick-notes/pictures
+route quick-notes/reminders
 route reactions
 route refs/lookup
 route refs/mine
@@ -627,6 +631,7 @@ screen my-policies
 screen my-profile
 screen my-schedule
 screen my-training
+screen notes
 screen notification-settings
 screen notifications
 screen onboarding
@@ -710,9 +715,9 @@ job demo:seed-daily
 job drills:cadence-remind
 job drills:educator-schedule
 job drills:remind
-job fire-plans:remind
 job expiry:warn
 job families:apply-departures
+job fire-plans:remind
 job forms:sync-documents
 job geoip:update
 job headcounts:remind
@@ -742,6 +747,7 @@ job kiddietrac:sales-campaigns
 job kiddietrac:sales-followups
 job kiddietrac:task-reminders
 job kiddietrac:whats-new-digest
+job kt:addon-coverage
 job kt:banner-shimmer-check
 job kt:calendar-responses
 job kt:call-alerts
@@ -757,6 +763,8 @@ job kt:form-copy-watch
 job kt:intake-reminders
 job kt:integrity-check
 job kt:leads-subscribe
+job kt:leak-integrity
+job kt:leak-probe
 job kt:leak-sweep
 job kt:licences
 job kt:mail-gate-watch
@@ -767,7 +775,6 @@ job kt:personal-announcements
 job kt:photo-consent-check
 job kt:proposal-followups
 job kt:reset-web-demo
-job kt:web-demo-showcase
 job kt:sales-meetings
 job kt:screen-guard-check
 job kt:search-coverage
@@ -779,6 +786,7 @@ job kt:text-check
 job kt:thank-you-awards
 job kt:ticket-sla
 job kt:walkie-sweep
+job kt:web-demo-showcase
 job mail:ingest-bounces
 job mail:reconcile-logs
 job parents:pickup-alarms
@@ -805,11 +813,6 @@ job tokens:prune
 job training:remind
 job walks:close-forgotten
 job walks:nudge-quiet
-job kt:addon-coverage
-route quick-notes
-route quick-notes/link-search
-route quick-notes/pictures
-route quick-notes/reminders
-screen notes
-job kt:leak-probe
-job kt:leak-integrity
+route app/min-version
+job kt:dark-mode-check
+job kt:safe-arrival-names-check
