@@ -55,6 +55,17 @@
     var maxH = 0;
     for (var k = 0; k < bs.length; k++) if (bs[k].r.height > maxH) maxH = bs[k].r.height;
     var plan = [], doneV = new Set(), doneH = new Set();
+    /* NEVER NUDGE ONE CELL OF A GRID (2026-11-28, Anthony: "why is the walkie-talkie icon not lined up"). The pinned
+       📻 tile in the phone Quick access grid is an <a role=button>; the ✏️/count buttons in the section header sit
+       10px above it, so it got margin-top:4px and dropped below its row-mates, which are plain links this pass never
+       saw. A grid places its cells itself: room between the grid and something OUTSIDE it is never taken by moving one
+       cell, which only breaks the row. Two buttons inside the same grid are still spaced as before. */
+    var gridMemo = new Map();
+    function gridCell(el) {
+      var p = el.parentElement; if (!p) return false;
+      if (!gridMemo.has(p)) gridMemo.set(p, /grid/.test(getComputedStyle(p).display));
+      return gridMemo.get(p);
+    }
     for (var i = 0; i < bs.length; i++) {
       var a = bs[i];
       for (var j = 0; j < bs.length; j++) {
@@ -62,6 +73,7 @@
         var b = bs[j];
         if (b.r.top < a.r.top - maxH) continue;
         if (b.r.top >= a.r.bottom + V_GAP) break;
+        if (a.el.parentElement !== b.el.parentElement && gridCell(b.el)) continue;
         var ho = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
         var vo = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
         if (ho > Math.min(a.r.width, b.r.width) * 0.4) {
