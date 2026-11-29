@@ -159,9 +159,22 @@ final class WalkieController extends Controller
             ->where('r.user_id', $me)->where('t.agency_id', $aid)->where('t.status', 'done')->where('t.speaker_user_id', '<>', $me)
             ->whereNotIn('r.status', ['heard', 'busy']);
         $n = (clone $q)->count();
-        $t = $n ? $q->orderByDesc('t.started_at')->orderByDesc('t.id')->first(['t.id', 't.speaker_user_id', 't.to_user_id', 't.channel', 't.channel_label', 't.emergency', 't.duration_ms', 't.started_at']) : null;
+        $cols = ['t.id', 't.speaker_user_id', 't.to_user_id', 't.channel', 't.channel_label', 't.emergency', 't.duration_ms', 't.started_at'];
+        $t = $n ? $q->orderByDesc('t.started_at')->orderByDesc('t.id')->first($cols) : null;
+        // 2026-11-28 (Anthony: "it shows play latest and nothing now but I had a few messages come in"): the phone app
+        // plays every talk as it arrives, which marks it heard, so the unplayed-only rule always said "Nothing new".
+        // With nothing unplayed, Play latest replays the newest talk sent to me (already heard) - still only this
+        // agency's, never my own, and only while its recording exists (retention deletes the transmission row).
+        $heard = false;
+        if (! $t) {
+            $t = DB::table('walkie_recipients as r')->join('walkie_transmissions as t', 't.id', '=', 'r.transmission_id')
+                ->where('r.user_id', $me)->where('t.agency_id', $aid)->where('t.status', 'done')->where('t.speaker_user_id', '<>', $me)
+                ->orderByDesc('t.started_at')->orderByDesc('t.id')->first($cols);
+            $heard = (bool) $t;
+        }
 
         return ['unplayed' => $n, 'latest' => $t ? [
+            'heard' => $heard,
             'id' => (int) $t->id, 'from' => Walkie::firstName((int) $t->speaker_user_id),
             'label' => $t->to_user_id ? 'Direct' : (string) $t->channel_label, 'back' => Walkie::dmKey($me, (int) $t->speaker_user_id),
             'emergency' => (bool) $t->emergency, 'seconds' => round((int) $t->duration_ms / 1000, 1),
