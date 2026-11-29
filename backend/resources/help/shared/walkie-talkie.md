@@ -98,6 +98,9 @@ To change or delete a channel, select it and press **⋮** next to its name (**W
 - Educators and home visitors cannot make channels, but they talk on the ones they are in.
 - Someone who leaves your staff, or moves out of the channel's centres, stops hearing it straight away. Parents are
   never in a channel.
+- When someone adds you to a channel you get a notice on the 🔔 bell and on your phone ("Sarah added you to 📻
+  Playground team"). Tap it to open the channel. No email is sent. Turn these notices off with **Walkie-talkie
+  channels** under **My settings › Notifications › Notify me about**.
 - Deleting a channel removes it for everyone; its old talks stay in **Recent talks**.
 
 ## Hearing and answering a talk

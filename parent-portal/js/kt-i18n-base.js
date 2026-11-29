@@ -115,6 +115,11 @@ window.KT_I18N_BASE && window.KT_I18N_BASE({
     "(account closed)": {"fr": "(compte fermé)", "es": "(cuenta cerrada)", "hi": "(खाता बंद)"},
     // Walkie-talkie
     // custom walkie channels (2026-11-28)
+    "{1} added you to {2}": {"fr": "{1} vous a ajouté à {2}", "es": "{1} te agregó a {2}", "hi": "{1} ने आपको {2} में जोड़ा"},
+    "Walkie-talkie channel · tap to open it.": {"fr": "Canal de walkie-talkie · touchez pour l’ouvrir.", "es": "Canal de walkie-talkie · toca para abrirlo.", "hi": "वॉकी-टॉकी चैनल · खोलने के लिए टैप करें।"},
+    "Walkie-talkie channels": {"fr": "Canaux de walkie-talkie", "es": "Canales de walkie-talkie", "hi": "वॉकी-टॉकी चैनल"},
+    "When someone adds you to a walkie-talkie channel.": {"fr": "Quand quelqu’un vous ajoute à un canal de walkie-talkie.", "es": "Cuando alguien te agrega a un canal de walkie-talkie.", "hi": "जब कोई आपको वॉकी-टॉकी चैनल में जोड़ता है।"},
+    // custom walkie channels (2026-11-28)
     "Custom channel": {"fr": "Canal personnalisé", "es": "Canal personalizado", "hi": "कस्टम चैनल"},
     "New channel": {"fr": "Nouveau canal", "es": "Canal nuevo", "hi": "नया चैनल"},
     "Pick the people in it": {"fr": "Choisissez les personnes qui en font partie", "es": "Elige a las personas que lo forman", "hi": "इसमें शामिल लोगों को चुनें"},

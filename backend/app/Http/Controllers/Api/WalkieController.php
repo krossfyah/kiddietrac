@@ -639,6 +639,28 @@ final class WalkieController extends Controller
             'payload' => ['channel' => $name, 'people' => count($ids), 'added' => Walkie::names(array_slice($add, 0, 50)), 'removed' => Walkie::names(array_slice($drop, 0, 50))]]);
     }
 
+    /**
+     * "YOU WERE ADDED" (2026-11-28, Anthony: a bell row + phone push, no email). One bell row per person NEWLY added -
+     * never the person who added them, never a super admin (agency notices never reach a platform admin; AgencyOutsiders
+     * drops outsiders in Notify::write too). Notify::write is the house path: it rings the phone, honours the person's
+     * "Walkie-talkie channels" switch (StaffNotifyPrefs topic staff_walkie), the staff-only audience rule and the
+     * test-agency block (a test agency gets the bell row, no push). First name of the adder only; tap opens the channel.
+     */
+    private static function notifyAdded(int $aid, int $me, int $id, string $name, string $icon, array $added): void
+    {
+        $to = array_values(array_filter(array_unique(array_map('intval', $added)), fn ($u) => $u > 0 && $u !== $me && ! Walkie::isPlatformAdmin($u)));
+        if (! $to) return;
+        $by = Walkie::firstName($me);
+        $title = $by . ' added you to ' . (in_array($icon, Walkie::ICONS, true) ? $icon : '📻') . ' ' . $name;
+        $rows = [];
+        foreach ($to as $u) {
+            $rows[] = ['user_id' => $u, 'agency_id' => $aid, 'type' => 'walkie_channel', 'title' => $title,
+                'body' => 'Walkie-talkie channel · tap to open it.',
+                'data' => json_encode(['link' => '#walkie?ch=custom:' . $id, 'channel' => 'custom:' . $id]), 'created_at' => now()];
+        }
+        rescue(fn () => \App\Support\Notify::write($rows), null, true);
+    }
+
     /** POST walkie/channels {name, icon, members[]} - admins (agency-wide) and directors (their centres). */
     public function channelCreate(Request $request): JsonResponse
     {
@@ -655,6 +677,7 @@ final class WalkieController extends Controller
 
             return $id;
         });
+        self::notifyAdded($aid, $me, $id, $name, $icon, $ids);
 
         return response()->json(['id' => $id, 'key' => 'custom:' . $id, 'name' => $name, 'members' => count($ids)], 201);
     }
@@ -671,12 +694,15 @@ final class WalkieController extends Controller
         // in it, and makes it agency-wide when they add someone from outside it.
         $old = Walkie::decodeScope($c->scope_centres);
         $scope = $who['kind'] === 'admin' ? ($old !== null && ! array_diff($ids, Walkie::scopePeople($aid, $old)) ? $old : null) : Walkie::scopeFor($who);
-        DB::transaction(function () use ($aid, $me, $id, $name, $icon, $ids, $scope) {
+        $added = [];
+        DB::transaction(function () use ($aid, $me, $id, $name, $icon, $ids, $scope, &$added) {
             $before = DB::table('walkie_channel_members')->where('channel_id', $id)->lockForUpdate()->pluck('user_id')->map(fn ($v) => (int) $v)->all();
             DB::table('walkie_channels')->where('id', $id)->update(['name' => $name, 'icon' => $icon,
                 'scope_centres' => $scope === null ? null : json_encode($scope), 'updated_by' => $me, 'updated_at' => now()]);
             $this->saveMembers($aid, $me, $id, $name, $ids, 'walkie.channel_updated', $before);
+            $added = array_values(array_diff($ids, $before));
         });
+        self::notifyAdded($aid, $me, $id, $name, $icon, $added);   // only people NEW to the channel; a rename tells nobody
 
         return response()->json(['id' => $id, 'key' => 'custom:' . $id, 'name' => $name, 'members' => count($ids)]);
     }

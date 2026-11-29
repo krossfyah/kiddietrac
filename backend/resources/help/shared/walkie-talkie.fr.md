@@ -107,6 +107,9 @@ vous occupez, même ceux dont vous ne faites pas partie.
 - Les éducatrices et les visiteuses à domicile ne créent pas de canaux, mais parlent sur ceux dont elles font partie.
 - Une personne qui quitte votre personnel, ou qui n’est plus dans les centres du canal, cesse aussitôt de l’entendre.
   Les parents ne sont jamais dans un canal.
+- Quand quelqu’un vous ajoute à un canal, vous recevez un avis sur la cloche 🔔 et sur votre téléphone (« Sarah
+  vous a ajouté à 📻 Équipe de la cour »). Touchez-le pour ouvrir le canal. Aucun courriel n’est envoyé. Désactivez
+  ces avis avec **Canaux de walkie-talkie** dans **Mes paramètres › Notifications**.
 - Supprimer un canal le retire pour tout le monde; ses anciennes prises de parole restent dans **Prises de parole
   récentes**.
 

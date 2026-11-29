@@ -98,6 +98,9 @@ incluso aquellos en los que no está.
   agregar al personal de sus propios centros y a sus líderes, y administran los canales que crearon para sus centros.
 - Los educadores y visitadores a domicilio no crean canales, pero hablan en los que están.
 - Quien deja el personal, o sale de los centros del canal, deja de oírlo enseguida. Los padres nunca están en un canal.
+- Cuando alguien lo agrega a un canal, recibe un aviso en la campana 🔔 y en su teléfono («Sarah te agregó a 📻
+  Equipo del patio»). Tóquelo para abrir el canal. No se envía ningún correo. Desactive estos avisos con
+  **Canales de walkie-talkie** en **Mis ajustes › Notificaciones**.
 - Eliminar un canal lo quita para todos; sus charlas anteriores siguen en **Charlas recientes**.
 
 ## Oír y responder
