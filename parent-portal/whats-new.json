@@ -4,6 +4,20 @@
         {
             "type": "new",
             "date": "2026-11-30",
+            "icon": "🎙",
+            "title": "Live mic level on the walkie",
+            "body": "While you hold the walkie-talkie mic, a bar shows how loud you are, live, with Speak up, Good or Too loud, so you know others can hear you.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-11-30",
             "icon": "🔔",
             "title": "Walkie Alert for no answer",
             "body": "Colleague not answering the walkie-talkie? Press 🔔 Alert: their phone rings three times, vibrates hard, shows the rainbow edge and says you are trying to reach them, with Reply and Busy. One alert every 15 seconds, staff only.",
