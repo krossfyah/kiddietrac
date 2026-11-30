@@ -104,8 +104,8 @@
 
   /* ══ AGENCY SIDE: REPORT A PRIVACY BREACH ══════════════════════════════════════════════════════════ */
 
-  var HERO_REPORT = '<div class="kt-page-hero"><h2>🔓 Report a privacy breach</h2><p>Personal information lost, seen or sent where it should not have been? '
-    + 'Tell KiddieTrac\'s privacy team the same day, even if it looks minor. They record it, decide with you whether it must be reported, and follow it up.</p></div>';
+  var HERO_REPORT = '<div class="kt-page-hero"><h2>📮 Report a privacy breach</h2><p>Personal information lost, seen or sent where it should not have been? '
+    + 'Tell our privacy team the same day, even if it looks minor. They record it, decide with you whether it must be reported, and follow it up.</p></div>';
 
   function reportFormHtml(ctx) {
     var centres = [['', 'Whole agency / not one centre']].concat((ctx.centres || []).map(function (c) { return [String(c.id), c.name]; }));
@@ -154,8 +154,8 @@
       + '<div class="kt-card" style="padding:16px 18px;">'
       + '<form data-pb-report data-kt-nopack data-kt-nogrid onsubmit="return false">' + reportFormHtml(ctx) + '</form>'
       + '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid #EEF2F6;padding-top:12px;">'
-      + '<button type="button" data-pb-send style="' + PRIMARY + '" data-kttip="Sends this report to KiddieTrac\'s privacy team">Send report</button>'
-      + '<span style="font-size:12px;color:#64748B;">Once sent, the report goes to KiddieTrac\'s privacy team only. You get a reference number; the report itself is not shown here again.</span>'
+      + '<button type="button" data-pb-send style="' + PRIMARY + '" data-kttip="Sends this report to our privacy team">Send report</button>'
+      + '<span style="font-size:12px;color:#64748B;">Once sent, the report goes to our privacy team only. You get a reference number; the report itself is not shown here again.</span>'
       + '</div></div></div>';
     var btn = main.querySelector('[data-pb-send]');
     btn.onclick = function () {
@@ -183,7 +183,7 @@
       + '<div style="font-size:16px;font-weight:800;color:#1E8E60;margin:0 0 6px;">✅ Report sent</div>'
       + '<div style="font-size:13px;color:#334155;margin:0 0 4px;">Your reference number:</div>'
       + '<div data-pb-ref style="font:700 20px/1.2 ui-monospace,monospace;color:#0F2540;margin:0 0 12px;">' + esc(ref || '—') + '</div>'
-      + '<div style="font-size:13px;color:#475569;margin:0 0 16px;">KiddieTrac\'s privacy team has your report and will contact you if they need more. Keep this reference number; you will not be able to open the report here.</div>'
+      + '<div style="font-size:13px;color:#475569;margin:0 0 16px;">Our privacy team has your report and will contact you if they need more. Keep this reference number; you will not be able to open the report here.</div>'
       + '<button type="button" data-pb-again style="' + BTN + '">Report another breach</button>'
       + '</div></div>';
     main.querySelector('[data-pb-again]').onclick = function () { paintForm(main, ctx); };

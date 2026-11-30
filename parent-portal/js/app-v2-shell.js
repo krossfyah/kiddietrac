@@ -560,7 +560,7 @@
           // Staff training & household residents (2026-10-10): shown only where the jurisdiction has rules (kt-staff-compliance.js).
           { hash: 'household',        label: 'Household residents', icon: '🛋️' },
           { hash: 'audit-logs',       label: 'Audit log',        icon: '📜' },
-          { hash: 'privacy-breaches', label: 'Report a privacy breach', icon: '🔓' },   // report only; the register is Platform > Privacy breaches (2026-11-29)
+          { hash: 'privacy-breaches', label: 'Report a privacy breach', icon: '📮' },   // report only; the register is Platform > Privacy breaches (2026-11-29)
           { hash: 'privacy-requests', label: 'Privacy requests', icon: '📥' },   // PIPEDA s. 8 access / correction requests (2026-11-10)
           { hash: 'photo-permissions', label: 'Photo permissions', icon: '🤳' },  // per-child photo consent (2026-11-06)
           { hash: 'closures',         label: 'Closures',         icon: '🚫' },
@@ -697,7 +697,7 @@
           { hash: 'withdrawals',   label: 'Withdrawals',      icon: '🚸' },
           { hash: 'medications',   label: 'Medications',      icon: '💊' },
           { hash: 'immunizations', label: 'Immunizations',    icon: '🩹' },
-          { hash: 'privacy-breaches', label: 'Report a privacy breach', icon: '🔓' },   // report only, own centres or agency-wide (2026-11-29)
+          { hash: 'privacy-breaches', label: 'Report a privacy breach', icon: '📮' },   // report only, own centres or agency-wide (2026-11-29)
           { hash: 'photo-permissions', label: 'Photo permissions', icon: '🤳' },  // own centres; records paper forms (2026-11-06)
           // Their centres' forms, sign-offs and file requests; uploads tie to their centre (CentreScope::people, 2026-11-13).
           { hash: 'forms-manager',     label: 'Forms Manager',     icon: '🗂️' },
@@ -1762,7 +1762,7 @@
     'birthday-settings': 'Warm notes when a child or colleague has a birthday coming up.',
     'payroll-settings': 'When payroll is next due, so the overview can count down to it.',
     'data-retention': 'How long records are kept before deletion.',
-    'privacy-breaches': 'Tell KiddieTrac\'s privacy team about a privacy breach, the same day.',
+    'privacy-breaches': 'Tell our privacy team about a privacy breach, the same day.',
     'platform-privacy-breaches': 'Every agency\'s privacy breaches, kept 24 months as PIPEDA requires. Platform admins only.',
     'privacy-requests': 'Requests to see, correct or delete personal information, with the 30-day deadline.',
     'signin-locks': 'Pause sign-in for a person, a centre or provider, and lift it when ready.',

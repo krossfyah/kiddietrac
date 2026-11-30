@@ -11,7 +11,7 @@ A privacy breach is any time personal information was lost, seen or sent where i
 the wrong family, a lost tablet, a list left on a printer. Canadian privacy law (PIPEDA) says every breach must be
 recorded and kept for 24 months, and some must be reported to the Privacy Commissioner.
 
-KiddieTrac's privacy team keeps that record for you. Your part is to **report the breach the same day**, even if it
+Our privacy team keeps that record for you. Your part is to **report the breach the same day**, even if it
 looks minor. The team records it, decides with you whether it must be reported, and follows it up.
 
 [[open: #privacy-breaches | Report a privacy breach]]
@@ -33,8 +33,8 @@ A report needs a **Title**, **Discovered on** and **What happened**; without the
 
 ## What happens next
 
-- KiddieTrac's privacy team is alerted straight away and will contact you if they need more.
-- The report is **not shown here again**, and there is no list of past reports. Only KiddieTrac's privacy team can open the register.
+- Our privacy team is alerted straight away and will contact you if they need more.
+- The report is **not shown here again**, and there is no list of past reports. Only our privacy team can open the register.
 - Press **Report another breach** to send a second one.
 
 ## Who can do what
@@ -48,7 +48,7 @@ A report needs a **Title**, **Discovered on** and **What happened**; without the
 ## FAQs and when something goes wrong
 
 ??? I made a mistake in a report I sent. | Send a new report that says what to correct and gives the first reference number.
-??? Where can I see the breaches we reported before? | Nowhere in your portal. The register is kept by KiddieTrac's privacy team; ask them, quoting the reference number.
+??? Where can I see the breaches we reported before? | Nowhere in your portal. The register is kept by our privacy team; ask them, quoting the reference number.
 ??? "Choose one of your centres, or the whole agency." | A director can only report for their own centres. Pick one of them, or **Whole agency / not one centre**.
 ??? "Discovered on cannot be in the future." | Set **Discovered on** to today or earlier.
 

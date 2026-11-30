@@ -132,7 +132,7 @@ final class PermissionMap
         'funding.manage' => 'Government funding programs (CWELCC, OCCMS, SUTQ, PFCC, workforce funding)',
         'privacy.manage' => 'Privacy requests',
         // 2026-11-29: the breach register moved to Platform (platform admins only); agencies only report.
-        'privacy.report' => 'Report a privacy breach to KiddieTrac',
+        'privacy.report' => 'Report a privacy breach',
         'policies.manage' => 'Write policies and see who has read them',
     ];
 

@@ -45,9 +45,9 @@
         {
             "type": "improved",
             "date": "2026-11-30",
-            "icon": "🔒",
-            "title": "Report privacy breaches to KiddieTrac",
-            "body": "Privacy breaches are now reported to KiddieTrac's privacy team. Agency admins and directors use Report a privacy breach to send one in the same day and get a reference number; the team keeps the register and follows up with you.",
+            "icon": "📮",
+            "title": "Report privacy breaches",
+            "body": "Privacy breaches are now reported to our privacy team. Agency admins and directors use Report a privacy breach to send one in the same day and get a reference number; the team keeps the register and follows up with you.",
             "roles": [
                 "agency_admin",
                 "platform_admin",

@@ -8,7 +8,7 @@ ils n'auraient pas dû l'être : un courriel à la mauvaise famille, une tablett
 l'imprimante. La loi canadienne (LPRPDE) exige que chaque atteinte soit consignée et gardée 24 mois, et certaines
 doivent être déclarées au Commissaire à la protection de la vie privée.
 
-L'équipe de protection de la vie privée de KiddieTrac tient ce registre pour vous. Votre rôle : **signaler l'atteinte
+Notre équipe de protection de la vie privée tient ce registre pour vous. Votre rôle : **signaler l'atteinte
 le jour même**, même si elle semble mineure. L'équipe l'inscrit, décide avec vous s'il faut la déclarer et en assure le suivi.
 
 [[open: #privacy-breaches | Signaler une atteinte à la vie privée]]
@@ -30,8 +30,8 @@ Un signalement exige un **Titre**, **Découvert le** et **Ce qui s'est passé** 
 
 ## Et ensuite
 
-- L'équipe de protection de la vie privée de KiddieTrac est avertie tout de suite et vous contactera au besoin.
-- Le signalement **n'est plus affiché ici** et il n'y a pas de liste des signalements passés. Seule l'équipe de KiddieTrac peut ouvrir le registre.
+- Notre équipe de protection de la vie privée est avertie tout de suite et vous contactera au besoin.
+- Le signalement **n'est plus affiché ici** et il n'y a pas de liste des signalements passés. Seule notre équipe de protection de la vie privée peut ouvrir le registre.
 - Appuyez sur **Signaler une autre atteinte** pour en envoyer un deuxième.
 
 ## Qui peut faire quoi
@@ -45,7 +45,7 @@ Un signalement exige un **Titre**, **Découvert le** et **Ce qui s'est passé** 
 ## FAQ et problèmes
 
 ??? Je me suis trompé dans un signalement envoyé. | Envoyez un nouveau signalement qui indique la correction et le premier numéro de référence.
-??? Où voir les atteintes signalées auparavant ? | Nulle part dans votre portail. Le registre est tenu par l'équipe de KiddieTrac ; demandez-lui en citant le numéro de référence.
+??? Où voir les atteintes signalées auparavant ? | Nulle part dans votre portail. Le registre est tenu par notre équipe de protection de la vie privée ; demandez-lui en citant le numéro de référence.
 ??? « Choisissez un de vos centres, ou toute l'agence. » | Un directeur ne peut signaler que pour ses propres centres. Choisissez-en un, ou **Toute l'agence / pas un seul centre**.
 ??? « La date de découverte ne peut pas être dans le futur. » | Indiquez aujourd'hui ou une date antérieure.
 

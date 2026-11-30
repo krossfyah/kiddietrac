@@ -102,10 +102,10 @@ class PrivacyBreachController extends Controller
         }
         $uid = (int) $request->user()->id;
         [$id, $ref] = $this->insert($agencyId, $data, $uid, 'Reported from the agency portal by ' . $this->who($request, $agencyId) . '.');
-        $this->audit($request, $agencyId, 'privacy_breach.reported', $id, 'Reported a privacy breach to KiddieTrac (' . $ref . ')');
+        $this->audit($request, $agencyId, 'privacy_breach.reported', $id, 'Reported a privacy breach (' . $ref . ')');
         PrivacyBreachAlerts::recorded((int) $id, $uid, true);
 
-        return response()->json(['ref' => $ref, 'message' => 'Thank you. KiddieTrac\'s privacy team has your report.']);
+        return response()->json(['ref' => $ref, 'message' => 'Thank you. Our privacy team has your report.']);
     }
 
     /**
