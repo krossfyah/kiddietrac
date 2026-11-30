@@ -45,7 +45,13 @@ final class Walkie
 {
     public const STAFF = ['agency_admin', 'centre_director', 'educator', 'home_visitor'];
     public const SAMPLE_RATE = 16000;
-    public const MAX_SECS = 60;          // one press is cut off after a minute
+    /* NO SHORT CUT-OFF (2026-11-29, Anthony: "need to be able to send unlimited number of seconds/minutes of a message
+       right now it cuts off too short"). One press used to stop at 60 s. Now it runs as long as the button is held,
+       up to a safety stop of 15 minutes - only there so a stuck button or a phone left talking in a pocket cannot fill
+       the server (15 min = ~14 MB of sealed audio in one row; walkie_transmissions.audio is LONGTEXT since then). */
+    public const MAX_SECS = 900;
+    public const MAX_PIECES = 2400;      // 900 s of ~0.4 s pieces (2250) and some room
+    public const NUDGE_GAP_SECS = 15;    // the no-answer alert: one per speaker and channel / person this often
     public const FLOOR_SECS = 6;          // a speaker whose pieces stop arriving loses the floor after this
     public const LIVE_KEEP_SECS = 150;    // live (ciphertext) files are deleted this long after the talk ends
 
@@ -526,6 +532,26 @@ final class Walkie
                 $sealed = self::sealFor(self::bellKey($u), (string) json_encode(['ts' => (int) $v, 'live' => $row], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
                 if ($sealed !== '') $body = $v . '.' . $sealed;
             }
+            $f = $dir . '/' . self::bellName($u) . '.txt';
+            @file_put_contents($f . '.tmp', $body);
+            @rename($f . '.tmp', $f);
+        }
+    }
+
+    /**
+     * THE NO-ANSWER ALERT'S RING (2026-11-29): like a talk's ring, but the sealed body is {ts, nudge: row}. Pages from
+     * before it see no "live" and ask walkie/inbox, which lists it under "nudges".
+     */
+    public static function ringNudge(array $uids, callable $row): void
+    {
+        $dir = self::liveRoot() . '/b';
+        if (! is_dir($dir)) @mkdir($dir, 0775, true);
+        $v = (string) (int) (microtime(true) * 1000);
+        foreach (array_unique(array_map('intval', $uids)) as $u) {
+            if ($u <= 0) continue;
+            $body = $v;
+            $sealed = self::sealFor(self::bellKey($u), (string) json_encode(['ts' => (int) $v, 'nudge' => $row($u)], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            if ($sealed !== '') $body = $v . '.' . $sealed;
             $f = $dir . '/' . self::bellName($u) . '.txt';
             @file_put_contents($f . '.tmp', $body);
             @rename($f . '.tmp', $f);

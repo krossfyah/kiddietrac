@@ -4525,8 +4525,12 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'role:educator,home_visitor,cen
     Route::delete('walkie/channels/{id}',    [App\Http\Controllers\Api\WalkieController::class, 'channelDelete'])->whereNumber('id');
     Route::post('walkie/device',             [App\Http\Controllers\Api\WalkieController::class, 'device'])->middleware('throttle:20,1,walkiedev');
     Route::post('walkie/device/remove',      [App\Http\Controllers\Api\WalkieController::class, 'deviceRemove']);
+    // The no-answer alert (2026-11-29): one per speaker and target every 15 s (in the controller), and this cap.
+    Route::post('walkie/nudge',              [App\Http\Controllers\Api\WalkieController::class, 'nudge'])->middleware('throttle:20,1,walkienudge');
+    Route::post('walkie/nudge/{id}/busy',    [App\Http\Controllers\Api\WalkieController::class, 'nudgeBusy'])->whereNumber('id');
 });
 Route::prefix('v1')->group(function () {
     Route::get ('walkie/device/wake',        [App\Http\Controllers\Api\WalkieController::class, 'wake'])->middleware('throttle:120,1,walkiewake');
     Route::post('walkie/device/heard',       [App\Http\Controllers\Api\WalkieController::class, 'wakeHeard'])->middleware('throttle:120,1,walkiewake');
+    Route::post('walkie/device/nudge-busy',  [App\Http\Controllers\Api\WalkieController::class, 'wakeNudgeBusy'])->middleware('throttle:60,1,walkiewake');
 });

@@ -94,6 +94,73 @@ final class WalkiePush
         return ['sent' => $sent, 'people' => count($ok)];
     }
 
+    /**
+     * THE NO-ANSWER ALERT (2026-11-29, Anthony: "need to add alert option to alert other side if they are not answering
+     * the walkie-talkie"). Same gates as a talk (outsiders except this agency's walkie guest, test agencies send
+     * nothing, do-not-contact, sign-in locks). Android app 3.13.10+ (walkie_devices.app_build >= 86) gets a data push
+     * {kt_walkie, nudge, lk} - lk = {n: $row(uid), snd, vib, vol} sealed under the phone's own key - and rings, vibrates
+     * and shows "<name> is trying to reach you" itself. Every other phone (iPhone, older app builds) gets an ordinary
+     * notification. Never the emergency push.
+     * @return array{sent:int, phones:int[]} phones = the people with at least one phone to reach
+     */
+    public static function nudge(int $aid, array $uids, int $nudgeId, int $speaker, string $label, callable $row): array
+    {
+        $from = Walkie::firstName($speaker);
+        $title = '🔔 ' . $from . ' is trying to reach you on the walkie-talkie';
+        $body = ($label === 'Direct' ? 'Walkie-talkie' : $label) . '. Tap to answer.';
+        $ok = [];
+        foreach (array_unique(array_map('intval', $uids)) as $u) {
+            if ($u <= 0 || (AgencyOutsiders::isOutsider($u) && ! Walkie::isGuest($aid, $u))) continue;
+            if (TestAgency::blocks($aid, $u) || TestAgency::isAgency($aid)) { TestAgency::note('walkie nudge', ['user' => $u]); continue; }
+            if (Suppression::isUser($u)) continue;
+            if (rescue(fn () => SignInLocks::pushPaused($u), false, false)) continue;
+            $ok[] = $u;
+        }
+        $msgs = [];
+        $phones = [];
+        if ($ok) {
+            $walkie = DB::table('walkie_devices')->whereIn('user_id', $ok)->where('platform', 'android')->whereNotNull('push_token')
+                ->get(['user_id', 'push_token', 'secret_hash', 'app_build']);
+            $prefs = DB::table('walkie_prefs')->whereIn('user_id', $ok)->get(['user_id', 'sounds', 'vibrate', 'speaker_vol'])->keyBy('user_id');
+            $fcm = app(FcmService::class);
+            $done = [];
+            foreach ($walkie as $d) {
+                $done[(string) $d->push_token] = true;
+                $phones[(int) $d->user_id] = true;
+                $dk = is_string($d->secret_hash) && strlen($d->secret_hash) === 64 ? hex2bin($d->secret_hash) : false;
+                if ((int) $d->app_build >= 86 && $dk !== false) {
+                    $p = $prefs[(int) $d->user_id] ?? null;
+                    $lk = Walkie::sealFor($dk, (string) json_encode(['n' => $row((int) $d->user_id),
+                        'snd' => $p === null || $p->sounds === null ? true : (bool) $p->sounds,
+                        'vib' => $p === null || $p->vibrate === null ? true : (bool) $p->vibrate,
+                        'vol' => $p === null || $p->speaker_vol === null ? 100 : max(0, min(200, (int) $p->speaker_vol))], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+                    if ($lk !== '') {
+                        $msgs[] = ['user' => (int) $d->user_id, 'kind' => 'nudge', 'message' => ['token' => (string) $d->push_token,
+                            'android' => ['priority' => 'HIGH', 'ttl' => '60s'], 'data' => ['kt_walkie' => '1', 'nudge' => '1', 'tx' => (string) $nudgeId, 'who' => $from, 'ch' => $label, 'em' => '0', 'lk' => $lk]]];
+                        continue;
+                    }
+                }
+                $p = $fcm->buildPayload((string) $d->push_token, $title, $body, ['link' => '#walkie?ch=' . rawurlencode((string) ($row((int) $d->user_id)['channel'] ?? ''))], false);
+                $msgs[] = ['user' => (int) $d->user_id, 'kind' => 'alert', 'message' => $p['message'] ?? $p];
+            }
+            foreach (DB::table('device_tokens')->whereIn('user_id', $ok)->whereIn('platform', ['android', 'ios'])->get(['user_id', 'token']) as $t) {
+                if (isset($done[(string) $t->token])) continue;
+                $phones[(int) $t->user_id] = true;
+                $p = $fcm->buildPayload((string) $t->token, $title, $body, ['link' => '#walkie?ch=' . rawurlencode((string) ($row((int) $t->user_id)['channel'] ?? ''))], false);
+                $msgs[] = ['user' => (int) $t->user_id, 'kind' => 'alert', 'message' => $p['message'] ?? $p];
+            }
+        }
+        if (self::$capture !== null) {
+            foreach ($msgs as $m) self::$capture[] = $m;
+
+            return ['sent' => 0, 'captured' => count($msgs), 'phones' => array_keys($phones)];
+        }
+        $sent = self::send($msgs);
+        if ($ok) rescue(fn () => PushAudit::record('fcm', $ok, $title, $body, $sent > 0 ? 'sent' : 'no_device'), null, false);
+
+        return ['sent' => $sent, 'phones' => array_keys($phones)];
+    }
+
     /** POST each message to FCM v1 at once. @return int how many FCM accepted */
     private static function send(array $msgs): int
     {

@@ -45,6 +45,9 @@ final class KtWalkieSweep extends Command
             if (! $dry) Walkie::dropLive($name);
         }
 
+        // The no-answer alerts (2026-11-29) only matter for a minute or two; keep a day of them.
+        if (! $dry) rescue(fn () => DB::table('walkie_nudges')->where('created_at', '<', now()->subDay())->delete(), null, false);
+
         $purged = 0;
         if ($dry || Cache::add('kt-walkie-retention', 1, 3600)) {
             foreach (DB::table('walkie_transmissions')->distinct()->pluck('agency_id') as $aid) {

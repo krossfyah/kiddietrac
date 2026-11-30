@@ -2,6 +2,49 @@
     "updated": "2026-11-30",
     "entries": [
         {
+            "type": "new",
+            "date": "2026-11-30",
+            "icon": "🔔",
+            "title": "Walkie Alert for no answer",
+            "body": "Colleague not answering the walkie-talkie? Press 🔔 Alert: their phone rings three times, vibrates hard, shows the rainbow edge and says you are trying to reach them, with Reply and Busy. One alert every 15 seconds, staff only.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-11-30",
+            "icon": "📻",
+            "title": "Walkie talks start instantly",
+            "body": "Recording now starts the moment your finger touches the talk button, with a radio talk-permit chirp and a tick, and a roger beep when you let go. There is no one-minute limit any more, the Android app really vibrates, and Reply on the phone's notification opens just one screen.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-11-30",
+            "icon": "🌈",
+            "title": "Rainbow edge until read",
+            "body": "The rainbow edge for a new walkie talk, Alert or chat message now stays until you open it, reply, clear the notification or tap the edge. Prefer it short? Choose 10 seconds or Off in your settings.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor",
+                "guardian"
+            ]
+        },
+        {
             "type": "improved",
             "date": "2026-11-30",
             "icon": "🧭",

@@ -14,6 +14,7 @@ use App\Support\Walkie;
 use App\Support\WalkiePush;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -299,7 +300,7 @@ final class WalkieController extends Controller
         if ($t->status !== 'live') return response()->json(['stop' => true, 'message' => 'This talk has ended.']);
         $seq = (int) $request->input('seq', -1);
         $raw = base64_decode((string) $request->input('data', ''), true);
-        abort_unless($seq >= 0 && $seq < 400 && $raw !== false && $raw !== '' && strlen($raw) <= self::CHUNK_MAX, 422, 'That piece of audio could not be read.');
+        abort_unless($seq >= 0 && $seq < Walkie::MAX_PIECES && $raw !== false && $raw !== '' && strlen($raw) <= self::CHUNK_MAX, 422, 'That piece of audio could not be read.');
         $key = (string) Sensitive::open((string) $t->live_key);
         $ins = DB::table('walkie_chunks')->insertOrIgnore(['transmission_id' => $id, 'seq' => $seq, 'data' => Sensitive::seal(base64_encode($raw), 'text'), 'created_at' => now()]);
         if ($ins) Walkie::writeLive((string) $t->live_dir, $key, $seq, $raw);
@@ -317,7 +318,7 @@ final class WalkieController extends Controller
     {
         $me = (int) $request->user()->id;
         $t = $this->myLive($id, $me);
-        $want = max(0, min(400, (int) $request->input('chunks', 0)));
+        $want = max(0, min(Walkie::MAX_PIECES, (int) $request->input('chunks', 0)));
         // The last piece may still be on its way: wait for it, briefly.
         for ($i = 0; $i < 8 && $want > 0 && DB::table('walkie_chunks')->where('transmission_id', $id)->count() < $want; $i++) usleep(200000);
         $r = self::finish($id);
@@ -365,8 +366,10 @@ final class WalkieController extends Controller
     public static function liveFor(int $uid): array
     {
         $rows = DB::table('walkie_recipients as r')->join('walkie_transmissions as t', 't.id', '=', 'r.transmission_id')
-            ->where('r.user_id', $uid)->where('r.status', 'sent')->where('t.started_at', '>=', now()->subSeconds(90))
-            ->where(fn ($q) => $q->where('t.status', 'live')->orWhere('t.ended_at', '>=', now()->subSeconds(40)))
+            ->where('r.user_id', $uid)->where('r.status', 'sent')
+            // 2026-11-29 (no 60 s limit any more): a talk still being spoken counts however long ago it started
+            ->where(fn ($q) => $q->where(fn ($l) => $l->where('t.status', 'live')->where('t.last_chunk_at', '>=', now()->subSeconds(30)))
+                ->orWhere(fn ($e) => $e->where('t.started_at', '>=', now()->subSeconds(90))->where('t.ended_at', '>=', now()->subSeconds(40))))
             ->orderBy('t.id')->limit(10)
             ->get(['t.id', 't.channel', 't.channel_label', 't.speaker_user_id', 't.to_user_id', 't.emergency', 't.status', 't.live_dir', 't.live_key', 't.chunks', 't.started_at']);
         $out = [];
@@ -388,7 +391,12 @@ final class WalkieController extends Controller
             ->where('t.speaker_user_id', $me)->where('t.agency_id', $aid)->where('r.status', 'busy')->where('r.replied_at', '>=', now()->subMinutes(2))
             ->get(['r.user_id', 'r.replied_at', 't.id'])->map(fn ($r) => ['tx' => (int) $r->id, 'from' => Walkie::firstName((int) $r->user_id), 'at' => self::local($r->replied_at, $aid)])->values()->all();
 
-        return response()->json(['live' => array_values(array_filter(self::liveFor($me), fn ($x) => true)), 'replies' => $replies] + self::unplayed($aid, $me));
+        // "Busy, can't talk" answers to my no-answer alerts (2026-11-29), and the alerts sent to me in the last 30 s.
+        foreach ((array) Cache::get('walkie-nreply:' . $me, []) as $x) {
+            if (($x['at_ts'] ?? 0) >= time() - 120 && (int) ($x['agency'] ?? 0) === $aid) $replies[] = ['tx' => 'n' . (int) $x['n'], 'from' => (string) $x['from'], 'at' => self::local(date('Y-m-d H:i:s', (int) $x['at_ts']), $aid)];
+        }
+
+        return response()->json(['live' => array_values(array_filter(self::liveFor($me), fn ($x) => true)), 'replies' => $replies, 'nudges' => self::nudgesFor($aid, $me)] + self::unplayed($aid, $me));
     }
 
     /** POST walkie/tx/{id}/heard {busy} - played it (or: "Busy, can't talk"). */
@@ -521,6 +529,12 @@ final class WalkieController extends Controller
             $set += $audio;
             Audit::write(['user_id' => $me, 'agency_id' => $aid, 'action' => 'walkie.audio', 'entity_type' => 'user', 'entity_id' => $me,
                 'payload' => $audio]);
+        }
+        // The phone's app build (2026-11-29): the page tells us after each load, so pushes know what the app can do
+        // (walkie_devices.app_build was only written when the phone first signed up). Not a setting: not audited.
+        if ($request->filled('app_build') && $request->filled('push_token')) {
+            DB::table('walkie_devices')->where('user_id', $me)->where('push_token', mb_substr((string) $request->input('push_token'), 0, 2048))
+                ->update(['app_build' => mb_substr((string) $request->input('app_build'), 0, 32), 'last_seen_at' => now()]);
         }
         if ($request->has('sounds')) {
             $set['sounds'] = $request->boolean('sounds');
@@ -797,6 +811,106 @@ final class WalkieController extends Controller
         $d = self::deviceUser($request);
 
         return response()->json(['live' => self::liveFor((int) $d->user_id), 'dnd' => Walkie::dnd((int) $d->user_id), 'sounds' => Walkie::sounds((int) $d->user_id), 'vibrate' => self::vibrate((int) $d->user_id)] + Walkie::audio((int) $d->user_id));
+    }
+
+    /**
+     * THE NO-ANSWER ALERT (2026-11-29, Anthony: "need to add alert option to alert other side if they are not answering
+     * the walkie-talkie"). POST walkie/nudge {channel}: the person or channel you are talking to gets a loud ring, a
+     * strong vibration, the rainbow edge and "<your first name> is trying to reach you on the walkie-talkie" with Reply
+     * and Busy - in an open tab (the doorbell), the Android app (data push, even closed) and other phones (a plain
+     * notification). The SAME reach as a talk (Walkie::reach / channels / members: staff only, centre scope, never
+     * parents), never the emergency channel and never its push, Do not disturb respected, test agencies send no push.
+     * One alert per speaker and target every NUDGE_GAP_SECS (429 with `wait`). Audited as walkie.nudge.
+     * Answer: {id, people, phones, no_phone: [first names], dnd}.
+     */
+    public function nudge(Request $request): JsonResponse
+    {
+        [$aid, $me, $who] = $this->ctx($request);
+        $this->needOn($aid);
+        $key = (string) $request->input('channel', '');
+        $to = null;
+        if (($o = Walkie::dmOther($key, $me)) !== null) {
+            abort_unless(in_array($o, Walkie::reach($aid, $me, $who), true), 404, 'That person was not found.');
+            $to = $o;
+            $label = 'Direct';
+        } else {
+            $ch = Walkie::channels($aid, $me, $who)[$key] ?? null;
+            abort_unless($ch, 404, 'That channel was not found.');
+            abort_unless($ch['can_talk'], 403, 'You can listen to this channel but not talk on it.');
+            abort_if((bool) $ch['emergency'], 422, 'The emergency channel already alerts everyone when you talk on it.');
+            $label = (string) $ch['label'];
+        }
+        $gate = 'walkie-nudge:' . $aid . ':' . $me . ':' . $key;
+        if (! Cache::add($gate, time() + Walkie::NUDGE_GAP_SECS, Walkie::NUDGE_GAP_SECS)) {
+            $wait = max(1, (int) Cache::get($gate, time() + Walkie::NUDGE_GAP_SECS) - time());
+
+            return response()->json(['message' => 'You just sent an alert. You can send another in ' . $wait . ' s.', 'wait' => $wait], 429);
+        }
+        $members = Walkie::members($aid, $key, $me);
+        $targets = array_values(array_filter($members, fn ($u) => ! Walkie::dnd((int) $u)));
+        $now = now();
+        $id = (int) DB::table('walkie_nudges')->insertGetId(['agency_id' => $aid, 'from_user_id' => $me, 'channel' => $key, 'channel_label' => $label,
+            'targets' => ',' . implode(',', $targets) . ',', 'recipients' => count($targets), 'created_at' => $now]);
+        $from = Walkie::firstName($me);
+        $dmFrom = $to ? $me : null;
+        $row = fn (int $u) => ['id' => $id, 'from' => $from, 'from_id' => $me, 'label' => $label, 'channel' => $dmFrom ? Walkie::dmKey($u, $dmFrom) : $key, 'ts' => $now->getTimestamp()];
+        if ($targets) Walkie::ringNudge($targets, $row);
+        $push = $targets ? WalkiePush::nudge($aid, $targets, $id, $me, $label, $row) : ['sent' => 0, 'phones' => []];
+        $noPhone = array_values(array_diff($targets, array_map('intval', $push['phones'] ?? [])));
+        Audit::write(['user_id' => $me, 'agency_id' => $aid, 'action' => 'walkie.nudge', 'entity_type' => 'walkie_nudge', 'entity_id' => $id,
+            'payload' => ['channel' => $to ? 'Direct to ' . Walkie::fullName($to) : $label, 'people' => count($targets), 'do_not_disturb' => count($members) - count($targets)]]);
+
+        return response()->json(['id' => $id, 'people' => count($targets), 'phones' => count($targets) - count($noPhone),
+            'no_phone' => array_map(fn ($u) => Walkie::firstName((int) $u), array_slice($noPhone, 0, 5)), 'no_phone_count' => count($noPhone),
+            'dnd' => count($members) - count($targets)]);
+    }
+
+    /** The alerts sent to me in the last 30 s (walkie/inbox "nudges": a page that missed the doorbell, or an old page). */
+    public static function nudgesFor(int $aid, int $me): array
+    {
+        $out = [];
+        foreach (DB::table('walkie_nudges')->where('agency_id', $aid)->where('created_at', '>=', now()->subSeconds(30))->where('targets', 'like', '%,' . $me . ',%')
+            ->orderBy('id')->limit(5)->get(['id', 'from_user_id', 'channel', 'channel_label', 'created_at']) as $n) {
+            $dm = str_starts_with((string) $n->channel, 'dm:');
+            $out[] = ['id' => (int) $n->id, 'from' => Walkie::firstName((int) $n->from_user_id), 'from_id' => (int) $n->from_user_id, 'label' => (string) $n->channel_label,
+                'channel' => $dm ? Walkie::dmKey($me, (int) $n->from_user_id) : (string) $n->channel, 'ts' => strtotime((string) $n->created_at)];
+        }
+
+        return $out;
+    }
+
+    /** POST walkie/nudge/{id}/busy - "Busy, can't talk" on an alert sent to me. */
+    public function nudgeBusy(Request $request, int $id): JsonResponse
+    {
+        [$aid, $me] = $this->ctx($request);
+
+        return response()->json(self::nudgeReply($id, $me, $aid));
+    }
+
+    public static function nudgeReply(int $id, int $me, ?int $aid = null): array
+    {
+        $n = DB::table('walkie_nudges')->where('id', $id)->where('targets', 'like', '%,' . $me . ',%')->first(['id', 'agency_id', 'from_user_id']);
+        abort_unless($n && ($aid === null || (int) $n->agency_id === $aid), 404, 'That alert was not found.');
+        if (! Cache::add('walkie-nbusy:' . $id . ':' . $me, 1, 600)) return ['ok' => true];
+        $sp = (int) $n->from_user_id;
+        $list = array_values(array_filter((array) Cache::get('walkie-nreply:' . $sp, []), fn ($x) => ($x['at_ts'] ?? 0) >= time() - 120));
+        $list[] = ['n' => $id, 'from' => Walkie::firstName($me), 'at_ts' => time(), 'agency' => (int) $n->agency_id];
+        Cache::put('walkie-nreply:' . $sp, array_slice($list, -20), 180);
+        Walkie::ring([$sp]);
+        $name = Walkie::firstName($me);
+        rescue(fn () => app(FcmService::class)->sendToUser($sp, '📻 ' . $name . ' can\'t talk right now', 'Walkie-talkie reply.', '#walkie'), null, false);
+        Audit::write(['user_id' => $me, 'agency_id' => (int) $n->agency_id, 'action' => 'walkie.busy', 'entity_type' => 'walkie_nudge', 'entity_id' => $id,
+            'payload' => ['to' => Walkie::fullName($sp), 'alert' => true]]);
+
+        return ['ok' => true];
+    }
+
+    /** POST walkie/device/nudge-busy {id} (header X-KT-Walkie): Busy on the phone's alert notification. */
+    public function wakeNudgeBusy(Request $request): JsonResponse
+    {
+        $d = self::deviceUser($request);
+
+        return response()->json(self::nudgeReply((int) $request->input('id', 0), (int) $d->user_id));
     }
 
     /** POST walkie/device/heard {tx, busy} (header X-KT-Walkie) */

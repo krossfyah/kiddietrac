@@ -219,6 +219,7 @@ final class SearchRegistry
         'walkie_chunks' => 'walkie-talkie audio while it is being spoken (sealed, deleted when the talk ends): never searched',
         'walkie_recipients' => 'who a walkie-talkie talk went to and whether they heard it: shown in the talk\'s history row; never searched',
         'walkie_floor' => 'which channel someone is talking on right now (machine state): never searched',
+        'walkie_nudges' => 'walkie-talkie "no answer" alerts (who alerted whom, when; no audio): never searched',
         'walkie_prefs' => 'a person\'s walkie-talkie Do not disturb (a preference): never searched',
         'walkie_devices' => 'phones listening for the walkie-talkie (hashed device secret): never searched',
         'walkie_channels' => 'custom walkie-talkie channels (a name and an icon): listed in Walkie-talkie > Channels for their members; never searched',

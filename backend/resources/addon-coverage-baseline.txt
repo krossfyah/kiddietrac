@@ -557,6 +557,7 @@ route walkie/device
 route walkie/history
 route walkie/inbox
 route walkie/me
+route walkie/nudge
 route walkie/prefs
 route walkie/settings
 route walkie/talk

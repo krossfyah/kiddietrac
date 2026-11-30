@@ -32,16 +32,32 @@ accès.
 
 Quand quelqu’un vous parle, où que vous soyez dans KiddieTrac, une carte s’affiche avec la personne qui parle et un gros
 micro orange. Maintenez le micro pour lui répondre aussitôt (un message direct revient à cette personne, un message de
-canal au canal). Quand elle a fini, **▶ Réécouter** le rejoue. La carte disparaît environ 20 secondes plus tard sauf si
-vous la touchez ; **✕** la ferme. Le canal d’urgence garde sa propre carte.
+canal au canal). Quand elle a fini, **▶ Réécouter** le rejoue. Avec **Bordure arc-en-ciel : Jusqu’à la lecture** (le
+réglage habituel), la carte et la bordure restent jusqu’à ce que vous vous en occupiez : **Répondre**, **Occupé(e)**,
+**✕**, l’ouverture du walkie-talkie ou une touche sur le bord de l’écran. Avec **10 secondes** ou **Désactivé**, la carte
+disparaît environ 20 secondes après la fin. Le canal d’urgence garde sa propre carte.
+
+## 🔔 Alerte : quand quelqu’un ne répond pas
+
+Si un collègue ne répond pas, appuyez sur **🔔 Alerte** (à côté du bouton pour parler, sur la carte ou dans le panneau
+rapide 📻). Son téléphone sonne trois fois en environ cinq secondes et vibre fort, la bordure arc-en-ciel s’affiche et une
+notification dit « **_votre prénom_ essaie de vous joindre au walkie-talkie** » avec **Répondre** et **Occupé(e)**. Cela
+fonctionne avec l’appli Android en arrière-plan ou fermée, et dans un onglet KiddieTrac ouvert.
+
+- Vous voyez **Alerte envoyée**. Si la personne n’a pas de téléphone avec KiddieTrac, le message le dit (un onglet KiddieTrac ouvert sonne quand même).
+- Si elle appuie sur **Occupé(e)**, vous voyez « *nom* ne peut pas parler pour l’instant ».
+- Une alerte par personne toutes les 15 secondes. Les personnes en Ne pas déranger ne sont pas appelées. Pas d’Alerte sur le canal d’urgence.
+- Les alertes suivent la portée habituelle du walkie (personnel seulement, jamais les parents) et sont gardées dans le journal d’audit (qui a alerté qui, et quand).
 
 ## Vibration
 
-Votre téléphone fait un petit tic quand vous appuyez pour parler et quand vous relâchez, une forte triple vibration quand un
-message arrive et une encore plus longue pour le canal d’urgence. Désactivez-la avec **Vibration du walkie-talkie** dans **Mes
-réglages › Notifications › 📻 Walkie-talkie** (appuyez sur **📳 Essayer** pour la sentir). Rien ne vibre en mode Ne pas
-déranger, sauf le canal d’urgence. Les navigateurs d’iPhone ne peuvent pas vibrer ; l’application Android et Chrome sur
-Android le peuvent.
+Votre téléphone fait un court tic dès que vous appuyez pour parler, un double tic quand vous relâchez, une forte
+vibration quand un message arrive (dans l’appli, en arrière-plan et appli fermée), une longue vibration forte pour une
+**🔔 Alerte** et une encore plus longue pour le canal d’urgence. Dans l’appli Android (3.13.10 et plus), la vibration
+vient du vibreur du téléphone : elle fonctionne même quand la « vibration au toucher » du téléphone est désactivée.
+Désactivez-la avec **Vibration du walkie-talkie** dans **Mes réglages › Notifications › 📻 Walkie-talkie** (appuyez sur
+**📳 Essayer** pour la sentir). Rien ne vibre en mode Ne pas déranger, sauf le canal d’urgence. Les navigateurs
+d’iPhone ne peuvent pas vibrer ; l’application Android et Chrome sur Android le peuvent.
 
 Il se trouve sous **Opérations › Walkie-talkie** (administrateurs et directions) ou **Walkie-talkie** dans votre menu
 (éducatrices et visiteuses à domicile). L’écran tient dans votre fenêtre : **Parler à** à gauche (recherche, canaux,
@@ -57,7 +73,7 @@ en dessous affiche **Parler à** ou **Prises de parole récentes**.
 4. La première fois, le navigateur ou le téléphone demande l’accès au micro : acceptez.
 
 Une seule personne parle à la fois sur un canal. Si quelqu’un parle déjà, le canal affiche « *nom* is talking » :
-attendez un instant et réessayez. Une prise de parole s’arrête d’elle-même après une minute.
+attendez un instant et réessayez. Il n’y a plus de limite d’une minute : parlez aussi longtemps qu’il le faut. Un arrêt de sécurité coupe une prise de parole après 15 minutes, au cas où un bouton resterait bloqué.
 
 > ℹ️ Un canal marqué **Listen only** est un canal que vous entendez sans pouvoir y parler, par exemple **All staff**
 > pour les éducatrices.
@@ -159,18 +175,21 @@ alerte aussi :
 
 ## Sons radio
 
-Comme une vraie radio bidirectionnelle, le walkie émet des sons radio courts et discrets (de vrais enregistrements; crédits dans **Mes paramètres › À propos**) :
+Comme une vraie radio bidirectionnelle, le walkie émet de courts sons radio (créés dans l’appli, rien à télécharger) :
 
 | Son | Quand |
 |---|---|
-| Un court bip radio | Vous avez appuyé et le canal est à vous : parlez |
-| Un bip « roger » et le clic de la radio qui relâche | Vous avez relâché |
-| Un grésillement et un bip | Quelqu’un commence à vous parler |
-| Un court grésillement | La personne a terminé |
+| Un bref gazouillis montant « autorisation de parler » (et un petit tic) | Vous avez appuyé : l’enregistrement a commencé, parlez |
+| Un bip « roger » descendant à deux notes | Vous avez relâché |
+| Votre tonalité d’alerte, puis un court gazouillis de début | Quelqu’un commence à vous parler |
+| Son bip « roger » | La personne a terminé |
+| Trois sonneries, plus fortes et plus longues | Quelqu’un a appuyé sur **🔔 Alerte** pour vous |
 | Trois bips urgents | Une prise de parole sur le canal d’urgence |
 
-Les sons ne jouent jamais par-dessus une voix. Désactivez-les avec **Sons du walkie** dans vos paramètres du walkie
-(ci-dessous). Le canal d’urgence bipe toujours.
+L’enregistrement commence dès que votre doigt touche le bouton : tant qu’un bouton pour parler est à l’écran, le micro
+reste prêt (le voyant du micro du téléphone peut s’afficher) et il est libéré quand vous quittez l’écran ou mettez
+l’appli en arrière-plan. Les sons ne jouent jamais par-dessus une voix et suivent votre **Volume du haut-parleur**.
+Désactivez-les avec **Sons du walkie** dans vos paramètres du walkie (ci-dessous). Le canal d’urgence bipe toujours.
 
 ## Vos paramètres du walkie (Ne pas déranger, Sons du walkie)
 
@@ -201,10 +220,15 @@ Aussi dans **Mes réglages › Notifications › 📻 Walkie-talkie**, pour vous
   montant**, **Trille radio**, **Ping sonar**, **Carillon clair** ou **Impulsion urgente**. Appuyez sur **▶ Essayer**
   pour l’entendre. Le canal d’urgence garde ses trois bips urgents. Dans l’appli Android (3.13.9 et plus), la tonalité
   est aussi le son de la notification.
-- **Bordure arc-en-ciel pour les nouveaux messages** : des couleurs font le tour du bord de l’écran pendant qu’un
-  message arrive (rouge et blanc pour le canal d’urgence, qui l’affiche toujours). Appuyez sur **🌈 Essayer** pour la
-  voir; touchez n’importe où pour l’arrêter. Dans l’appli Android, elle encadre aussi la vue plein écran du
-  walkie-talkie. Le même réglage vaut pour les messages du chat.
+- **Bordure arc-en-ciel** : des couleurs font le tour du bord de l’écran quand un message, une **🔔 Alerte** ou un
+  message du chat arrive (rouge et blanc pour le canal d’urgence, qui l’affiche toujours). Choisissez **Jusqu’à la
+  lecture** (l’habituel : elle reste jusqu’à ce que vous ouvriez le walkie ou la conversation, répondiez, appuyiez sur
+  Occupé(e), effaciez la notification ou touchiez le bord ; 30 minutes au plus, puis un anneau pâle et immobile),
+  **10 secondes** ou **Désactivé**. Appuyez sur **🌈 Essayer** pour la voir. Dans l’appli Android, elle s’affiche quand
+  vous ouvrez l’appli après un message manqué, et sur la vue plein écran du walkie. Android ne permet pas à une appli de
+  dessiner par-dessus les autres applis ou l’écran de verrouillage sans une autorisation spéciale que KiddieTrac ne
+  demande pas ; sur un téléphone Samsung, vous pouvez aussi activer l’**Éclairage des bords** du téléphone pour les
+  notifications de KiddieTrac.
 
 ## Prises de parole récentes (réécouter)
 
@@ -264,7 +288,8 @@ Les changements s’enregistrent aussitôt et sont inscrits au journal d’audit
 ??? Les parents peuvent-ils nous entendre? | Non. Seul le personnel de votre agence est sur le walkie-talkie.
 ??? On me dit que je parle trop bas. | Montez Volume du micro dans Mes réglages › Notifications › 📻 Walkie-talkie et appuyez sur 🎙 Tester pour vous entendre.
 ??? Les messages sont trop forts ou trop faibles pour moi. | Déplacez Volume du haut-parleur dans vos paramètres du walkie-talkie. Au-delà de 100 %, le son est amplifié.
-??? Comment désactiver la bordure arc-en-ciel? | Mettez Bordure arc-en-ciel pour les nouveaux messages à Désactivé dans vos paramètres du walkie-talkie (ou Mes réglages › Notifications › 🔊 Sons et vibration). Le canal d’urgence l’affiche quand même.
+??? Comment désactiver la bordure arc-en-ciel ou la raccourcir? | Mettez Bordure arc-en-ciel à Désactivé ou 10 secondes dans vos paramètres du walkie-talkie (ou Mes réglages › Notifications › 🔊 Sons et vibration). Jusqu’à la lecture la garde jusqu’à ce que vous ouvriez le message. Le canal d’urgence l’affiche quand même.
+??? Quelqu’un ne répond pas. | Appuyez sur 🔔 Alerte : son téléphone sonne trois fois et vibre, et la personne peut Répondre ou appuyer sur Occupé(e).
 
 ## Voir aussi
 

@@ -44,7 +44,7 @@
   })();
   var ID = Math.random().toString(36).slice(2);
   var S = { me: null, bell: null, bellV: null, played: {}, queue: [], busyPlay: false, ctx: null, nativeOn: false, talk: null,
-    sel: null, replies: {}, card: null, timer: null, booted: false, worker: null, lastInbox: 0, bellKey: null, nativeBuild: 0 };
+    sel: null, replies: {}, card: null, timer: null, booted: false, worker: null, lastInbox: 0, bellKey: null, nativeBuild: 0, btns: [], micOk: false, eng: null, lat: null };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function T(s, c) { try { return (KT.i18n && KT.i18n.t) ? KT.i18n.t(s, c) : s; } catch (e) { return s; } }   // c = context key ('walkie' -> 'walkie::Play')
@@ -92,11 +92,23 @@
      Each is 0.1-0.4 s, quiet (well under speech), and never on top of a voice: it plays before or after it. The SAME
      recipe (segments, the noise generator) is in the Android app, KtWalkie.sound(), so a phone sounds the same.
      Segment = [t]one or [n]oise, start s, length s, from Hz, to Hz, level. */
+  /* ZELLO-STYLE BEEPS (2026-11-29, Anthony: "this needs to sound when hitting the mic ... and when you release it beeps
+     again ... the other side should beep as well"). Crisp, louder synthesised beeps replace the quiet recorded press /
+     roger / end-of-transmission sounds; none of them is one of the six alert tones. The SAME segments are in the
+     Android app (KtWalkie.KIT), so a phone sounds the same:
+       press    "talk permit": two quick rising blips (1320, 1980 Hz; 0.13 s) the moment the mic is live - talk now
+       release  "roger": two falling notes (1760, 1175 Hz; 0.17 s) as you let go
+       rxStart  the listener's start chirp: a squelch tick and a 1480 Hz blip (0.10 s) just before the voice
+       rxEnd    the listener's end beep: the same roger as the speaker's release
+       nudge    the no-answer alert: three rings of a 1300 / 1700 Hz warble (~4.2 s)
+     The listener's alert tone (rx, the person's choice) still plays first when a talk comes in. */
   var KIT = {
-    press: [['t', 0, 0.045, 1800, 1800, 0.16], ['t', 0.07, 0.045, 2400, 2400, 0.16]],
-    release: [['t', 0, 0.07, 1250, 1050, 0.14], ['n', 0.075, 0.13, 0, 0, 0.06]],
+    press: [['t', 0, 0.04, 1320, 1320, 0.5], ['t', 0.06, 0.07, 1980, 1980, 0.5]],
+    release: [['t', 0, 0.06, 1760, 1760, 0.5], ['t', 0.08, 0.09, 1175, 1175, 0.5]],
     rx: [['n', 0, 0.035, 0, 0, 0.05], ['t', 0.035, 0.085, 900, 1500, 0.15]],
-    rxEnd: [['t', 0, 0.04, 1050, 1050, 0.1], ['n', 0.045, 0.16, 0, 0, 0.07]],
+    rxStart: [['n', 0, 0.025, 0, 0, 0.25], ['t', 0.03, 0.07, 1480, 1480, 0.45]],
+    rxEnd: [['t', 0, 0.06, 1760, 1760, 0.5], ['t', 0.08, 0.09, 1175, 1175, 0.5]],
+    nudge: (function () { var r, j, s = []; for (r = 0; r < 3; r++) for (j = 0; j < 18; j++) s.push(['t', r * 1.65 + j * 0.05, 0.05, j % 2 ? 1700 : 1300, j % 2 ? 1700 : 1300, 0.55]); return s; })(),
     emergency: [['t', 0, 0.09, 1500, 1500, 0.22], ['t', 0.16, 0.09, 1500, 1500, 0.22], ['t', 0.32, 0.09, 1900, 1900, 0.22]]
   };
   var PCM = {};
@@ -170,6 +182,10 @@
   function micVol() { return pct('mic_vol', 50, 200); }
   function toneId() { var t = S.me && S.me.prefs && S.me.prefs.tone; return TONES.indexOf(t) > 0 ? t : 'classic'; }
   function edgeOn() { return !KT.edgeGlow || KT.edgeGlow.on(); }
+  /* "Rainbow edge: Until read" (kt-edge-glow.js, 2026-11-29): the talk / Alert card then stays too, until it is dealt
+     with (Reply, Busy, ✕, the walkie-talkie opened, the edge tapped). */
+  function untilRead() { return !!(KT.edgeGlow && KT.edgeGlow.mode && KT.edgeGlow.mode() === 'until'); }
+  function seen(why) { if (KT.edgeGlow && KT.edgeGlow.clear) KT.edgeGlow.clear('walkie', why); }
   var OUT = { c: null };
   function out(c, em) {
     if (OUT.c !== c) {
@@ -199,13 +215,31 @@
   function vibOn() { return !(S.me && S.me.prefs && S.me.prefs.vibrate === false); }
   /* STRONG (2026-11-28, Anthony: "make the walkie-talkie vibrate strong"): the same patterns as the Android app's
      native listener (3.13.7). The press / release ticks stay tiny. */
-  var BUZZ = { press: [14], release: [8, 50, 8], rx: [450, 150, 450, 150, 450], em: [700, 200, 700, 200, 1000] };
+  /* 2026-11-29 (Anthony: "vibrate is not working when pressing the mic button and also receiving messages no
+     vibrate"). Inside the Android app navigator.vibrate is a TOUCH vibration (Chromium's WebView) - Android drops it
+     when the phone's touch / system vibration feedback is off and scales it by that weak setting otherwise - and the
+     14 ms tick was too short to feel. So in the app (3.13.10 / vc86+) every walkie vibration goes to the native
+     vibrator (KtWalkie.vibrate: a communication-request vibration, like a call); browsers keep navigator.vibrate,
+     with a tick long enough to feel. nudge = the no-answer alert. */
+  var BUZZ = { press: [40], release: [25, 70, 25], rx: [450, 150, 450, 150, 450], em: [700, 200, 700, 200, 1000],
+    nudge: [600, 150, 600, 700, 600, 150, 600, 700, 600, 150, 600] };
+  function nativeAt(build, fn) { var n = native(); return n && n[fn] && S.nativeBuild >= build ? n : null; }
   function buzz(kind) {
     try {
-      if (!navigator.vibrate) return;
-      if (kind !== 'em' && (!vibOn() || (kind === 'rx' && S.me && S.me.prefs && S.me.prefs.dnd))) return;
-      navigator.vibrate(BUZZ[kind] || 0);
+      if (kind !== 'em' && (!vibOn() || ((kind === 'rx' || kind === 'nudge') && S.me && S.me.prefs && S.me.prefs.dnd))) return;
+      var n = nativeAt(86, 'vibrate');
+      if (n) { n.vibrate({ kind: kind }).catch(function () {}); return; }
+      if (navigator.vibrate) navigator.vibrate(BUZZ[kind] || 0);
     } catch (e) {}
+  }
+  /* A beep now (press / release / previews): in the app (vc86+) the phone plays it itself at the speaker volume
+     (KtWalkie.cue - the WebView's audio can be held back or routed to the call earpiece while the microphone is
+     open); elsewhere Web Audio. */
+  function cue(name, force) {
+    if (!force && !soundsOn()) return;
+    var n = nativeAt(86, 'cue');
+    if (n) { n.cue({ kind: name, volume: Math.round(spkVol() * 100) }).catch(function () {}); return; }
+    var c = ctx(); if (c) sound(c, name, c.currentTime + 0.01, force);
   }
   /* REAL RADIO SOUNDS (2026-11-27, Anthony chose them; licences allow commercial use, credited in My settings › About,
      KT.walkie.creditsCard). Recorded walkie sounds, trimmed / mono / made quieter (ffmpeg), served from /sounds/:
@@ -216,7 +250,8 @@
        rxEnd    "walkietalkie_eot.wav" by IneQuation (Freesound 27878, CC BY 3.0)
      The synthesised KIT above stays as the stand-in until a file has loaded (and for emergency). The Android app
      plays the same rx / rxEnd recordings (res/raw walkie_incoming / walkie_eot). */
-  var FILES = { press: 'walkie_press', release: 'walkie_roger', rx: 'walkie_incoming', rxEnd: 'walkie_eot' }, BUF = {}, LOADING = {};
+  // 2026-11-29: press / release / rxEnd are the synthesised Zello-style beeps above now; only the incoming recording stays.
+  var FILES = { rx: 'walkie_incoming' }, BUF = {}, LOADING = {};
   function preload(c) {
     Object.keys(FILES).forEach(function (n) {
       if (BUF[n] || LOADING[n]) return; LOADING[n] = 1;
@@ -239,7 +274,12 @@
     var src = c.createBufferSource(); src.buffer = buf; src.connect(o); src.start(at);
     return at + buf.duration;
   }
-  function chirp(c, at, emergency) { return sound(c, emergency ? 'emergency' : 'rx', at); }
+  /* Before a voice: the person's alert tone, then the start chirp (2026-11-29). Returns when they end. */
+  function chirp(c, at, emergency) {
+    if (emergency) return sound(c, 'emergency', at);
+    var t1 = sound(c, 'rx', at);
+    return sound(c, 'rxStart', t1 > at ? t1 + 0.04 : at);
+  }
   function schedule(c, u8, at, em) {
     var buf = c.createBuffer(1, u8.length, RATE), ch = buf.getChannelData(0);
     for (var i = 0; i < u8.length; i++) ch[i] = DEC[u8[i]];
@@ -276,6 +316,7 @@
       return w.crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12) }, k, u.subarray(12));
     }).then(function (b) {
       var o = JSON.parse(new TextDecoder().decode(b));
+      if (o && o.nudge && o.nudge.id) { nudgeIn(o.nudge); return null; }   // the no-answer alert (2026-11-29); inbox follows for any reply
       if (!o || !o.live || !o.live.id || !o.live.key) return null;
       if (o.ts && Math.abs(Date.now() - o.ts) > 120000) return null;   // old (or a skewed clock): walkie/inbox decides
       return o.live;
@@ -298,11 +339,13 @@
     try {
       if (S.nativeOn || !d.hidden || !('Notification' in w) || Notification.permission !== 'granted' || !navigator.serviceWorker) return;
       var from = t.from || T('A colleague');
-      var title = t.emergency ? '🚨 ' + T('{name} · emergency channel').replace('{name}', from) : '📻 ' + T('{name} is talking').replace('{name}', from);
+      var title = t.nudge ? '🔔 ' + T('{name} is trying to reach you on the walkie-talkie').replace('{name}', from)
+        : t.emergency ? '🚨 ' + T('{name} · emergency channel').replace('{name}', from) : '📻 ' + T('{name} is talking').replace('{name}', from);
       var url = '/dashboard.html#walkie' + (t.channel ? '?ch=' + encodeURIComponent(t.channel) : '');
       navigator.serviceWorker.ready.then(function (reg) {
-        return reg.showNotification(title, { body: (t.label || T('Walkie-talkie')) + ' · ' + T('click to reply'), tag: 'kt-walkie', renotify: true,
-          icon: '/icon-192.png', badge: '/icon-192.png', silent: !!(unlocked() && (soundsOn() || t.emergency)), data: { url: url } });
+        return reg.showNotification(title, { body: (t.label || T('Walkie-talkie')) + ' · ' + T('click to reply'), tag: t.nudge ? 'kt-walkie-nudge' : 'kt-walkie', renotify: true,
+          icon: '/icon-192.png', badge: '/icon-192.png', silent: !!(unlocked() && (soundsOn() || t.emergency)), requireInteraction: !!t.nudge,
+          vibrate: t.nudge && vibOn() ? BUZZ.nudge : undefined, data: { url: url } });
       }).catch(function () {});
     } catch (e) {}
   }
@@ -369,9 +412,72 @@
     api().get('/walkie/inbox').then(function (r) {
       (r.live || []).forEach(function (t) { if (!S.played[t.id]) { S.played[t.id] = 1; nativePlay(t); S.queue.push(t); } });
       (r.replies || []).forEach(function (x) { var k = x.tx + ':' + x.from; if (!S.replies[k]) { S.replies[k] = 1; toast('📻', x.from + ' can\'t talk right now', 'Walkie-talkie reply', '#B45309'); } });
+      (r.nudges || []).forEach(nudgeIn);
       emit('kt:walkie-inbox', { unplayed: +r.unplayed || 0, latest: r.latest || null });
       next();
     }).catch(function () {});
+  }
+  /* THE NO-ANSWER ALERT, ARRIVING (2026-11-29, Anthony: "need to add alert option to alert other side if they are not
+     answering the walkie-talkie"). From the doorbell (at once) or walkie/inbox (nudges, last 30 s); once each. A loud
+     ring (three rings, ~4 s) and a strong vibration - in the Android app the phone does both itself (KtWalkie.nudge,
+     which also posts the notification when the app is not on screen) - the rainbow edge, a browser notification when
+     this tab is in the background, and the card: "<name> is trying to reach you" with the hold-to-talk mic straight
+     back to them and Busy. Not the emergency alert: its own sound, the walkie (rainbow) edge, never red / white. */
+  var NUDGED = {};
+  function nudgeIn(n) {
+    if (!n || !n.id || NUDGED[n.id] || !S.me) return;
+    NUDGED[n.id] = 1;
+    if (n.ts && Math.abs(Date.now() / 1000 - n.ts) > 90) return;
+    if (S.me.prefs && S.me.prefs.dnd) return;
+    if (d.visibilityState === 'hidden' && !isLeader()) return;   // one tab rings
+    var nat = S.nativeOn ? nativeAt(86, 'nudge') : null;
+    if (nat) nat.nudge({ nudge: JSON.stringify(n), sounds: soundsOn(), vibrate: vibOn(), volume: Math.round(spkVol() * 100) }).catch(function () {});
+    else {
+      buzz('nudge');
+      var c = ctx(); if (c && unlocked()) sound(c, 'nudge', c.currentTime + 0.02);
+      webNote({ id: 'n' + n.id, from: n.from, label: n.label, channel: n.channel, nudge: true });
+    }
+    if (KT.edgeGlow) KT.edgeGlow({ kind: 'walkie' });   // until read (or 10 s; kt-edge-glow.js)
+    showNudge(n);
+  }
+  function showNudge(n) {
+    var t = { id: 'n' + n.id, from: n.from, label: n.label || 'Direct', channel: n.channel, back: n.channel, nudge: n.id };
+    var c = showCard(t, false); if (!c || !S.card || S.card.t !== t) return;
+    var st = c.querySelector('[data-wt-state]'); if (st) st.textContent = T('is trying to reach you on the walkie-talkie');
+    var rm = c.querySelector('[data-wt-rmic]'); if (rm) rm.classList.remove('busy');
+    var dot = c.querySelector('.wt-livedot'); if (dot) dot.style.background = '#F59E0B';
+    c.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-wt]'); if (!b) return;
+      var a = b.getAttribute('data-wt');
+      if (a === 'busy') { seen(); api().post('/walkie/nudge/' + n.id + '/busy', {}, { quiet: true }).catch(function () {}); toast('📻', 'Told ' + n.from + ' you can\'t talk', '', '#475569'); hideCard(); }
+      if (a === 'reply') { seen('read'); hideCard(); talkTo(n.channel); }
+    });
+    var card = S.card; if (!untilRead()) card.hideT = setTimeout(function () { if (S.card === card && !card.touched && !card.talking) hideCard(); }, 30000);
+  }
+  /* Open the walkie-talkie on this person / channel (already on the screen: just pick it). */
+  function talkTo(key) { if (onWalkieScreen() && S.redraw) S.redraw(key); else location.hash = '#walkie?ch=' + encodeURIComponent(key); }
+  /* SENDING IT: the 🔔 Alert button (the screen, the reply card). The server says who it reached; one per 15 s. */
+  function sendNudge(key, btn) {
+    if (!key || (btn && btn.disabled)) return;
+    if (btn) btn.disabled = true;
+    api().post('/walkie/nudge', { channel: key }, { quiet: true }).then(function (r) {
+      var nobody = !(+r.people), np = +r.no_phone_count || 0;
+      if (nobody) toast('🔕', 'Nobody to alert', +r.dnd ? 'They have Do not disturb on.' : 'Nobody else is on this channel.', '#B45309');
+      else if (np && +r.people === 1) toast('🔔', 'Alert sent', (r.no_phone && r.no_phone[0] ? r.no_phone[0] : T('They')) + ' ' + T('has no phone with KiddieTrac, so it only rings in an open KiddieTrac tab.'), '#B45309');
+      else if (np) toast('🔔', 'Alert sent to ' + r.people + ' people', np + ' ' + T('of them have no phone with KiddieTrac (an open KiddieTrac tab still rings).'), '#0E7490');
+      else toast('🔔', 'Alert sent', +r.people > 1 ? r.people + ' ' + T('people') : '', '#0E7490');
+      cooldown(btn, 15);
+    }, function (e) {
+      if (e && e.status === 429) { toast('⏳', 'Alert already sent', errMsg(e), '#B45309'); cooldown(btn, +(e.data && e.data.wait) || 5); return; }
+      if (btn) btn.disabled = false;
+      toast('⚠️', 'Could not send the alert', errMsg(e), '#DC2626');
+    });
+  }
+  function cooldown(btn, s) {
+    if (!btn) return;
+    var label = btn.getAttribute('data-label') || btn.innerHTML; btn.setAttribute('data-label', label);
+    btn.disabled = true;
+    (function tick() { if (!btn.isConnected) return; if (s <= 0) { btn.disabled = false; btn.innerHTML = label; return; } btn.textContent = '🔔 ' + s + 's'; s--; setTimeout(tick, 1000); })();
   }
   function next() {
     if (S.busyPlay || !S.queue.length) return;
@@ -416,7 +522,9 @@
       var k = getKey(); if (!k) return;
       if (e && e.preventDefault) e.preventDefault();
       held = { id: pid, t: Date.now() }; box = btn.getBoundingClientRect();
-      arm(); buzz('press'); talkStart(k, ui);
+      // recording first (2026-11-29, "it needs to record right away"): talkStart takes the warm microphone at once
+      S.pressAt = e && e.timeStamp ? e.timeStamp : performance.now();
+      talkStart(k, ui); arm(); buzz('press');
     }
     function release() { if (held === null) return; held = null; disarm(); buzz('release'); talkEnd(); }
     function onUp(e) { if (held !== null && (held.id === 'key' || e.pointerId === held.id || e.type === 'pointercancel')) release(); }
@@ -433,7 +541,7 @@
     btn.addEventListener('click', function (e) { e.preventDefault(); });
     btn.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) press('key', e); else if (e.key === ' ' || e.key === 'Enter') e.preventDefault(); });
     btn.addEventListener('keyup', function (e) { if ((e.key === ' ' || e.key === 'Enter') && held && held.id === 'key') { e.preventDefault(); release(); } });
-    warm();
+    S.btns.push(btn); warm();
     btn._ptt = { release: release, held: function () { return held !== null; } };
     return btn._ptt;
   }
@@ -456,7 +564,8 @@
         + '<div class="wt-rst" aria-live="polite">' + esc(T('Hold the mic to reply')) + '</div>'
         + '<div class="wt-act">' + (needTap ? '<button type="button" class="btn btn-primary" data-wt="listen">▶ ' + esc(T('Listen')) + '</button>' : '')
         + '<button type="button" class="btn" data-wt="replay" hidden>▶ ' + esc(T('Replay')) + '</button>'
-        + '<button type="button" class="btn" data-wt="busy">' + esc(T('Busy, can\'t talk')) + '</button></div></div></div>';
+        + '<button type="button" class="btn" data-wt="busy">' + esc(T('Busy, can\'t talk')) + '</button>'
+        + '<button type="button" class="btn" data-wt="nudge" data-kt-iconized="1" data-kttip="' + esc(T('Not answering? Ring their phone')) + '">🔔 ' + esc(T('Alert')) + '</button></div></div></div>';
     }
     d.body.appendChild(c);
     var card = S.card = { el: c, t: t, reply: reply, talking: false, touched: false, hideT: null };
@@ -481,8 +590,9 @@
     c.addEventListener('click', function (e) {
       var b = e.target.closest('[data-wt]'); if (!b) return;
       var a = b.getAttribute('data-wt');
-      if (a === 'x') { if (card.talking) talkEnd(); hideCard(); }
+      if (a === 'x') { if (card.talking) talkEnd(); seen(); hideCard(); }
       if (a === 'replay') { b.disabled = true; playClip(t.id).then(function (secs) { setTimeout(function () { b.disabled = false; }, Math.round((+secs || 0) * 1000)); }); }
+      if (a === 'nudge') { touch(); sendNudge(key, b); }
     });
   }
   /* They finished: the reply card stays (live dot off, ▶ Replay), and goes ~20s later unless touched. */
@@ -492,11 +602,11 @@
     var c = card.el; c.classList.add('ended');
     var rm = c.querySelector('[data-wt-rmic]'); if (rm) rm.classList.remove('busy');
     var s = c.querySelector('[data-wt-state]'); if (s) s.textContent = T('talked to you') + (t.label && t.label !== 'Direct' ? ' · ' + T(t.label) : '');
-    var rp = c.querySelector('[data-wt="replay"]'); if (rp) rp.hidden = false;
+    var rp = c.querySelector('[data-wt="replay"]'); if (rp && !t.nudge) rp.hidden = false;
     var ls1 = c.querySelector('[data-wt="listen"]'); if (ls1) ls1.remove();
     emit('kt:walkie-live', { on: false });
     clearTimeout(card.hideT);
-    if (!card.touched) card.hideT = setTimeout(function () { if (S.card === card && !card.touched && !card.talking) hideCard(); }, 20000);
+    if (!card.touched && !untilRead()) card.hideT = setTimeout(function () { if (S.card === card && !card.touched && !card.talking) hideCard(); }, 20000);
     return true;
   }
   function hideCard() {
@@ -519,7 +629,9 @@
       var c = ctx();
       var playHere = !S.nativeOn && isLeader() && !!c && !!(w.crypto && w.crypto.subtle);
       var card = showCard(t, playHere && !unlocked());
-      var glow = KT.edgeGlow ? KT.edgeGlow({ kind: t.emergency ? 'emergency' : 'walkie', ms: 90000 }) : null;
+      // Until read (default): stays after the talk ends, until Reply / Busy / ✕ / the walkie-talkie / a tap on the edge.
+      // 10 seconds: goes by itself. (kt-edge-glow.js; the talk has no 60 s limit since 2026-11-29.)
+      var glow = KT.edgeGlow ? KT.edgeGlow({ kind: t.emergency ? 'emergency' : 'walkie' }) : null;
       if (!S.nativeOn) buzz(t.emergency ? 'em' : 'rx');   // the app's own listener buzzes when it is the one playing
       var stop = false, done = false, key = null, heard = false;
       function finish() { if (done) return; done = true; if (glow) glow.stop(3000); setTimeout(function () { if (S.card && S.card.t === t && (stop || !endCard(t))) hideCard(); if (S.view && d.querySelector('[data-wt-hist]')) S.view.history(); resolve(); }, 900); }
@@ -528,8 +640,8 @@
         var b = e.target.closest('[data-wt]'); if (!b) return;
         var a = b.getAttribute('data-wt');
         if (a === 'listen') { ctx(); b.remove(); }
-        if (a === 'busy') { stop = true; markHeard(true); toast('📻', 'Told ' + t.from + ' you can\'t talk', '', '#475569'); hideCard(); finish(); }
-        if (a === 'reply') { stop = true; hideCard(); finish(); location.hash = '#walkie?ch=' + encodeURIComponent(t.channel); }
+        if (a === 'busy') { stop = true; seen(); markHeard(true); toast('📻', 'Told ' + t.from + ' you can\'t talk', '', '#475569'); hideCard(); finish(); }
+        if (a === 'reply') { stop = true; seen('read'); hideCard(); finish(); talkTo(t.channel); }
       });
       if (!playHere) {   // the Android app's own listener plays it; this page only shows who is talking
         var waitT = setTimeout(finish, 15000);
@@ -590,21 +702,84 @@
      (pieces wait for it), the release is caught anywhere on the page (bindPtt), and a watchdog lets go of anything that
      did not finish (no microphone after 6s, no server answer 8s after letting go, the button gone). */
   var WARM_MS = 30000, AUDIO = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } };
+  /* RECORDING STARTS THE MOMENT THE FINGER LANDS (2026-11-29, Anthony: "as soon as you press the mic for walkie-talkie it
+     needs to record right away - we noticed it takes a few milliseconds to do so - full sweep"). What was slow:
+       - the warm microphone went cold 30 s after the screen opened (WARM_MS ran from the button being drawn, not from
+         the button going away), so a press after half a minute on the screen asked for the microphone all over again
+         (getUserMedia; in the Android app that goes through the WebView's permission bridge: 0.3-1 s);
+       - inside the Android app the browser's own "is the microphone allowed?" (navigator.permissions) does not say
+         "granted", so the microphone was never opened ahead of a press there at all;
+       - even when warm, each press built a new recorder and its first audio arrived a buffer (~43 ms) after the press.
+     Now, while a talk button is on screen (this screen, the reply card, the top-bar popover) and the page is in front,
+     ONE recorder runs on the open microphone (the engine), writing into a half-second ring that nobody hears or sends.
+     A press takes the last PRE_MS of that ring (what the microphone heard as the finger came down) and everything
+     after it into the talk at once; the server start runs alongside and the pieces wait for it. The talk-permit beep
+     plays at the same moment (its first 140 ms are recorded at half level, in case the speaker leaks into the mic).
+     The microphone is let go the moment the page goes to the background, and 30 s after the last talk button left
+     the screen (the phone's microphone light is on while a talk button is on screen - as before). */
+  var PRE_MS = 150, DUCK_MS = 140;
   function liveStream(st) { return !!(st && st.getAudioTracks && st.getAudioTracks().some(function (x) { return x.readyState === 'live'; })); }
-  function cool() { clearTimeout(S.warmT); if (S.talk) { S.warmT = setTimeout(cool, WARM_MS); return; } var st = S.warm; S.warm = null; try { st && st.getTracks().forEach(function (x) { x.stop(); }); } catch (e) {} }
+  function buttonsUp() { S.btns = S.btns.filter(function (b) { return b.isConnected; }); return S.btns.some(function (b) { return b.getClientRects().length > 0; }); }
+  function cool() {
+    clearTimeout(S.warmT);
+    if (S.talk) { S.warmT = setTimeout(cool, WARM_MS); return; }
+    if (!d.hidden && buttonsUp()) { S.warmT = setTimeout(cool, WARM_MS); return; }   // still on screen: stay ready
+    stopEngine();
+    var st = S.warm; S.warm = null; try { st && st.getTracks().forEach(function (x) { x.stop(); }); } catch (e) {}
+  }
   function keepWarm() { clearTimeout(S.warmT); S.warmT = setTimeout(cool, WARM_MS); }
+  /* The page went to the background: let go of the microphone now (no talk running). */
+  function coolSoon() { if (S.talk) return; clearTimeout(S.warmT); S.warmT = setTimeout(function () { if (d.hidden && !S.talk) { stopEngine(); var st = S.warm; S.warm = null; try { st && st.getTracks().forEach(function (x) { x.stop(); }); } catch (e) {} } }, 1500); }
   /* Open the microphone ahead of the press - only when it is already allowed (never a permission prompt just for
-     opening a screen). Where the browser cannot tell, the first talk opens it and later ones reuse it. */
+     opening a screen): the browser says "granted", or the Android app holds the microphone permission (status().mic),
+     or this page has had the microphone before. Only while a talk button is on screen and the page is in front. */
   function warm() {
     keepWarm();
-    if (liveStream(S.warm) || S.warming) return;
-    var md = navigator.mediaDevices, pq = navigator.permissions && navigator.permissions.query;
-    if (!md || !md.getUserMedia || !pq) return;
-    S.warming = true;
-    navigator.permissions.query({ name: 'microphone' }).then(function (r) {
-      if (r.state !== 'granted') { S.warming = false; return; }
-      return md.getUserMedia(AUDIO).then(function (st) { S.warming = false; if (liveStream(S.warm)) { st.getTracks().forEach(function (x) { x.stop(); }); return; } S.warm = st; keepWarm(); });
-    }).catch(function () { S.warming = false; });
+    if (d.hidden || !buttonsUp()) return;
+    if (liveStream(S.warm)) { engine(S.warm); return; }
+    if (S.warming) return;
+    var md = navigator.mediaDevices; if (!md || !md.getUserMedia) return;
+    function open() {
+      S.warming = true;
+      md.getUserMedia(AUDIO).then(function (st) {
+        S.warming = false; S.micOk = true;
+        if (liveStream(S.warm) || d.hidden || !buttonsUp()) { st.getTracks().forEach(function (x) { x.stop(); }); if (liveStream(S.warm)) engine(S.warm); return; }
+        S.warm = st; engine(st); keepWarm();
+      }, function () { S.warming = false; });
+    }
+    if (S.micOk) return open();
+    var pq = navigator.permissions && navigator.permissions.query;
+    if (!pq) return;
+    navigator.permissions.query({ name: 'microphone' }).then(function (r) { if (r.state === 'granted') open(); }).catch(function () {});
+  }
+  /* THE ENGINE: one recorder on the open microphone, resampled to 16 kHz into a 1 s ring; a talk in progress (e.tk)
+     gets every sample as it comes. */
+  function engine(stream) {
+    var c = ctx(); if (!c || !liveStream(stream)) return null;
+    var e = S.eng;
+    if (e && e.stream === stream && e.c === c) return e;
+    stopEngine();
+    var src = c.createMediaStreamSource(stream), proc = c.createScriptProcessor(1024, 1, 1), ratio = c.sampleRate / RATE;
+    e = S.eng = { c: c, stream: stream, src: src, proc: proc, ring: new Float32Array(RATE), w: 0, pos: 0, ratio: ratio, tk: null, at: 0 };
+    proc.onaudioprocess = function (ev) {
+      if (S.eng !== e) return;
+      var inp = ev.inputBuffer.getChannelData(0), tk = e.tk;
+      e.at = performance.now();
+      for (; e.pos < inp.length; e.pos += ratio) {
+        var i = e.pos | 0, f = e.pos - i, v = inp[i] + ((inp[i + 1] !== undefined ? inp[i + 1] : inp[i]) - inp[i]) * f;
+        e.ring[e.w % e.ring.length] = v; e.w++;
+        if (tk && !tk.stopped) take(tk, v);
+      }
+      e.pos -= inp.length;
+    };
+    src.connect(proc); proc.connect(c.destination);
+    return e;
+  }
+  function stopEngine() { var e = S.eng; S.eng = null; if (!e) return; e.tk = null; try { e.proc.onaudioprocess = null; e.proc.disconnect(); e.src.disconnect(); } catch (x) {} }
+  function take(tk, v) {
+    if (tk.duck > 0) { v *= 0.5; tk.duck--; }
+    tk.buf[tk.fill++] = v;
+    if (tk.fill === (tk.seq === 0 ? FIRST : PIECE)) piece(tk);
   }
   function talkStart(channel, ui) {
     if (S.talk) {   // a talk that never finished (no microphone / no server answer): let go of it rather than refuse
@@ -615,27 +790,24 @@
     if (!md || !md.getUserMedia) { toast('⚠️', 'This browser cannot use the microphone', '', '#DC2626'); return; }
     var c = ctx(); if (!c) return;
     if (S.me && channel && channel.indexOf('emergency') !== 0) { S.me.last = channel; emit('kt:walkie-last', { key: channel }); }
-    var tk = S.talk = { channel: channel, id: null, seq: 0, pend: [], buf: new Float32Array(PIECE), fill: 0, pos: 0, ups: [], released: false, t0: Date.now(), ui: ui, sent: false };
+    var tk = S.talk = { channel: channel, id: null, seq: 0, pend: [], buf: new Float32Array(PIECE), fill: 0, ups: [], released: false, t0: Date.now(), ui: ui, sent: false, duck: 0 };
+    var pressAt = S.pressAt || performance.now(); S.pressAt = 0;
     ui && ui.state('opening');
     var gotMic = function (stream) {
       clearTimeout(tk.micT);
       if (tk.failed || tk.forced) { if (stream !== S.warm) { S.warm = liveStream(S.warm) ? S.warm : stream; } keepWarm(); return; }   // the start was refused meanwhile: keep the mic warm for the next press
-      tk.stream = stream; S.warm = stream; keepWarm();
-      var src = c.createMediaStreamSource(stream), proc = c.createScriptProcessor(2048, 1, 1), ratio = c.sampleRate / RATE;
-      tk.src = src; tk.proc = proc;
-      proc.onaudioprocess = function (e) {
-        if (tk.stopped) return;
-        var inp = e.inputBuffer.getChannelData(0);
-        for (; tk.pos < inp.length; tk.pos += ratio) {
-          var i = tk.pos | 0, f = tk.pos - i, v = inp[i] + ((inp[i + 1] !== undefined ? inp[i + 1] : inp[i]) - inp[i]) * f;
-          tk.buf[tk.fill++] = v;
-          if (tk.fill === (tk.seq === 0 ? FIRST : PIECE)) piece(tk);
-        }
-        tk.pos -= inp.length;
-      };
-      src.connect(proc); proc.connect(c.destination);
-      // Recording from here: the press sound and the live button now, not after the server answers (it runs alongside).
-      if (!tk.released) { sound(c, 'press', c.currentTime + 0.01); tk.liveUi = true; ui && ui.state('live', tk.ack || null); }
+      tk.stream = stream; S.warm = stream; S.micOk = true; keepWarm();
+      var e = engine(stream); if (!e) { noMic(); return; }
+      // What the microphone heard as the finger came down (the ring), then everything from now on.
+      var pre = e.at ? Math.min(e.w, Math.round(RATE * PRE_MS / 1000), e.ring.length) : 0;
+      for (var k = e.w - pre; k < e.w; k++) take(tk, e.ring[k % e.ring.length]);
+      tk.duck = Math.round(RATE * DUCK_MS / 1000);
+      e.tk = tk;
+      var now = performance.now();
+      // press -> first captured sample (ms; negative = recorded from before the press). For KT.walkie.state().lat.
+      S.lat = { warm: !!pre, pre_ms: Math.round(pre * 1000 / RATE), first_sample_ms: Math.round((pre ? (e.at - pre * 1000 / RATE) : now) - pressAt), mic_ms: Math.round(now - pressAt) };
+      // The talk-permit beep and the live button now, not after the server answers (it runs alongside).
+      if (!tk.released) { cue('press'); tk.liveUi = true; ui && ui.state('live', tk.ack || null); }
       if (tk.released) talkEnd();
     };
     var noMic = function () {
@@ -672,7 +844,8 @@
       if (e && e.status === 409) toast('📻', (e.data && e.data.talking ? e.data.talking + ' is talking' : 'Someone is talking'), 'Try again in a moment.', '#B45309');
       else toast('⚠️', 'Could not start talking', errMsg(e), '#DC2626');
     }
-    tk.cap = setTimeout(function () { if (S.talk === tk) talkEnd(); }, ((S.me && S.me.max_secs) || 60) * 1000);
+    // The server's safety stop (Walkie::MAX_SECS, 15 minutes since 2026-11-29 - it was 60 s).
+    tk.cap = setTimeout(function () { if (S.talk === tk) talkEnd(); }, ((S.me && S.me.max_secs) || 900) * 1000);
   }
   /* VOICE LEVEL (2026-11-29, Anthony: "walkie talkie volume still too low - make this louder"). Measured on the stored
      talks: the same phone sent anything from a whisper (RMS 66 of 32768) to clipped full scale, and a normal talk sat
@@ -710,8 +883,8 @@
   }
   function teardown(tk) {
     tk.stopped = true;
-    try { tk.proc && tk.proc.disconnect(); tk.src && tk.src.disconnect(); } catch (e) {}
-    // The microphone itself stays open a little while (warm) for the next press; cool() closes it.
+    if (S.eng && S.eng.tk === tk) S.eng.tk = null;   // the engine keeps running (warm) for the next press
+    // The microphone itself stays open while a talk button is on screen (warm); cool() closes it.
     if (tk.stream && tk.stream !== S.warm) { try { tk.stream.getTracks().forEach(function (x) { x.stop(); }); } catch (e) {} }
     keepWarm();
     clearTimeout(tk.cap); clearTimeout(tk.micT); clearTimeout(tk.relT); clearTimeout(tk.goT);
@@ -736,7 +909,7 @@
     }
     if (tk.fill > 0) piece(tk);
     teardown(tk);
-    if (S.ctx) sound(S.ctx, 'release', S.ctx.currentTime + 0.02);   // roger: the mic is already off
+    cue('release');   // roger: the mic is already off
     S.talk = null;
     var ui = tk.ui;
     ui && ui.state('idle');   // the button lets go at once; "Sent · 2.1s" follows when the server has it all
@@ -756,6 +929,11 @@
         n.status().then(function (st) {
           S.nativeOn = !!(st && st.configured && String(st.userId) === String(r.me.id));
           S.nativeBuild = +(st && st.build) || 0;
+          if (st && st.mic) { S.micOk = true; warm(); }   // the app holds the microphone permission: keep it ready (3.13.10)
+          var bk = 'kt-wt-build-' + r.me.id;
+          if (S.nativeOn && st.pushToken && ls(bk) !== String(S.nativeBuild)) {
+            api().request('/walkie/prefs', { method: 'PUT', body: { app_build: String(S.nativeBuild), push_token: st.pushToken }, quiet: true }).then(function () { ls(bk, String(S.nativeBuild)); }, function () {});
+          }
           if (!S.nativeOn && st && st.pushToken) {
             api().post('/walkie/device', { push_token: st.pushToken, platform: 'android', app_build: st.build || '' }, { quiet: true }).then(function (x) {
               return n.configure({ base: location.origin, secret: x.secret, userId: String(r.me.id), name: r.me.name });
@@ -776,7 +954,14 @@
     S.booted = true;
     load().then(function () { if (S.bell) inbox(); }).catch(function () {}).then(pollLoop);
     // A hidden tab's timers slow down: on return, ask straight away.
-    d.addEventListener('visibilitychange', function () { if (!d.hidden && S.me) { claim(); if (Date.now() - S.lastInbox > 3000) inbox(); } });
+    // In the Android app a notification tap / Reply lands its deep link ~0.6 s after the app comes back (MainActivity
+    // handleDeepLink): wait for it, so a talk it opens #walkie for is not first drawn as a floating reply card.
+    d.addEventListener('visibilitychange', function () {
+      if (d.hidden) { coolSoon(); return; }
+      if (!S.me) return;
+      claim(); warm();
+      if (Date.now() - S.lastInbox > 3000) { if (S.nativeOn) setTimeout(inbox, 900); else inbox(); }
+    });
     css();
   }
   var tries = 0;
@@ -839,6 +1024,7 @@
       + '.wt-ptt{display:flex;flex-direction:column;align-items:center;gap:6px;margin:8px 0 4px;}'
       + '.wt-btn{width:136px;height:136px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#2DB3C7,#0E5A75);color:#fff;font-size:58px;line-height:1;box-shadow:0 10px 26px rgba(14,90,117,.35);cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .08s;}'
       + '.wt-btn:active,.wt-btn.on{transform:scale(.96);background:radial-gradient(circle at 35% 30%,#F87171,#B91C1C);box-shadow:0 0 0 10px rgba(220,38,38,.15),0 10px 26px rgba(185,28,28,.35);}.wt-btn[disabled]{opacity:.45;cursor:not-allowed;}'
+      + '.wt-ptt .wt-nudge{height:28px;min-height:0;padding:0 12px;font-size:12.5px;font-weight:700;border-radius:14px;}.wt-ptt .wt-nudge[hidden]{display:none;}'
       + '.wt-hint{font-size:12px;color:#64748B;text-align:center;}.wt-tip{cursor:help;color:#64748B;font-size:13px;}'
       + '.wt-recent{display:flex;flex-direction:column;flex:1;min-height:0;background:#fff;border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;}'
       + 'button.wt-rtog{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:2px 4px;min-height:0;margin:0;color:#0F172A;font:inherit;cursor:pointer;border-radius:6px;}button.wt-rtog:hover{background:#EEF2F6;}'
@@ -890,6 +1076,14 @@
 
   function render(main) {
     css();
+    /* ONE REPLY SURFACE (2026-11-29, Anthony: "when I hit reply on the android notification this shows up twice"). Reply
+       on the phone's notification brings the app back, and the page asks walkie/inbox AT ONCE (visibilitychange) - the
+       talk is still live, so it drew the floating reply card (hold-to-talk mic, Busy, ✕) while the page was still on
+       its old screen; ~0.6 s later the app's deep link opened #walkie?ch=<them> - this screen, with its own big mic on
+       the same person - and the card stayed on top: two mics. This screen IS the reply surface, so a reply card that is
+       not being talked into goes when it opens (and the card is never made while this screen is open: showCard). */
+    if (S.card && S.card.reply && !S.card.talking) hideCard();
+    seen('read');   // the walkie-talkie is open: the rainbow edge (and the app's notification) has done its job
     main.innerHTML = '<div class="kt-section"><div class="kt-hero"><div class="kt-hero-greet">📻 ' + esc(T('WALKIE-TALKIE')) + '</div><h1>' + esc(T('Walkie-talkie')) + '</h1>'
       + '<div class="kt-hero-sub">' + esc(T('Hold the button to talk. Everyone on the channel hears you live.')) + '</div></div><div id="wt-body"><div class="hr-sub" style="padding:12px 2px;">' + esc(T('Loading…')) + '</div></div></div>';
     var body = main.querySelector('#wt-body');
@@ -998,7 +1192,8 @@
       + (pRows || '<div class="wt-empty">' + esc(T('Nobody to call yet.')) + '</div>') + '<div class="wt-empty" data-wt-none hidden>' + esc(T('No match.')) + '</div></div></div>'
       + '<div class="wt-right"><div class="wt-talk"><div class="wt-head"><span class="wt-tto">' + esc(T('Talking to:')) + '</span><h2 data-wt-title data-no-i18n></h2><button type="button" class="wt-chg" data-wt-change data-kt-iconized="1">' + esc(T('change')) + '</button><button type="button" class="kt-ka-kebab wt-more wt-chmore" data-wt-chmore hidden aria-label="' + esc(T('Channel options')) + '" data-kttip="' + esc(T('Channel options')) + '">⋮</button><span class="wt-state" data-wt-state></span></div>'
       + '<div class="wt-ptt"><button type="button" class="wt-btn kt-ptt-o" data-wt-ptt data-kt-iconized="1" aria-label="' + esc(T('Hold to talk')) + '">' + MIC + '</button>'
-      + '<div class="wt-hint">' + esc(T('Hold to talk, let go to finish.')) + (matchMedia('(pointer:fine)').matches ? ' ' + esc(T('On a computer you can hold the spacebar.')) : '') + '</div></div>'
+      + '<div class="wt-hint">' + esc(T('Hold to talk, let go to finish.')) + (matchMedia('(pointer:fine)').matches ? ' ' + esc(T('On a computer you can hold the spacebar.')) : '') + '</div>'
+      + '<button type="button" class="btn wt-nudge" data-wt-nudge data-kt-iconized="1" data-kttip="' + esc(T('Not answering? Ring their phone')) + '">🔔 ' + esc(T('Alert')) + '</button></div>'
       + '<div data-wt-alerts></div><div class="wt-links">' + (r.prefs && r.prefs.dnd ? '<span class="wt-dndon">🔕 ' + esc(T('Do not disturb is on')) + '</span>' : '')
       + '<a href="' + MY_LINK + '">⚙️ ' + esc(T('My walkie settings')) + '</a>' + (r.can_admin ? '<a href="' + AGENCY_LINK + '">⚙️ ' + esc(T('Agency walkie settings')) + '</a>' : '')
       + (r.can_channels ? '<a href="#walkie" data-wt-manage>👥 ' + esc(T('Manage channels')) + '</a>' : '')
@@ -1024,6 +1219,7 @@
       body.querySelectorAll('.wt-row').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-ch') === k); });
       title.textContent = c ? ((c.icon ? c.icon + ' ' : '📻 ') + c.label) : T('Pick a channel or person');
       btn.disabled = !c || !c.can_talk;
+      var nb1 = body.querySelector('[data-wt-nudge]'); if (nb1) nb1.hidden = !c || !c.can_talk || !!c.emergency;
       btn.classList.toggle('busy', !!(c && c.talking)); btn.classList.toggle('em', !!(c && c.emergency));
       state.textContent = c && !c.can_talk ? T('Listen only') : (c && c.talking ? c.talking + ' ' + T('is talking') : '');
       var chc = body.querySelector('[data-scope="channel"]'); if (chc) chc.title = c ? c.label : '';
@@ -1055,6 +1251,8 @@
       else { clearInterval(ui._iv); state.textContent = x && x.duration_ms ? T('Sent') + ' · ' + (Math.round(x.duration_ms / 100) / 10) + 's' : ''; }
     } };
     var ptt = bindPtt(btn, function () { return S.sel; }, ui);
+    var nbtn = body.querySelector('[data-wt-nudge]');
+    if (nbtn) nbtn.addEventListener('click', function () { sendNudge(S.sel, nbtn); });
     function down(e) { if (btn.disabled || !S.sel || S.talk) return; if (e) e.preventDefault(); talkStart(S.sel, ui); }
     function upEv(e) { if (e) e.preventDefault(); if (ptt && ptt.held()) ptt.release(); else talkEnd(); }
     function kd(e) { if (e.code !== 'Space' || e.repeat || !d.body.contains(btn) || /INPUT|TEXTAREA|SELECT|BUTTON/.test((d.activeElement || {}).tagName || '') || (d.activeElement && d.activeElement.isContentEditable)) return; down(e); }
@@ -1161,12 +1359,12 @@
       api().get('/walkie/tx/' + it.id + '/audio').then(function (a) {
         if (S.clip !== me) return;
         var u = unb64(a.data || ''); if (!u.length) { stopClip(); return; }
-        var t0 = sound(c, 'rx', c.currentTime + 0.05) + 0.04;
+        var t0 = chirp(c, c.currentTime + 0.05) + 0.04;
         var buf = c.createBuffer(1, u.length, RATE), ch = buf.getChannelData(0);
         for (var i = 0; i < u.length; i++) ch[i] = DEC[u[i]];
         var src = c.createBufferSource(); src.buffer = buf; src.connect(out(c)); src.start(t0); me.srcs.push(src);
         var t1 = t0 + buf.duration; sound(c, 'rxEnd', t1 + 0.03);
-        if (KT.edgeGlow) me.glow = KT.edgeGlow({ kind: 'walkie', ms: Math.round((t1 - c.currentTime) * 1000) + 3000 });
+        if (KT.edgeGlow) me.glow = KT.edgeGlow({ kind: 'walkie', ms: Math.round((t1 - c.currentTime) * 1000) + 3000, brief: true });
         if (!it.mine && !it.played) { it.played = true; row.classList.remove('new'); var n = row.querySelector('.wt-new'); if (n) n.remove(); }
         (function tick() {
           if (S.clip !== me) return;
@@ -1318,8 +1516,8 @@
     var c = ctx(); if (!c) return Promise.resolve(0);
     return api().get('/walkie/tx/' + id + '/audio').then(function (a) {
       var u = unb64(a.data || ''); if (!u.length) return 0;
-      var at = sound(c, 'rx', c.currentTime + 0.05) + 0.04; at = schedule(c, u, at); sound(c, 'rxEnd', at + 0.03);
-      if (KT.edgeGlow) KT.edgeGlow({ kind: 'walkie', ms: Math.round((at - c.currentTime) * 1000) + 3000 });
+      var at = chirp(c, c.currentTime + 0.05) + 0.04; at = schedule(c, u, at); sound(c, 'rxEnd', at + 0.03);
+      if (KT.edgeGlow) KT.edgeGlow({ kind: 'walkie', ms: Math.round((at - c.currentTime) * 1000) + 3000, brief: true });
       return Math.max(0, at - c.currentTime);   // seconds until it finishes
     }, function (e) { toast('⚠️', 'Could not play it', errMsg(e), '#DC2626'); return 0; });
   }
@@ -1388,7 +1586,7 @@
       + '<div><label>' + esc(T('Alert tone')) + '</label><div style="display:flex;gap:6px;"><select data-wt-tone style="flex:1;">' + TONES.map(function (k) { return opt(k, TONE_LABEL[k]); }).join('') + '</select>'
       + '<button type="button" class="btn" data-wt-ttry style="height:30px;font-size:13px;white-space:nowrap;" data-kttip="' + esc(T('Hear this tone')) + '">▶ ' + esc(T('Try')) + '</button></div></div>'
       + (KT.edgeGlow ? '<div data-wt-edge></div>' : '')
-      + '</div><div class="wt-note">' + esc(T('A beep when you press to talk, a roger beep when you let go, a chirp when someone starts talking to you and a soft squelch when they finish. The emergency channel always beeps and always plays.'))
+      + '</div><div class="wt-note">' + esc(T('A talk-permit beep and a short vibration the moment you press to talk, a roger beep when you let go. When someone talks to you: your alert tone, a start chirp, their voice, then their roger beep. 🔔 Alert rings a person who is not answering. The emergency channel always beeps and always plays.'))
       + ' ' + esc(nativeNote) + '</div>'
       + (r.enabled ? '<div class="wt-links"><a href="#walkie">📻 ' + esc(T('Open the Walkie-talkie')) + '</a></div>' : '<div class="wt-note">' + esc(T('The walkie-talkie is switched off for your agency.')) + '</div>');
     alertsRow(false).then(function (el) { var at = box.querySelector('.wt-note'); if (el && at && box.isConnected && !box.querySelector('[data-wt-alertrow]')) at.parentNode.insertBefore(el, at.nextSibling); });
@@ -1405,7 +1603,9 @@
     var vtry = box.querySelector('[data-wt-vtry]');
     if (vtry) vtry.addEventListener('click', function () {
       if (vib.value !== '1') { toast('📴', 'Walkie vibration is off', '', '#475569'); return; }
-      try { navigator.vibrate && navigator.vibrate([14, 400].concat(BUZZ.rx, [400], BUZZ.release)); } catch (e) {}
+      var nv = nativeAt(86, 'vibrate');
+      if (nv) { nv.vibrate({ kind: 'press' }); setTimeout(function () { nv.vibrate({ kind: 'rx' }); }, 500); setTimeout(function () { nv.vibrate({ kind: 'release' }); }, 2400); return; }
+      try { navigator.vibrate && navigator.vibrate(BUZZ.press.concat([400], BUZZ.rx, [400], BUZZ.release)); } catch (e) {}
     });
     function save(body, after) {
       return api().request('/walkie/prefs', { method: 'PUT', body: body }).then(function (x) {
@@ -1436,7 +1636,7 @@
       var c = ctx(); if (!c) return;
       if (snd.value !== '1') { toast('🔇', 'Walkie sounds are off', '', '#475569'); return; }
       var t = c.currentTime + 0.05;
-      ['press', 'release', 'rx', 'rxEnd'].forEach(function (n) { t = sound(c, n, t) + 0.35; });
+      ['press', 'release', 'rx', 'rxStart', 'rxEnd'].forEach(function (n) { t = sound(c, n, t) + 0.35; });
     });
   }
   /* 🎙 TEST (2026-11-29): 3 seconds of your microphone through the same leveller and Mic volume as a real talk, played
@@ -1476,10 +1676,8 @@
   }
   /* SOUND CREDITS (CC BY needs them; CC0 credited too). Shown in My settings › About for everyone. */
   var CREDITS = [
-    ['Function Beep.wav', 'JustinBW', 'https://freesound.org/s/70106/', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/', 'Walkie-talkie: press to talk'],
-    ['Walkie Talkie - Roger Beep', 'bruce965', 'https://freesound.org/s/321906/', 'CC0 1.0', 'https://creativecommons.org/publicdomain/zero/1.0/', 'Walkie-talkie: let go'],
-    ['Walkie Talkie Static Beep', 'BudgetPixel AI', 'https://budgetpixel.com/sfx/walkie-talkie-static-beep-2d99529f', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/', 'Walkie-talkie: someone starts talking'],
-    ['walkietalkie_eot.wav', 'IneQuation', 'https://freesound.org/s/27878/', 'CC BY 3.0', 'https://creativecommons.org/licenses/by/3.0/', 'Walkie-talkie: they finished']
+    // 2026-11-29: the press, roger and end sounds are made in the app now (KIT); only this recording is still played.
+    ['Walkie Talkie Static Beep', 'BudgetPixel AI', 'https://budgetpixel.com/sfx/walkie-talkie-static-beep-2d99529f', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/', 'Walkie-talkie: someone starts talking']
   ];
   function creditsCard() {
     var box = d.createElement('div'); box.className = 'kt-card'; box.setAttribute('data-wt-credits', '1');
@@ -1511,5 +1709,5 @@
   reg();
   KT.walkie = { talkStart: talkStart, talkEnd: talkEnd, bindPtt: bindPtt, warm: warm, myCard: myCard, agencyPane: agencyPane, creditsCard: creditsCard,
     me: function () { return S.me; }, load: load, remember: remember, playClip: playClip, refresh: function () { if (S.me && S.bell) inbox(); }, talking: function () { return !!S.talk; },
-    live: function () { return S.card ? { from: S.card.t.from, label: S.card.t.label, emergency: !!S.card.t.emergency } : null; }, myLink: MY_LINK, sound: function (n) { var c = ctx(); return c ? sound(c, n, c.currentTime + 0.02) : 0; }, state: function () { return { me: !!S.me, native: S.nativeOn, leader: isLeader(), unlocked: unlocked(), queue: S.queue.length }; } };
+    live: function () { return S.card ? { from: S.card.t.from, label: S.card.t.label, emergency: !!S.card.t.emergency } : null; }, myLink: MY_LINK, nudge: sendNudge, sound: function (n) { var c = ctx(); return c ? sound(c, n, c.currentTime + 0.02) : 0; }, state: function () { return { me: !!S.me, native: S.nativeOn, leader: isLeader(), unlocked: unlocked(), queue: S.queue.length, warm: liveStream(S.warm), engine: !!S.eng, lat: S.lat }; } };
 })(window, document);

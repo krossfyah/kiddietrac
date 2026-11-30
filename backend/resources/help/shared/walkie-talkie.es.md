@@ -26,16 +26,33 @@ pequeños cinco minutos?»). Es solo para el personal de su agencia. Los padres 
 ## Responder enseguida
 
 Cuando alguien le habla, esté donde esté en KiddieTrac, aparece una tarjeta con quién habla y un gran micrófono naranja.
-Mantenga el micrófono para responderle al instante (un mensaje directo vuelve a esa persona; uno de canal, al canal).
-Cuando termina, **▶ Volver a oír** lo reproduce de nuevo. La tarjeta desaparece unos 20 segundos después salvo que la
-toque; **✕** la cierra. El canal de emergencia conserva su propia tarjeta.
+Mantenga el micrófono para responder enseguida (una charla directa vuelve a esa persona, una de canal al canal). Cuando
+termina, **▶ Repetir** la vuelve a reproducir. Con **Borde arcoíris: Hasta leerlo** (el ajuste habitual), la tarjeta y el
+borde se quedan hasta que lo atienda: **Responder**, **Ocupado**, **✕**, abrir el walkie-talkie o tocar el borde de la
+pantalla. Con **10 segundos** o **Desactivado**, la tarjeta se va unos 20 segundos después de que termine. El canal de
+emergencia tiene su propia tarjeta.
+
+## 🔔 Alerta: cuando alguien no contesta
+
+Si un compañero no contesta, pulse **🔔 Alerta** (junto al botón para hablar, en la tarjeta o en el panel rápido 📻). Su
+teléfono suena tres veces en unos cinco segundos y vibra fuerte, aparece el borde arcoíris y una notificación dice
+"**_su nombre_ está intentando contactarle por el walkie-talkie**" con **Responder** y **Ocupado**. Funciona con la app
+de Android en segundo plano o cerrada, y en una pestaña abierta de KiddieTrac.
+
+- Verá **Alerta enviada**. Si la persona no tiene un teléfono con KiddieTrac, el mensaje lo dice (una pestaña abierta de KiddieTrac igual suena).
+- Si pulsa **Ocupado**, verá "*nombre* no puede hablar ahora".
+- Una alerta por persona cada 15 segundos. A quien tiene No molestar no se le llama. No hay Alerta en el canal de emergencia.
+- Las alertas siguen el alcance habitual del walkie (solo personal, nunca padres) y quedan en el registro de auditoría (quién alertó a quién y cuándo).
 
 ## Vibración
 
-Su teléfono da un pequeño toque al pulsar para hablar y al soltar, una vibración triple fuerte cuando llega un mensaje
-y una aún más larga para el canal de emergencia. Desactívela con **Vibración del walkie-talkie** en **Mis ajustes › Notificaciones ›
-📻 Walkie-talkie** (pulse **📳 Probar** para sentirla). Nada vibra en No molestar, salvo el canal de emergencia. Los
-navegadores de iPhone no pueden vibrar; la app de Android y Chrome en Android sí.
+Su teléfono da un toque corto en cuanto pulsa para hablar, un toque doble al soltar, una vibración fuerte cuando
+llega una charla (en la app, en segundo plano y con la app cerrada), una vibración larga y fuerte para una **🔔 Alerta** y
+una aún más larga para el canal de emergencia. En la app de Android (3.13.10 y posteriores) la vibración viene del
+vibrador del propio teléfono, así que funciona aunque la "vibración al tocar" del teléfono esté desactivada. Desactívela
+con **Vibración del walkie** en **Mis ajustes › Notificaciones › 📻 Walkie-talkie** (pulse **📳 Probar** para sentirla).
+Nada vibra en No molestar, salvo el canal de emergencia. Los navegadores de iPhone no pueden vibrar; la app de Android y
+Chrome en Android sí.
 
 Está en **Operaciones › Walkie-talkie** (administradores y directores) o **Walkie-talkie** en su menú (educadores y
 visitadores a domicilio). La pantalla cabe en su ventana: **Hablar con** a la izquierda (búsqueda, canales y luego
@@ -51,7 +68,7 @@ por su cuenta, así que el botón nunca se mueve. En el teléfono, el botón que
 4. La primera vez, el navegador o el teléfono pide usar el micrófono: permítalo.
 
 Solo habla una persona a la vez por canal. Si alguien ya está hablando, el canal muestra «*nombre* is talking»:
-espere un momento e intente de nuevo. Una intervención se detiene sola después de un minuto.
+espere un momento e intente de nuevo. Ya no hay límite de un minuto: hable todo lo que necesite. Una parada de seguridad termina una intervención a los 15 minutos, por si un botón se queda pegado.
 
 > ℹ️ Un canal marcado **Listen only** es uno que puede oír pero en el que no puede hablar, por ejemplo **All staff**
 > para los educadores.
@@ -148,18 +165,21 @@ avisa:
 
 ## Sonidos de radio
 
-Como una radio de dos vías de verdad, el walkie hace sonidos de radio cortos y suaves (grabaciones reales; créditos en **Mis ajustes › Acerca de**):
+Como una radio de verdad, el walkie hace sonidos de radio cortos (creados en la app, sin descargas):
 
 | Sonido | Cuándo |
 |---|---|
-| Un pitido corto de radio | Pulsó y el canal es suyo: empiece a hablar |
-| Un pitido de «recibido» y el clic de la radio al soltar | Soltó el botón |
-| Un chasquido de estática y un pitido | Alguien empieza a hablarle |
-| Un breve chasquido de estática | Terminó de hablar |
+| Un breve gorjeo ascendente de "permiso para hablar" (y un toque corto) | Pulsó: la grabación empezó, hable |
+| Un pitido "roger" descendente de dos notas | Soltó |
+| Su tono de alerta y luego un breve gorjeo de inicio | Alguien empieza a hablarle |
+| Su pitido "roger" | Terminó |
+| Tres timbres, más fuertes y largos | Alguien pulsó **🔔 Alerta** para usted |
 | Tres pitidos urgentes | Una charla en el canal de emergencia |
 
-Los sonidos nunca suenan encima de una voz. Desactívelos con **Sonidos del walkie** en sus ajustes del walkie (abajo).
-El canal de emergencia siempre suena.
+La grabación empieza en el instante en que su dedo toca el botón: mientras haya un botón para hablar en pantalla, el
+micrófono se mantiene listo (puede verse el indicador de micrófono del teléfono) y se suelta al salir de la pantalla o
+pasar la app a segundo plano. Los sonidos nunca suenan sobre una voz y siguen su **Volumen del altavoz**. Desactívelos
+con **Sonidos del walkie** en sus ajustes del walkie (abajo). El canal de emergencia siempre pita.
 
 ## Sus ajustes del walkie (No molestar, Sonidos del walkie)
 
@@ -189,10 +209,14 @@ También en **Mis ajustes › Notificaciones › 📻 Walkie-talkie**, solo para
   **Trino de radio**, **Ping de sonar**, **Campanilla brillante** o **Pulso urgente**. Pulsa **▶ Probar** para oírlo.
   El canal de emergencia mantiene sus tres pitidos urgentes. En la app de Android (3.13.9 o posterior) el tono también
   es el sonido de la notificación.
-- **Borde arcoíris con mensajes nuevos**: los colores recorren el borde de la pantalla mientras llega una
-  conversación (rojo y blanco para el canal de emergencia, que siempre lo muestra). Pulsa **🌈 Probar** para verlo;
-  toca en cualquier lugar para quitarlo. En la app de Android también enmarca la vista de pantalla completa del
-  walkie-talkie. El mismo ajuste sirve para los mensajes del chat.
+- **Borde arcoíris**: los colores recorren el borde de la pantalla cuando llega una charla, una **🔔 Alerta** o un
+  mensaje del chat (rojo y blanco para el canal de emergencia, que siempre lo muestra). Elija **Hasta leerlo** (lo
+  habitual: se queda hasta que abra el walkie o la conversación, responda, pulse Ocupado, borre la notificación o toque
+  el borde; como mucho 30 minutos, luego un anillo tenue y quieto), **10 segundos** o **Desactivado**. Pulse **🌈 Probar**
+  para verlo. En la app de Android aparece al abrir la app después de una charla perdida, y en la vista de pantalla
+  completa del walkie. Android no deja que una app dibuje sobre otras apps o la pantalla de bloqueo sin un permiso
+  especial que KiddieTrac no pide; en un teléfono Samsung también puede activar la **Iluminación de bordes** del teléfono
+  para las notificaciones de KiddieTrac.
 
 ## Charlas recientes (volver a escuchar)
 
@@ -251,7 +275,8 @@ se guardan al hacerlos y quedan en el registro de auditoría:
 ??? ¿Los padres pueden oírnos? | No. Solo el personal de su agencia está en el walkie-talkie.
 ??? Me dicen que se me oye muy bajo. | Sube Volumen del micrófono en Mis ajustes › Notificaciones › 📻 Walkie-talkie y pulsa 🎙 Probar para oírte.
 ??? Las conversaciones me suenan muy fuertes o muy bajas. | Mueve Volumen del altavoz en tu configuración del walkie-talkie. Más del 100 % es un refuerzo.
-??? ¿Cómo quito el borde arcoíris? | Pon Borde arcoíris con mensajes nuevos en Desactivado en tu configuración del walkie-talkie (o Mis ajustes › Notificaciones › 🔊 Sonidos y vibración). El canal de emergencia lo sigue mostrando.
+??? ¿Cómo quito el borde arcoíris o lo acorto? | Ponga Borde arcoíris en Desactivado o 10 segundos en sus ajustes del walkie-talkie (o Mis ajustes › Notificaciones › 🔊 Sonidos y vibración). Hasta leerlo lo mantiene hasta que abra el mensaje. El canal de emergencia lo sigue mostrando.
+??? Alguien no contesta. | Pulse 🔔 Alerta: su teléfono suena tres veces y vibra, y puede Responder o pulsar Ocupado.
 
 ## Relacionado
 

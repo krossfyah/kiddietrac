@@ -31,15 +31,31 @@ agency's own staff only. Parents are never on it.
 
 When someone talks to you, wherever you are in KiddieTrac, a card pops up with who is talking and a big orange mic.
 Hold the mic to answer them straight back (a direct talk goes back to that person, a channel talk to the channel).
-When they finish, **▶ Replay** plays it again. The card goes about 20 seconds later unless you touch it; **✕** closes
-it. The emergency channel keeps its own card.
+When they finish, **▶ Replay** plays it again. With **Rainbow edge: Until read** (the usual setting) the card and the
+rainbow edge stay until you deal with it: **Reply**, **Busy, can't talk**, **✕**, opening the Walkie-talkie or a tap on
+the edge of the screen. With **10 seconds** or **Off** the card goes about 20 seconds after they finish. The emergency
+channel keeps its own card.
+
+## 🔔 Alert: when someone is not answering
+
+If a colleague does not answer, press **🔔 Alert** (next to the talk button, on the talk card or in the 📻 quick panel).
+Their phone rings three times in about five seconds and vibrates strongly, the rainbow edge shows, and a notification
+says "**_your first name_ is trying to reach you on the walkie-talkie**" with **Reply** and **Busy**. It works with the
+Android app in the background or closed, and in an open KiddieTrac tab.
+
+- You see **Alert sent**. If they have no phone with KiddieTrac, the message says so (an open KiddieTrac tab still rings).
+- If they press **Busy**, you see "*name* can't talk right now".
+- One alert per person every 15 seconds. People on Do not disturb are not rung. There is no Alert on the emergency channel.
+- Alerts use the walkie's usual reach (staff only, never parents) and are kept in the audit log (who alerted whom, when).
 
 ## Vibration
 
-Your phone gives a tiny tick when you press to talk and when you let go, a strong triple buzz when a talk comes in,
-and an even longer one for the emergency channel. Turn it off with **Walkie vibration** in **My settings › Notifications › 📻
-Walkie-talkie** (press **📳 Try** to feel it). Nothing buzzes during Do not disturb, except the emergency channel.
-iPhone browsers cannot vibrate; the Android app and Android Chrome can.
+Your phone gives a short tick the moment you press to talk, a double tick when you let go, a strong buzz when a
+talk comes in (in the app, in the background and with the app closed), a long strong buzz for an **🔔 Alert**, and an
+even longer one for the emergency channel. In the Android app (3.13.10 and later) the buzz comes from the phone's own
+vibrator, so it works even when the phone's "touch vibration" is off. Turn it off with **Walkie vibration** in **My
+settings › Notifications › 📻 Walkie-talkie** (press **📳 Try** to feel it). Nothing buzzes during Do not disturb,
+except the emergency channel. iPhone browsers cannot vibrate; the Android app and Android Chrome can.
 
 Find it under **Operations › Walkie-talkie** (admins and directors) or **Walkie-talkie** in your menu (educators and
 home visitors). The screen fits your window: **Talk to** on the left (search, channels, then people by centre), the
@@ -54,7 +70,7 @@ a phone, the talk button stays at the top and a switch below it shows **Talk to*
 4. The first time, your browser or phone asks to use the microphone: allow it.
 
 Only one person talks on a channel at a time. If someone already is, the channel shows "*name* is talking": wait a
-moment and try again. A talk stops by itself after one minute.
+moment and try again. There is no one-minute limit any more: talk for as long as you need. A safety stop ends a talk after 15 minutes, in case a button gets stuck.
 
 > ℹ️ A channel marked **Listen only** is one you can hear but not talk on, for example **All staff** for educators.
 
@@ -143,18 +159,21 @@ So you never miss a talk, a talk that comes in while KiddieTrac is closed or in 
 
 ## Radio sounds
 
-Like a real two-way radio, the walkie makes short, quiet radio sounds (real recordings; credits in **My settings › About**):
+Like a real two-way radio, the walkie makes short radio sounds (made in the app, no downloads):
 
 | Sound | When |
 |---|---|
-| A short radio beep | You pressed and the channel is yours: start talking |
-| A "roger" beep and the click of the radio letting go | You let go |
-| A burst of static and a beep | Someone starts talking to you |
-| A short squelch of static | They finished |
+| A quick rising "talk-permit" chirp (and a short tick) | You pressed: recording has started, talk now |
+| A falling two-note "roger" beep | You let go |
+| Your alert tone, then a short start chirp | Someone starts talking to you |
+| Their roger beep | They finished |
+| Three rings, louder and longer | Someone pressed **🔔 Alert** for you |
 | Three urgent beeps | A talk on the emergency channel |
 
-The sounds never play over a voice. Turn them off with **Walkie sounds** in your walkie settings (below). The emergency
-channel always beeps.
+Recording starts the instant your finger touches the button: while a talk button is on screen the microphone is kept
+ready (the phone's microphone light may show), and it is let go when you leave the screen or put the app in the
+background. The sounds never play over a voice and follow your **Speaker volume**. Turn them off with **Walkie
+sounds** in your walkie settings (below). The emergency channel always beeps.
 
 ## Your walkie settings (Do not disturb, Walkie sounds)
 
@@ -181,9 +200,13 @@ Also in **My settings › Notifications › 📻 Walkie-talkie**, just for you, 
 - **Alert tone**: the sound when someone starts talking to you: **Classic radio beep**, **Rising chirp**, **Radio
   trill**, **Sonar ping**, **Bright chime** or **Urgent pulse**. Press **▶ Try** to hear it. The emergency channel
   keeps its own three urgent beeps. In the Android app (3.13.9 and later) the tone is also the notification's sound.
-- **Rainbow edge on new messages**: colours chase round the edge of the screen while a talk comes in (red and white
-  for the emergency channel, which always shows it). Press **🌈 Try** to see it; a tap anywhere ends it. In the
-  Android app it also frames the full-screen walkie view. The same switch covers chat messages.
+- **Rainbow edge**: colours chase round the edge of the screen when a talk, an **🔔 Alert** or a chat message
+  comes in (red and white for the emergency channel, which always shows it). Choose **Until read** (the usual: it stays
+  until you open the walkie or the conversation, reply, press Busy, clear the notification or tap the edge; at most 30
+  minutes, then a dim still ring), **10 seconds** or **Off**. Press **🌈 Try** to see it. In the Android app it shows
+  when you open the app after a talk you missed, and on the full-screen walkie view. Android does not let an app draw
+  over other apps or the lock screen without a special permission KiddieTrac does not ask for; on a Samsung phone you
+  can also turn on the phone's own **Edge lighting** for KiddieTrac's notifications.
 
 ## Recent talks (listen again)
 
@@ -239,7 +262,8 @@ audit log:
 ??? Can parents hear us? | No. Only your agency's staff are on the walkie-talkie.
 ??? People say I am too quiet. | Raise Mic volume in My settings › Notifications › 📻 Walkie-talkie and press 🎙 Test to hear yourself.
 ??? Talks are too loud or too quiet for me. | Move Speaker volume in your walkie settings. Over 100 % is a boost.
-??? How do I turn off the rainbow edge? | Set Rainbow edge on new messages to Off in your walkie settings (or My settings › Notifications › 🔊 Sounds & vibration). The emergency channel still shows it.
+??? How do I turn off the rainbow edge, or make it shorter? | Set Rainbow edge to Off or 10 seconds in your walkie settings (or My settings › Notifications › 🔊 Sounds & vibration). Until read keeps it until you open the message. The emergency channel still shows it.
+??? Someone is not answering. | Press 🔔 Alert: their phone rings three times and vibrates, and they can Reply or press Busy.
 
 ## Related
 

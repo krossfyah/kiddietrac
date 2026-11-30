@@ -147,6 +147,7 @@
       + '.wtq-rs{font-size:13px;color:#475569;white-space:nowrap;}'
       + '.wtq-none{font-size:13.5px;color:#475569;padding:8px 6px;}'
       + '.wtq-acts{display:grid;grid-template-columns:1fr 1fr;gap:6px;}'
+      + 'button.wtq-chip[hidden]{display:none !important;}'
       + 'button.wtq-chip{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px !important;padding:5px 9px;border:1px solid #CBD5E1;border-radius:10px;background:#F8FAFC;color:#0F172A;font:inherit;text-align:left;cursor:pointer;}'
       + 'button.wtq-chip:hover{background:#F1F5F9;border-color:#94A3B8;}button.wtq-chip:focus-visible{outline:2px solid #0E7490;outline-offset:1px;}'
       + 'button.wtq-chip[disabled]{cursor:default;color:#475569;}button.wtq-chip[disabled]:hover{background:#F8FAFC;border-color:#CBD5E1;}'
@@ -314,7 +315,9 @@
       + '<input type="search" class="wtq-q" autocomplete="off" placeholder="🔍 ' + esc(T('Search channels and people')) + '" aria-label="' + esc(T('Search channels and people')) + '">'
       + '<div class="wtq-list" role="listbox" aria-label="' + esc(T('Pick who to talk to')) + '"></div>'
       + '<div class="wtq-acts"><button type="button" class="wtq-chip" id="wtq-play" data-kt-iconized="1"><span class="wtq-ci">▶️</span><span class="wtq-ct"></span></button>'
-      + '<button type="button" class="wtq-chip" id="wtq-dnd" data-kt-iconized="1"><span class="wtq-ci"></span><span class="wtq-ct"></span></button></div>';
+      + '<button type="button" class="wtq-chip" id="wtq-dnd" data-kt-iconized="1"><span class="wtq-ci"></span><span class="wtq-ct"></span></button>'
+      // 🔔 Alert (2026-11-29, Anthony: "alert option to alert other side if they are not answering"): kt-walkie.js sendNudge
+      + '<button type="button" class="wtq-chip" id="wtq-nudge" data-kt-iconized="1" data-kttip="' + esc(T('Not answering? Ring their phone')) + '"><span class="wtq-ci">🔔</span><span class="wtq-ct">' + esc(T('Alert')) + '</span></button></div>';
     var C = Q.card = { el: el, name: el.querySelector('.wtq-to-n'), q: el.querySelector('.wtq-q'), list: el.querySelector('.wtq-list'),
       btn: el.querySelector('.wtq-btn'), st: el.querySelector('.wtq-st'), live: el.querySelector('.wtq-live'), sel: target() };
     function go(h) { if (Q.pop) Q.pop.close(); location.hash = h; }
@@ -323,6 +326,8 @@
     el.querySelector('[data-wtq="x"]').addEventListener('click', function () { if (Q.pop) Q.pop.close(); });
     el.querySelector('#wtq-play').addEventListener('click', playLatest);
     el.querySelector('#wtq-dnd').addEventListener('click', toggleDnd);
+    var nb = el.querySelector('#wtq-nudge');
+    nb.addEventListener('click', function () { var W1 = wk(); if (W1 && W1.nudge && C.sel) W1.nudge(C.sel.key, nb); });
     C.q.addEventListener('input', function () { C.list.scrollTop = 0; drawList(); });
     C.q.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowDown') { var r = C.list.querySelector('.wtq-row:not([disabled])'); if (r) { e.preventDefault(); e.stopPropagation(); r.focus(); } }
@@ -407,6 +412,7 @@
     C.name.textContent = a ? ((a.person ? '👤 ' : (a.icon ? a.icon + ' ' : '📻 ')) + a.label) : T('Pick who to talk to');
     C.btn.disabled = !a || !a.can_talk;
     C.btn.classList.toggle('busy', !!(a && a.talking)); C.btn.classList.toggle('em', !!(a && a.emergency));
+    var nb = C.el.querySelector('#wtq-nudge'); if (nb) nb.hidden = !a || !a.can_talk || !!a.emergency;
     if (!Q.talking) C.st.textContent = !a ? T('Pick who to talk to') : (!a.can_talk ? T('Listen only') : (a.talking ? a.talking + ' ' + T('is talking') : T('Hold to talk')));
     if (Q.live) { C.live.hidden = false; C.live.classList.toggle('em', !!Q.live.emergency); C.live.querySelector('span').textContent = (Q.live.emergency ? '🚨 ' : '') + Q.live.from + ' ' + T('is talking') + (Q.live.label && Q.live.label !== 'Direct' ? ' · ' + Q.live.label : ''); }
     else C.live.hidden = true;

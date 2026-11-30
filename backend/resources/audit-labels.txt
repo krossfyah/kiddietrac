@@ -1522,3 +1522,6 @@ delete walkie/channels/{id} | Deleted a walkie-talkie channel
 post walkie/device | Turned on walkie-talkie listening on a phone
 post walkie/device/remove | Turned off walkie-talkie listening on a phone
 post walkie/device/heard | Played or answered a walkie-talkie talk on a phone
+post walkie/nudge | Sent a walkie-talkie alert (no answer)
+post walkie/nudge/{id}/busy | Answered a walkie-talkie alert: busy
+post walkie/device/nudge-busy | Answered a walkie-talkie alert on a phone: busy
