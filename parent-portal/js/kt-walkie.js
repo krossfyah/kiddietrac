@@ -701,7 +701,16 @@
      starts the moment it is pressed (the press sound and the red button with it) while the server start runs alongside
      (pieces wait for it), the release is caught anywhere on the page (bindPtt), and a watchdog lets go of anything that
      did not finish (no microphone after 6s, no server answer 8s after letting go, the button gone). */
-  var WARM_MS = 30000, AUDIO = { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } };
+  /* THE PHONE'S CALL PROCESSING SWALLOWED THE FIRST WORDS (2026-11-30, Anthony: "voice is still not coming through -
+     the first few seconds nothing"). The stored talks from both Android phones showed one pattern: the talk-permit beep
+     leaking into the microphone about 0.35 s in, then 0.5-1.2 s of EXACT digital silence (every sample zero, which a real
+     microphone in a room never gives) while the person was already speaking, then the voice. Asking for echo cancelling
+     puts Android's microphone on its phone-call path (voice communication), whose echo suppressor and noise gate muted
+     the microphone after hearing the beep and opened again only after the first words. Talks with no beep had room sound
+     from the start and no gap. A walkie-talkie is one way at a time (you never talk while a voice plays), so it does not
+     need echo cancelling: the plain microphone now, with the browser's own noise suppression (it never mutes) and no
+     automatic gain (the leveller below sets the level, the same every time). */
+  var WARM_MS = 30000, AUDIO = { audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: false, channelCount: 1 } };
   /* RECORDING STARTS THE MOMENT THE FINGER LANDS (2026-11-29, Anthony: "as soon as you press the mic for walkie-talkie it
      needs to record right away - we noticed it takes a few milliseconds to do so - full sweep"). What was slow:
        - the warm microphone went cold 30 s after the screen opened (WARM_MS ran from the button being drawn, not from
@@ -714,10 +723,12 @@
      ONE recorder runs on the open microphone (the engine), writing into a half-second ring that nobody hears or sends.
      A press takes the last PRE_MS of that ring (what the microphone heard as the finger came down) and everything
      after it into the talk at once; the server start runs alongside and the pieces wait for it. The talk-permit beep
-     plays at the same moment (its first 140 ms are recorded at half level, in case the speaker leaks into the mic).
+     plays at the same moment. With no echo cancelling (above) the beep leaking from the speaker into the microphone
+     arrives 0.2-0.3 s after the press, so the 0.45 s after the press is recorded very quietly (-22 dB, easing back
+     over the last 60 ms): listeners hear their own start chirp, not your beep. People talk after the beep.
      The microphone is let go the moment the page goes to the background, and 30 s after the last talk button left
      the screen (the phone's microphone light is on while a talk button is on screen - as before). */
-  var PRE_MS = 150, DUCK_MS = 140;
+  var PRE_MS = 150, DUCK_MS = 450, DUCK_FADE = 960, DUCK_LOW = 0.08;
   function liveStream(st) { return !!(st && st.getAudioTracks && st.getAudioTracks().some(function (x) { return x.readyState === 'live'; })); }
   function buttonsUp() { S.btns = S.btns.filter(function (b) { return b.isConnected; }); return S.btns.some(function (b) { return b.getClientRects().length > 0; }); }
   function cool() {
@@ -777,7 +788,11 @@
   }
   function stopEngine() { var e = S.eng; S.eng = null; if (!e) return; e.tk = null; try { e.proc.onaudioprocess = null; e.proc.disconnect(); e.src.disconnect(); } catch (x) {} }
   function take(tk, v) {
-    if (tk.duck > 0) { v *= 0.5; tk.duck--; }
+    if (tk.duck > 0) {   // the leaked beep: quiet, and left out of the leveller's measuring (dkFrom..dkTo in tk.buf)
+      v *= tk.duck > DUCK_FADE ? DUCK_LOW : DUCK_LOW + (1 - DUCK_LOW) * (1 - tk.duck / DUCK_FADE); tk.duck--;
+      if (tk.dkTo !== tk.fill) tk.dkFrom = tk.fill;
+      tk.dkTo = tk.fill + 1;
+    }
     tk.buf[tk.fill++] = v;
     if (tk.meter) meterTake(tk, v);
     if (tk.fill === (tk.seq === 0 ? FIRST : PIECE)) piece(tk);
@@ -945,8 +960,10 @@
     for (i = 0; i < n; i += LV_FRAME) {
       var fs = 0, m = Math.min(n, i + LV_FRAME);
       for (j = i; j < m; j++) fs += tk.buf[j] * tk.buf[j];
+      if (tk.dkTo !== undefined && i >= tk.dkFrom && m <= tk.dkTo) continue;   // the quietened beep is not speech
       if (Math.sqrt(fs / (m - i)) > LV_GATE) { sq += fs; act += m - i; }
     }
+    tk.dkFrom = tk.dkTo = undefined;
     var rms = act ? Math.sqrt(sq / act) : 0, g0 = tk.lvg, want, g1;
     if (rms > LV_GATE) want = Math.max(lo, Math.min(LV_MAX * mv, Math.min(LV_TOP, LV_TARGET * mv) / rms));
     else want = g0 || lo;   // silence: hold the gain it had
