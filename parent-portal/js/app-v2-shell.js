@@ -1299,6 +1299,22 @@
        4. reached by a link or subtab INSIDE the page: the section you were in stays lit;
        5. only then the name-prefix guess (a deep link straight to a screen), and last the section you came from.
      Swept against every registered screen hash. */
+  /* THE SIDEBAR FOLLOWS THE SCREEN, HOWEVER IT WAS OPENED (2026-11-29, Anthony: "when searching something in the portal
+     and i click on it, the side bar should jump to that section as well - full sweep"). Search, the ⌘K palette, a bell
+     row, a dashboard tile, a help "open:" link, back/forward and redirects all change the hash and reach renderScreen,
+     which calls updateActiveNav() - the highlight was already set for every route. What was missing:
+       • a COLLAPSED group kept the lit item hidden (kt-nav-collapse-v22p72.js hides every link of a collapsed group),
+       • the sidebar never scrolled, so an item below the fold was lit where nobody could see it,
+       • an HR item drawn as its HR-only twin (#hr-payroll where the plan has no #payroll, or the reverse) matched
+         neither, and fell to the name-prefix guess: #hr-payroll lit "HR dashboard",
+       • a record screen with no menu item of its own (#child-detail from a search hit) kept the previous section lit,
+         because a search result inside #appMain counted as a "subtab click" (rule 4 below).
+     Now: twins match each other (NAV_TWINS, built from the items' own `alt`), NAV_PARENT entries may list several
+     candidates (the role's own wording of the same list), clicks in the search box / palette / bell are not "in-page",
+     and revealNavLink() opens the item's group and scrolls the SIDEBAR's own scroller (never the page) to centre it
+     when it is off-screen. The reveal runs for 3 s after each screen change - long enough for the Platform/Sales block,
+     the A-Z sort and the collapse restore to land - and never after, so the person's own sidebar scrolling is left alone.
+     The phone bar asks the same question through KT.Shell.navTarget() (kt-mobilenav.js). */
   const NAV_PARENT = {
     'sales-prospects': 'sales-leads',
     'sales-followups': 'sales-leads',   // a Leads sub-tab (2026-11-04)
@@ -1311,24 +1327,115 @@
     'kt-reports': 'reports',
     'educator-award-settings': 'educator-rewards',   // a tab of Educator awards (HR nav, 2026-11-27)
     'background-checks': 'hr-documents',            // a tab of Documents & letters while HR is on
+    // Screens with no menu item of their own (2026-11-29 sweep, every role): the first of the listed items the role
+    // has is lit. Each was a "keep the last section" guess before, so a search hit lit whatever you came from.
+    'child-detail': ['admin-children', 'children'],   // a child's record (search hits, bell rows) lights Children
+    'knowledge-base': 'help',
+    'support': 'help',
+    'my-profile': 'settings',
+    'mfa': 'settings',
+    'centres': 'admin-centres',
+    'admin': 'admin-users',
+    'admin-billing': 'billing-settings',
+    'billing-setup': ['billing-settings', 'tuition-plans', 'external-billing'],
+    'tuition-plans': 'billing-settings',
+    'sibling-discounts': ['billing-settings', 'tuition-plans'],
+    'calendar': 'staff-calendar',
+    'admin-forms': 'forms-manager',
+    'portfolio': ['observations', 'children'],
+    'milestones': ['observations', 'children'],
+    'lesson-plan-new': 'play-spark',                 // the generator page of Play Spark's "Plan the week" tab
+    'auto-signoff': ['clock-settings', 'time-clock', 'timesheets'],   // a part of Clock settings; its own hash still works
+    'clock-settings': ['time-clock', 'timesheets'],
+    'calendar-settings': 'staff-calendar',
+    'provider-day': 'dashboard',                      // directors: Daily Overview has no item of its own (the phone bar has one)
+    'admin-centres': 'dashboard',                     // directors: their centre is on the overview
+    'licence': 'billing-settings',
+    'birthday-settings': 'notification-settings',
+    'time-clock': ['timesheets', 'my-hr'],
+    'my-hours': ['my-hr', 'timesheets'],
+    'my-points': ['educator-rewards', 'my-hr'],
+    'drills': ['hr-safety', 'hazards'],              // a tab of Health & safety while HR is on
+    'immun-schedule': 'immunizations',
+    'new-home-visit': ['home-visit-reports', 'home-visits'],
+    'edit-home-visit': ['home-visit-reports', 'home-visits'],
+    'home-visit-view': ['home-visit-reports', 'home-visits'],
+    'hcc-form-view': 'hcc-forms',
+    'chat': 'messages',                               // a parent's #chat link is their Message Centre (bar: Messages)
+    'prospect-ndas': ['sales-leads', 'sales'],
   };
+  /* An HR item and its HR-only twin are one menu item (foldHr draws whichever the plan has). */
+  let _twinsFor = '', _twins = {};
+  function navTwins() {
+    let role = '';
+    try { role = Roles.primaryRoleOf(Auth.user()) || ''; } catch (e) {}
+    if (role !== _twinsFor) {
+      _twinsFor = role; _twins = {};
+      try {
+        (navItemsForRole(role) || []).forEach((sec) => {
+          ((sec && sec.items) || []).forEach((it) => { if (it && it.alt) { _twins[it.alt] = it.hash; _twins[it.hash] = it.alt; } });
+        });
+      } catch (e) {}
+    }
+    return _twins;
+  }
+  /* The menu item a screen belongs to, among `keys` (the hashes drawn): the stateless rules 1-3. '' = no rule fits. */
+  function navTargetFor(hash, keys) {
+    const base = navKey(hash) || 'dashboard';
+    const has = (k) => !!k && keys.indexOf(k) !== -1;
+    const tw = navTwins();
+    const pick = (k) => (has(k) ? k : (has(tw[k]) ? tw[k] : ''));
+    let want = pick(base);
+    if (!want) [].concat(NAV_PARENT[base] || []).some((p) => !!(want = pick(p)));
+    if (!want) {
+      // A detail screen lights the list it belongs to.
+      const stem = base.replace(/-(detail|details|edit|view|new|profile)$/, '');
+      [base + 's', stem, stem + 's'].some((c) => !!(want = pick(c)));
+    }
+    return want;
+  }
   let inPageNavAt = 0;
   document.addEventListener('click', function (e) {
-    const a = e.target && e.target.closest ? e.target.closest('#appMain a[href^="#"], #appMain [data-kt-inpage]') : null;
+    const t = e.target && e.target.closest ? e.target : null;
+    if (!t) return;
+    // A search hit, the palette or the bell is a jump, not a subtab: the screen it opens decides the section.
+    if (t.closest('#kt-search-widget, #kt-search-dropdown, .kt-cmdk-overlay, #kt-notif-panel')) return;
+    const a = t.closest('#appMain a[href^="#"], #appMain [data-kt-inpage]');
     if (a) inPageNavAt = Date.now();
   }, true);
+  /* The element that scrolls the menu - inside the sidebar only, so the page itself is never moved. */
+  function navScrollerOf(link) {
+    const sb = link.closest('#appSidebar, .app-sidebar');
+    for (let n = link.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      const y = /(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 2;
+      const x = /(auto|scroll)/.test(cs.overflowX) && n.scrollWidth > n.clientWidth + 2;
+      if (y || x) return { el: n, y: y, x: x };
+      if (n === sb) break;
+    }
+    return null;
+  }
+  let _revealHash = null, _revealAt = 0;
+  function revealNavLink(link) {
+    if (location.hash !== _revealHash) { _revealHash = location.hash; _revealAt = Date.now(); }
+    if (Date.now() - _revealAt > 3000 || !link || !link.isConnected) return;
+    const sec = link.closest('.sidebar-section');
+    if (sec && sec.classList.contains('kt-nav-collapsed')) {
+      if (window.KT && KT.navCollapse && KT.navCollapse.open) KT.navCollapse.open(sec); else sec.classList.remove('kt-nav-collapsed');
+    }
+    if (!link.getClientRects().length) return;   // the sidebar is not on screen (phone, collapsed rail): nothing to scroll
+    const s = navScrollerOf(link);
+    if (!s) return;
+    const cr = s.el.getBoundingClientRect(), ar = link.getBoundingClientRect();
+    if (s.y && (ar.top < cr.top || ar.bottom > cr.bottom)) s.el.scrollTop += (ar.top - cr.top) - (s.el.clientHeight - ar.height) / 2;
+    if (s.x && (ar.left < cr.left || ar.right > cr.right)) s.el.scrollLeft += (ar.left - cr.left) - (s.el.clientWidth - ar.width) / 2;
+  }
   function updateActiveNav() {
     const base = navKey(window.location.hash) || 'dashboard';
     const links = Array.from(document.querySelectorAll('.nav-link'));
     const keys = links.map((l) => navKey(l.dataset.hash || l.getAttribute('href')));
     const has = (k) => k && keys.indexOf(k) !== -1;
-    let want = has(base) ? base : '';
-    if (!want && NAV_PARENT[base] && has(NAV_PARENT[base])) want = NAV_PARENT[base];
-    if (!want) {
-      // A detail screen lights the list it belongs to.
-      const cands = [base + 's', base.replace(/-(detail|details|edit|view|new|profile)$/, ''), base.replace(/-(detail|details|edit|view|new|profile)$/, '') + 's'];
-      want = cands.find(has) || '';
-    }
+    let want = navTargetFor(base, keys);
     // Reached from inside the page (a subtab, a "view" link): stay in the section you were in.
     if (!want && has(lastNavKey) && Date.now() - inPageNavAt < 4000) want = lastNavKey;
     if (!want) {
@@ -1337,12 +1444,14 @@
     }
     if (!want && has(lastNavKey)) want = lastNavKey;   // a screen with no menu item of its own: keep the section you came from
     if (want) lastNavKey = want;
+    let lit = null;
     links.forEach((link, i) => {
       const on = !!want && keys[i] === want;
       link.classList.toggle('active', on);
-      if (on) { if (link.getAttribute('aria-current') !== 'page') link.setAttribute('aria-current', 'page'); }   // no same-value write (see setBadge)
+      if (on) { if (link.getAttribute('aria-current') !== 'page') link.setAttribute('aria-current', 'page'); if (!lit && link.closest('#navLinks')) lit = link; }   // no same-value write (see setBadge)
       else if (link.getAttribute('aria-current') === 'page') link.removeAttribute('aria-current');
     });
+    try { revealNavLink(lit); } catch (e) {}
   }
   // Groups added or rebuilt after the screen drew (Platform / Sales, every few seconds) are marked again.
   (function watchSidebarLinks() {
@@ -4633,6 +4742,8 @@
     },
     // A registered screen's render function, so one screen can host another (2026-10-25, Accounting AR/AP -> Expenses).
     screenFn: function (name) { return screens[name] || null; },
+    // The menu item a screen belongs to among the given hashes (kt-mobilenav.js asks this for the phone bar).
+    navTarget: function (hash, keys) { try { return navTargetFor(hash, keys || []); } catch (e) { return ''; } },
     enforceOneBanner: function (m) { try { return enforceOneBanner(m || document.getElementById('appMain')); } catch (e) { return false; } },
     registerScreen,
     renderScreen,

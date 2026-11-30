@@ -55,8 +55,9 @@
       label.setAttribute('role', 'button');
       label.title = 'Collapse / expand ' + name;
 
-      // Restore persisted state
-      applyCollapsedState(section, !!state[name]);
+      // Restore persisted state - except the group holding the screen you are on (a search hit, a bell row or a deep
+      // link must show its item: app-v2-shell revealNavLink, 2026-11-29). Only this visit; the saved choice is kept.
+      applyCollapsedState(section, !!state[name] && !section.querySelector('.nav-link.active'));
 
       label.addEventListener('click', function () {
         var map = getCollapsed();
@@ -126,6 +127,10 @@
     ].join('\n');
     document.head.appendChild(s);
   }
+
+  /* Opened for the screen you are on (app-v2-shell revealNavLink): shown now, the saved collapse is left as it was. */
+  window.KT = window.KT || {};
+  window.KT.navCollapse = { open: function (section) { if (section) applyCollapsedState(section, false); } };
 
   // Run after nav builds, and re-run if nav is rebuilt
   function watch(nav) {

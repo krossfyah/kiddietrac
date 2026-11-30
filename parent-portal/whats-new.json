@@ -2,6 +2,23 @@
     "updated": "2026-11-30",
     "entries": [
         {
+            "type": "improved",
+            "date": "2026-11-30",
+            "icon": "🧭",
+            "title": "The menu follows you",
+            "body": "Open a screen from search, a notification, a dashboard tile, a help link or the back button and the sidebar now jumps to it: the right item is highlighted, its group opens if you had collapsed it, and the menu scrolls so you can see it. Record pages (a child, a family, an invoice) light the list they belong to, and on phones the bottom bar lights the matching button.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor",
+                "guardian",
+                "sales_rep",
+                "reseller_admin"
+            ]
+        },
+        {
             "type": "new",
             "date": "2026-11-30",
             "icon": "📂",

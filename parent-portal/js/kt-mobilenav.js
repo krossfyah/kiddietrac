@@ -988,6 +988,11 @@
       var h = (location.hash || '#dashboard').replace('#', '').split('?')[0].split('&')[0].split('/')[0];
       // For parents the launcher (#home) is the base; Today/dashboard are drilled in from it.
       if (nav.querySelector('button[data-hash="home"]') && (h === 'today' || h === 'dashboard')) h = 'home';
+      /* A screen with no button of its own lights the button it belongs to, by the sidebar's rules (2026-11-29: a twin,
+         a record screen's list, a detail screen's list - KT.Shell.navTarget in app-v2-shell.js). */
+      if (!nav.querySelector('button[data-hash="' + h + '"]')) {
+        try { var _t = window.KT && KT.Shell && KT.Shell.navTarget ? KT.Shell.navTarget(h, bs.map(function (b) { return b.getAttribute('data-hash') || ''; })) : ''; if (_t) h = _t; } catch (e) {}
+      }
       bs.forEach(function (b) {
         var on = panel ? b === panel : b.getAttribute('data-hash') === h;
         if (b.classList.contains('on') !== on) b.classList.toggle('on', on);
