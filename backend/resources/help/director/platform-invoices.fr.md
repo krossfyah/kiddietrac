@@ -32,7 +32,7 @@ Les onglets **Open**, **Paid** et **Voided** affichent chacun leur nombre, avec 
 
 1. **View invoice** ouvre le PDF (sur chaque ligne, même annulée).
 2. **Émettre** (brouillons seulement) enregistre la date d'émission. Rien n'est envoyé par courriel.
-3. **Envoyer la facture par courriel** demande l'adresse chaque fois ; sans adresse, rien n'est envoyé. Le bouton fonctionne sur toute facture non annulée : vous pouvez donc renvoyer une copie.
+3. **Envoyer la facture par courriel** demande l'adresse chaque fois ; sans adresse, rien n'est envoyé. Le bouton fonctionne sur toute facture non annulée : vous pouvez donc renvoyer une copie. La case est préremplie selon le réglage de l'agence (**Admins only** ou **Admins and directors**, choisi par ses administrateurs dans Réglages → Facturation → **📨 Factures KiddieTrac**) ; avec **Admins only**, l'adresse d'une direction est refusée. Chaque courriel de facturation automatique utilise la même liste, et **🏷️ Billing plans → View** l'affiche en lecture seule.
 4. **Enregistrer le paiement** enregistre l'argent reçu.
 5. **Lines & payments** ajoute une ligne, retire un supplément, utilise **Waive late fees** ou marque un paiement **Returned (NSF)…**.
 6. **Edit invoice** modifie les lignes, la date d'échéance et les taxes, avec une **Reason for the change** gardée au journal d'audit.

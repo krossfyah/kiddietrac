@@ -441,6 +441,7 @@ final class AuditNarrator
         'platform.billing_emails_saved' => 'Changed the KiddieTrac billing emails',
         'platform.cloudways' => 'Changed server settings',
         'platform.invoice_emails_saved' => 'Changed where KiddieTrac invoices are sent',
+        'agency.invoice_recipients_changed' => 'Changed who gets KiddieTrac invoice emails',
         'platform.overage_charged' => 'Charged an overage',
         'platform.overage_settings' => 'Changed overage settings',
         'platform.overage_undone' => 'Undid an overage charge',

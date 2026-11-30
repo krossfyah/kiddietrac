@@ -35,6 +35,8 @@
     { key: 'defaults', label: '⚙️ Defaults & fees', global: 'BillingSetup', fn: 'renderSetup' },
     { key: 'comms', label: '🛠 Billing comms', global: 'BillingSetup', fn: 'renderSettings' },
     { key: 'reminders', label: '🔔 Reminders', global: 'BillingSetup', fn: 'renderReminders' },
+    // Who gets KiddieTrac's own invoices to this agency (2026-11-30). This screen is agency admins + platform admins only.
+    { key: 'ktinvoices', label: '📨 KiddieTrac invoices', local: 'ktinvoices' },
   ];
 
   async function render(main) {
@@ -83,6 +85,7 @@
       pane.innerHTML = '';
       var tab = TABS.filter(function (t) { return t.key === active; })[0];
       if (tab.local === 'platform') { return renderPlatform(pane); }
+      if (tab.local === 'ktinvoices') { return renderKtInvoices(pane); }
       if (! tab.global) { return renderTax(pane); }
       var mod = KT[tab.global];
       var fn = mod && (tab.fn ? mod[tab.fn] : mod.render);
@@ -179,6 +182,48 @@
         btn.disabled = false;
         msg.style.color = '#B91C1C';
         msg.textContent = (e && e.message) || 'Could not save';
+      });
+    });
+  }
+
+  /* WHO GETS KIDDIETRAC'S INVOICE EMAILS (2026-11-30, Anthony: "invoices email should only go to the admin and not
+     directors - make this configurable" ... "put this setting in the agency setting where the admin can control this
+     setting"). GET/PUT /admin/kt-invoices/recipients; the server answers with the one rule's live list
+     (PlatformAccounts::recipientList), so what is shown here is exactly who the emails go to. Saves on change. */
+  async function renderKtInvoices(main) {
+    var SEL = 'height:30px;padding:0 8px;border:1px solid #CBD5E1;border-radius:8px;font-size:13.5px;min-width:220px;';
+    main.innerHTML = '<div style="color:#64748B;font-size:13px;padding:8px 0;">Loading…</div>';
+    var d;
+    try { d = await Api.get('/admin/kt-invoices/recipients'); }
+    catch (e) { main.innerHTML = '<div class="kt-card" style="color:#B91C1C;font-size:13px;">' + esc((e && e.message) || 'Could not load this section.') + '</div>'; return; }
+    var opts = d.options || { admins: 'Admins only', admins_directors: 'Admins and directors' };
+    main.innerHTML = '<div class="kt-card" style="padding:14px 16px;max-width:720px;">'
+      + '<div style="font-weight:700;color:#0F172A;font-size:14.5px;">KiddieTrac invoice emails</div>'
+      + '<div style="font-size:12.5px;color:#64748B;margin:2px 0 10px;line-height:1.5;">Your KiddieTrac invoices, reminders, receipts and other billing emails from KiddieTrac. Only your agency admins can change this.</div>'
+      + '<label style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px;color:#334155;font-weight:600;">Invoice emails go to'
+      + ' <select data-kti-mode style="' + SEL + '">' + Object.keys(opts).map(function (k) {
+          return '<option value="' + esc(k) + '"' + (k === d.saved_mode ? ' selected' : '') + '>' + esc(opts[k]) + '</option>'; }).join('') + '</select></label>'
+      + '<div style="font-size:12px;font-weight:700;color:#475569;margin:14px 0 6px;text-transform:uppercase;letter-spacing:.04em;">Who receives them</div>'
+      + '<div data-kti-list></div></div>';
+    var listEl = main.querySelector('[data-kti-list]');
+    var sel = main.querySelector('[data-kti-mode]');
+    function paint(r) {
+      var to = r.to || [], dr = r.dropped || [];
+      listEl.innerHTML = (to.length
+          ? to.map(function (x) { return '<div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid #F1F5F9;font-size:13px;">'
+              + '<span style="font-weight:600;color:#0F172A;word-break:break-all;">' + esc(x.email) + '</span><span style="color:#64748B;font-size:12px;">' + esc(x.who) + '</span></div>'; }).join('')
+          : '<div style="font-size:13px;color:#B45309;">No one: KiddieTrac has no address to send your invoices to. Contact KiddieTrac to add one.</div>')
+        + (dr.length ? '<div style="margin-top:8px;font-size:12px;color:#92400E;">Left out: ' + dr.map(function (x) { return esc(x.email) + ' (' + esc(x.why) + ')'; }).join('; ') + '</div>' : '');
+    }
+    paint(d);
+    sel.addEventListener('change', function () {
+      var was = d.saved_mode;
+      sel.disabled = true;
+      Api.put('/admin/kt-invoices/recipients', { mode: sel.value }).then(function (r) {
+        d = r; sel.disabled = false; paint(r);
+      }).catch(function (e) {
+        sel.disabled = false; sel.value = was;
+        if (KT.toast) KT.toast('⚠️', 'Not saved', (e && e.message) || '', '#DC2626');
       });
     });
   }

@@ -36,7 +36,7 @@ The **Open**, **Paid** and **Voided** tabs each show their count, with billed, c
 
 1. **View invoice** opens the PDF (on every row, even void ones).
 2. **Issue** (drafts only) records the issue date. It does not email anything.
-3. **Email invoice** asks for the address every time; if you give none, nothing is sent. It works on any invoice that is not void, so you can resend a copy.
+3. **Email invoice** asks for the address every time; if you give none, nothing is sent. It works on any invoice that is not void, so you can resend a copy. The box is filled in from the agency's own setting (**Admins only** or **Admins and directors**, set by its admins in Settings → Billing → **📨 KiddieTrac invoices**); under **Admins only** a director's address is refused. Every automatic billing email uses the same list, and **🏷️ Billing plans → View** shows it read-only.
 4. **Record payment** records money received.
 5. **Lines & payments** adds a line, removes an extra, uses **Waive late fees**, or marks a payment **Returned (NSF)…**.
 6. **Edit invoice** changes the lines, due date and tax, with a **Reason for the change** kept in the audit log.

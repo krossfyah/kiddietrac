@@ -135,7 +135,8 @@
 
     will.forEach(function (x, ix) {
       var cur = x.currency || 'CAD';
-      var noAddr = !x.address, noMail = !x.contact_email;
+      var mailTo = (x.email_to && x.email_to.length) ? x.email_to.join(', ') : '';   // the one rule (2026-11-30)
+      var noAddr = !x.address, noMail = !mailTo && !x.contact_email;
       h += '<div data-row="' + ix + '" style="border:1px solid #E2E8F0;border-radius:10px;padding:12px 14px;margin-bottom:10px;">'
         + '<label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;"><input type="checkbox" data-inc checked style="margin-top:3px;">'
         + '<span style="flex:1;min-width:0;"><strong style="font-size:14.5px;color:#0F172A;">' + esc(x.agency_name) + '</strong>'
@@ -143,7 +144,7 @@
         + ' <span style="display:inline-block;background:#EEF2FF;color:#3730A3;border-radius:9px;padding:0 7px;font-size:11px;font-weight:700;">' + esc(x.interval_label || INTERVAL_LABEL[x.interval] || x.interval) + '</span>'
         + '<div style="font-size:12.5px;color:#475569;margin-top:3px;line-height:1.5;">Period ' + dt(x.period_start) + ' – ' + dt(x.period_end)
         + (x.next_after ? ' · next invoice ' + dt(x.next_after) : '')
-        + '<br>Bill to: ' + (noMail ? '<span style="color:#B45309;">no billing email</span>' : esc(x.contact_email))
+        + '<br>Emails to: ' + (noMail ? '<span style="color:#B45309;">no billing email</span>' : esc(mailTo || x.contact_email))
         + ' · ' + (noAddr ? '<span style="color:#B45309;">no address on file (Billing plans → View)</span>' : esc(x.address)) + '</div></span></label>'
         + '<div data-fields style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:10px;">'
         + '<label><span style="' + L + '">Price before tax (' + esc(cur) + ')</span><input data-f="sub" value="' + ((Number(x.subtotal_cents) || 0) / 100).toFixed(2) + '" style="width:100%;' + F + '"></label>'
@@ -365,7 +366,19 @@
       + lab('BCC on its invoices', '<select data-biz-f="invoice_bcc" style="' + I + '">'
           + [['default', 'Platform default'], ['none', 'No one'], ['superadmins', 'Superadmins'], ['sales', 'Its salesperson'], ['both', 'Superadmins + salesperson']]
             .map(function (o) { return opt(o[0], o[1], o[0] === (a.invoice_bcc || 'default')); }).join('') + '</select>')
-      + '</div>';
+      + '</div>'
+      /* WHO GETS ITS INVOICE EMAILS (2026-11-30): the agency's own admins choose Admins only (default) or Admins and
+         directors in their Settings > Billing > KiddieTrac invoices. Read-only here, with the live list. */
+      + '<div data-kti-ro style="margin-top:10px;font-size:12.5px;color:#334155;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;padding:9px 11px;">'
+      + 'Invoice emails go to: <b>' + esc(a.invoice_recipients === 'admins_directors' ? 'Admins and directors' : 'Admins only') + '</b>'
+      + ' <span style="color:#64748B;">(set by the agency’s admins in their Settings → Billing → KiddieTrac invoices)</span>'
+      + '<div data-kti-list style="margin-top:4px;color:#64748B;">Loading who receives them…</div></div>';
+
+    api('/platform/billing-plans/' + a.id + '/invoice-recipients').then(function (r) {
+      var el = box.querySelector('[data-kti-list]'); if (!el) { return; }
+      el.innerHTML = ((r.to || []).length ? (r.to || []).map(function (x) { return '<b style="color:#0F172A;font-weight:600;">' + esc(x.email) + '</b> ' + esc(x.who); }).join('<br>') : '<span style="color:#B45309;">No one: no address on file.</span>')
+        + ((r.dropped || []).length ? '<div style="color:#92400E;margin-top:3px;">Left out: ' + r.dropped.map(function (x) { return esc(x.email) + ' (' + esc(x.why) + ')'; }).join('; ') + '</div>' : '');
+    }).catch(function (e) { var el = box.querySelector('[data-kti-list]'); if (el) { el.textContent = (e && e.message) || 'Could not load.'; } });
 
     var f = function (k) { return box.querySelector('[data-f="' + k + '"]'); };
     function cents(el) { return Math.round((parseFloat(String(el.value).replace(/[^0-9.\-]/g, '')) || 0) * 100); }
@@ -769,10 +782,15 @@
             /* SEVERAL ADDRESSES (2026-10-25, Anthony: "allow to add more than one email and save for future"): comma or
                new-line separated, prefilled from the addresses saved on the agency; tick to save them for next time
                (they are also used by the automatic billing emails). */
+            /* PREFILLED FROM THE ONE RULE (2026-11-30): the agency's setting (Admins only / Admins and directors), the same
+               list every other accounting email uses. A person still reads it before anything is sent. */
+            var rec = row.agency_id ? await api('/platform/billing-plans/' + row.agency_id + '/invoice-recipients').catch(function () { return null; }) : null;
+            var pre = rec ? (rec.to || []).map(function (x) { return x.email; }).join(', ') : '';
             var pr = await KT.prompt({
               title: 'Email invoice ' + (row.number || ''),
-              description: 'The PDF is attached. Separate several addresses with commas. A draft becomes issued once it is sent.',
-              fields: [{ key: 'to', label: 'Send to', type: 'textarea', value: (row.invoice_emails || row.agency_email || '').split(/[,;\s]+/).filter(Boolean).join(', ') },
+              description: 'The PDF is attached. Separate several addresses with commas. A draft becomes issued once it is sent.'
+                + (rec ? ' Filled in from this agency’s setting: ' + (rec.saved_mode === 'admins_directors' ? 'Admins and directors' : 'Admins only') + '.' : ''),
+              fields: [{ key: 'to', label: 'Send to', type: 'textarea', value: pre },
                 { key: 'save', label: 'For future invoices', type: 'select', value: '1', options: [{ value: '1', label: 'Save these addresses for this agency' }, { value: '0', label: 'Just this once' }] }],
               okLabel: 'Send invoice',
             });
@@ -1224,7 +1242,9 @@
             ov.remove(); render(main);
             if (KT.toast) KT.toast('✓', 'Invoice ' + r.invoice.number + ' saved', 'Total ' + money(r.invoice.amount_cents, cur), '#16A34A');
             if (r.invoice.status !== 'draft') {
-              var to = await KT.prompt({ title: 'Email the revised invoice?', description: 'Sends the updated PDF. Leave it if you will send it later.', fields: [{ key: 'to', label: 'Send to', type: 'email', value: r.invoice.agency_email || '' }], okLabel: 'Send revised invoice' });
+              var rec2 = r.invoice.agency_id ? await api('/platform/billing-plans/' + r.invoice.agency_id + '/invoice-recipients').catch(function () { return null; }) : null;   // the one rule (2026-11-30)
+              var to = await KT.prompt({ title: 'Email the revised invoice?', description: 'Sends the updated PDF. Leave it if you will send it later. Separate several addresses with commas.', fields: [{ key: 'to', label: 'Send to', type: 'textarea', value: rec2 ? (rec2.to || []).map(function (x) { return x.email; }).join(', ') : '' }], okLabel: 'Send revised invoice' });
+              if (to && typeof to === 'object') { to = to.to; }
               if (to && String(to).trim()) api('/platform/invoices/' + id + '/email', 'POST', { to: String(to).trim() }).then(function () { if (KT.toast) KT.toast('✉', 'Revised invoice sent', String(to).trim(), '#16A34A'); }).catch(function (e) { window.alert(e.message); });
             }
           })

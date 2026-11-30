@@ -19,6 +19,7 @@ screens: billing-settings
 - **⚙️ Defaults & fees**: invoice defaults, payment schedules, late fees, the late pickup fee, payment methods, autopay and surcharges.
 - **🛠 Billing comms**: the agency's email and SMS switches and the default language.
 - **🔔 Reminders**: automatic reminders about upcoming and overdue invoices. See [Automated billing reminders](automated-billing-reminders).
+- **📨 KiddieTrac invoices**: who gets the invoices, reminders and receipts KiddieTrac sends your agency. Agency admins only.
 
 Platform admins also see **🏦 Platform billing**: what KiddieTrac bills agencies, not what agencies bill families. See [Platform invoices](platform-invoices).
 
@@ -72,6 +73,16 @@ Tax applies to the subtotal: the base charge plus any line items. On each invoic
 
 > ⚠️ Turning email off stops invoice emails, billing reminders and announcements for the whole agency, including statements and resends from Accounting.
 
+## Who gets KiddieTrac's invoice emails
+
+KiddieTrac emails your agency its own invoices, due and overdue reminders, receipts and other billing notices. You choose who gets them.
+
+1. Open the **📨 KiddieTrac invoices** tab.
+2. Under **Invoice emails go to**, pick **Admins only** (the default) or **Admins and directors**. It saves as soon as you pick.
+3. **Who receives them** lists every address the emails go to right now, and why: your agency admins, the billing addresses KiddieTrac has on file for you and, with **Admins and directors**, the directors of your open centres.
+
+> 💡 With **Admins only**, a director's address is left out even if it was saved as a billing address, and **Left out** shows it.
+
 ## Who can do what
 
 - **Agency admins**: every tab.
@@ -88,6 +99,7 @@ Tax applies to the subtotal: the base charge plus any line items. On each invoic
 ??? Does changing the tax rate change old invoices? | No. It fills in on new invoices. Invoices already raised keep their own tax.
 ??? Does changing the notice days move existing payment schedules? | No. A schedule keeps the notice period it was created with; the new value is the starting point for new schedules.
 ??? Save failed. | The message after "Save failed:" says why, for example a value out of range. Fix the field and press Save again.
+??? Can a centre director change who gets KiddieTrac's invoice emails? | No. Only your agency admins can change it, on **📨 KiddieTrac invoices**. A director sees the emails only if you pick **Admins and directors**.
 
 ## Related screens
 

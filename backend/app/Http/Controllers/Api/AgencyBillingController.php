@@ -109,4 +109,42 @@ class AgencyBillingController extends Controller
         $sent = A::send($res['invoice'], (int) $res['invoice']->amount_cents > 0 ? 'prepay' : 'invoice');
         return response()->json(['invoice' => ['id' => (int) $res['invoice']->id, 'number' => $res['invoice']->number, 'amount_cents' => (int) $res['invoice']->amount_cents], 'sent' => $sent], 201);
     }
+
+    /* WHO GETS KIDDIETRAC'S INVOICE EMAILS (2026-11-30, Anthony: "invoices email should only go to the admin and not
+       directors - make this configurable" ... "put this setting in the agency setting where the admin can control this
+       setting"). Settings > Billing > KiddieTrac invoices. The agency's OWN admins (or a platform admin in that agency)
+       only: the role middleware passes an admin of ANY agency, so the active agency is checked here as well. */
+    private function adminHere(Request $r): int
+    {
+        $aid = $this->aid($r);
+        $uid = (int) $r->user()->id;
+        $ok = DB::table('role_assignments')->where('user_id', $uid)->where('active', 1)
+            ->where(fn ($w) => $w->where('role', 'platform_admin')->orWhere(fn ($x) => $x->where('role', 'agency_admin')->where('agency_id', $aid)))->exists();
+        abort_unless($ok, 403, 'Only this agency\'s admins can change where KiddieTrac invoices are emailed.');
+        return $aid;
+    }
+
+    /** GET /admin/kt-invoices/recipients[?mode=admins|admins_directors] - the setting and exactly who would receive them. */
+    public function recipients(Request $r): JsonResponse
+    {
+        $aid = $this->adminHere($r);
+        $mode = (string) $r->query('mode', '');
+        $list = A::recipientList($aid, isset(A::INVOICE_RECIPIENTS[$mode]) ? $mode : null);
+        return response()->json(['saved_mode' => A::recipientMode($aid), 'options' => A::INVOICE_RECIPIENTS] + $list);
+    }
+
+    /** PUT /admin/kt-invoices/recipients {mode} */
+    public function saveRecipients(Request $r): JsonResponse
+    {
+        $aid = $this->adminHere($r);
+        $d = $r->validate(['mode' => ['required', 'string', 'in:' . implode(',', array_keys(A::INVOICE_RECIPIENTS))]]);
+        $before = A::recipientMode($aid);
+        if ($before !== $d['mode']) {
+            DB::table('agencies')->where('id', $aid)->update(['invoice_recipients' => $d['mode'], 'updated_at' => now()]);
+            Audit::write(['user_id' => (int) $r->user()->id, 'agency_id' => $aid, 'action' => 'agency.invoice_recipients_changed', 'entity_type' => 'agency', 'entity_id' => $aid,
+                'payload' => json_encode(['summary' => 'KiddieTrac invoice emails now go to: ' . A::INVOICE_RECIPIENTS[$d['mode']] . ' (was ' . A::INVOICE_RECIPIENTS[$before] . ')',
+                    'from' => $before, 'to' => $d['mode']]), 'created_at' => now()]);
+        }
+        return response()->json(['saved_mode' => $d['mode'], 'options' => A::INVOICE_RECIPIENTS] + A::recipientList($aid, $d['mode']));
+    }
 }

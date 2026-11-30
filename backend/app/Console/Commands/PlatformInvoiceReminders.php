@@ -93,15 +93,16 @@ class PlatformInvoiceReminders extends Command
                 continue;
             }
 
-            $to = $redirect !== '' ? $redirect : trim((string) $r->agency_email);
-            if ($to === '' || ! filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            /* The one rule for platform invoice email (PlatformAccounts::recipients, 2026-11-30), not the contact alone. */
+            $to = $redirect !== '' ? [$redirect] : ($r->agency_id ? \App\Support\PlatformAccounts::recipients((int) $r->agency_id) : []);
+            if (! $to) {
                 $this->warn(sprintf('  skip  %-26s %s  no usable contact address', $name, $r->number));
                 $skipped++;
                 continue;
             }
 
             $money = \App\Support\PlatformBilling::money($due, $r->currency);
-            $this->line(sprintf('  send  %-26s %s  %dd overdue  %s  -> %s', $name, $r->number, $days, $money, $to));
+            $this->line(sprintf('  send  %-26s %s  %dd overdue  %s  -> %s', $name, $r->number, $days, $money, implode(', ', $to)));
 
             if (! $commit) {
                 $sent++;
@@ -133,6 +134,7 @@ class PlatformInvoiceReminders extends Command
                 ]);
 
                 Mail::html($html, function ($m) use ($to, $r, $pdf) {
+                    \App\Support\MailScope::platform($m);
                     $m->to($to)
                       ->from('noreply@kiddietrac.com', 'KiddieTrac')
                       ->replyTo('sales@kiddietrac.com', 'KiddieTrac')

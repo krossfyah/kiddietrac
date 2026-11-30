@@ -1100,6 +1100,7 @@ post platform/referral-credits | Added a referral credit for a customer's invoic
 post platform/referral-credits/{id}/cancel | Cancelled a referral credit
 post admin/kt-invoices/{id}/report-payment | Reported a payment on a KiddieTrac invoice
 post admin/kt-invoices/prepay-year | Asked for a 12-month prepayment invoice
+put admin/kt-invoices/recipients | Changed who gets KiddieTrac's invoice emails
 put meetings/{id} | Changed a meeting (attendees were told)
 post meetings/{id}/cancel | Cancelled a meeting (attendees were told)
 post meetings/{id}/respond | Answered a meeting invitation

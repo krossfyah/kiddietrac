@@ -18,6 +18,7 @@ roles: agency_admin, platform_admin
 - **⚙️ Valeurs par défaut et frais** : valeurs par défaut des factures, plans de paiement, frais de retard, frais de retard au départ, modes de paiement, prélèvement automatique et frais supplémentaires.
 - **🛠 Communications de facturation** : les interrupteurs courriel et texto de l'agence et la langue par défaut.
 - **🔔 Rappels** : rappels automatiques des factures à venir et en retard. Voir [Rappels de facturation automatiques](automated-billing-reminders).
+- **📨 Factures KiddieTrac** : qui reçoit les factures, rappels et reçus que KiddieTrac envoie à votre agence. Administrateurs d'agence seulement.
 
 L'administration de la plateforme voit aussi **🏦 Facturation de la plateforme** : ce que KiddieTrac facture aux agences, et non ce que les agences facturent aux familles. Voir [Factures de la plateforme](platform-invoices).
 
@@ -71,6 +72,16 @@ La taxe s'applique au sous-total : le montant de base plus les lignes ajoutées.
 
 > ⚠️ Désactiver le courriel arrête les courriels de facture, les rappels de facturation et les annonces pour toute l'agence, y compris les relevés et les renvois à partir de la Comptabilité.
 
+## Qui reçoit les courriels de facturation de KiddieTrac
+
+KiddieTrac envoie à votre agence ses propres factures, rappels d'échéance et de retard, reçus et autres avis de facturation. Vous choisissez qui les reçoit.
+
+1. Ouvrez l'onglet **📨 Factures KiddieTrac**.
+2. Sous **Invoice emails go to**, choisissez **Admins only** (par défaut) ou **Admins and directors**. Le choix est enregistré aussitôt.
+3. **Who receives them** liste chaque adresse qui reçoit ces courriels en ce moment, et pourquoi : vos administrateurs d'agence, les adresses de facturation que KiddieTrac a à votre dossier et, avec **Admins and directors**, les directions de vos centres ouverts.
+
+> 💡 Avec **Admins only**, l'adresse d'une direction est retirée même si elle a été enregistrée comme adresse de facturation, et **Left out** l'indique.
+
 ## Qui peut faire quoi
 
 - **Administration de l'agence** : tous les onglets.
@@ -87,6 +98,7 @@ La taxe s'applique au sous-total : le montant de base plus les lignes ajoutées.
 ??? Changer le taux de taxe modifie-t-il les anciennes factures? | Non. Le taux s'applique aux nouvelles factures. Les factures déjà émises gardent leur propre taxe.
 ??? Changer les jours de préavis déplace-t-il les plans de paiement existants? | Non. Un plan garde le préavis choisi à sa création ; la nouvelle valeur sert de point de départ aux nouveaux plans.
 ??? L'enregistrement a échoué. | Le message après « Save failed: » en donne la raison, par exemple une valeur hors limites. Corrigez le champ et enregistrez de nouveau.
+??? Une direction de centre peut-elle changer qui reçoit les courriels de facturation de KiddieTrac? | Non. Seuls vos administrateurs d'agence peuvent le changer, dans **📨 Factures KiddieTrac**. Une direction ne reçoit ces courriels que si vous choisissez **Admins and directors**.
 
 ## Écrans connexes
 

@@ -32,7 +32,7 @@ Las pestañas **Open**, **Paid** y **Voided** muestran su cantidad, con mosaicos
 
 1. **View invoice** abre el PDF (en cada fila, incluso las anuladas).
 2. **Emitir** (solo borradores) registra la fecha de emisión. No envía ningún correo.
-3. **Enviar factura por correo** pide la dirección cada vez; si no da ninguna, no se envía nada. Funciona en cualquier factura no anulada, así que puede reenviar una copia.
+3. **Enviar factura por correo** pide la dirección cada vez; si no da ninguna, no se envía nada. Funciona en cualquier factura no anulada, así que puede reenviar una copia. El cuadro se llena según el ajuste de la agencia (**Admins only** o **Admins and directors**, elegido por sus administradores en Ajustes → Facturación → **📨 Facturas de KiddieTrac**); con **Admins only** se rechaza la dirección de un director. Cada correo de facturación automático usa la misma lista, y **🏷️ Billing plans → View** la muestra en solo lectura.
 4. **Registrar pago** registra el dinero recibido.
 5. **Lines & payments** agrega una línea, quita un extra, usa **Waive late fees** o marca un pago como **Returned (NSF)…**.
 6. **Edit invoice** cambia las líneas, la fecha de vencimiento y el impuesto, con un **Reason for the change** que queda en el registro de auditoría.

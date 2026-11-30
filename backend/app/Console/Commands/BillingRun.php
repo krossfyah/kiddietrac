@@ -32,7 +32,9 @@ use Throwable;
  * INCOMPLETE, unattended and daily, is worse than one that does nothing — so this is a
  * hard precondition rather than something a flag can override.
  *
- * The recipient is the agency's own contact_email. That is a real departure from
+ * The recipients are PlatformAccounts::recipients() (2026-11-30): the one rule every platform invoice email uses
+ * (saved invoice addresses / contact email + the agency's admins, + its directors only if the agency's admins chose
+ * "Admins and directors"). It used to be the agency's contact_email alone. That is a real departure from
  * platform:send-invoice, which requires --to and refuses to guess: unattended sending has
  * nobody to confirm the address, so an agency with no usable contact is SKIPPED and left
  * as a draft rather than guessed at.
@@ -104,8 +106,8 @@ class BillingRun extends Command
                 ->where('pi.number', $number)
                 ->first(['pi.*', 'a.name as agency_name', 'a.contact_email as agency_email']);
 
-            $to = trim((string) ($inv->agency_email ?? ''));
-            if ($to === '' || ! filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            $to = $inv && $inv->agency_id ? \App\Support\PlatformAccounts::recipients((int) $inv->agency_id) : [];
+            if (! $to) {
                 /* Left as a draft on purpose. Unattended, there is nobody to confirm a
                    guessed address, and billing the wrong party is unrecoverable. */
                 $this->warn('  ' . $number . ': no usable contact address — left as a draft.');
@@ -131,6 +133,7 @@ class BillingRun extends Command
                 [, $html] = \App\Support\PlatformAccounts::compose(\App\Support\PlatformAccounts::invoice($number), 'invoice');   // accounts template (2026-10-25)
 
                 Mail::html($html, function ($m) use ($to, $number, $pdf) {
+                    \App\Support\MailScope::platform($m);
                     $m->to($to)
                       ->from('noreply@kiddietrac.com', 'KiddieTrac')
                       ->replyTo('sales@kiddietrac.com', 'KiddieTrac')
@@ -143,11 +146,11 @@ class BillingRun extends Command
                     'status' => 'issued',
                     'issued_at' => now(),
                     'sent_at' => now(),
-                    'sent_to' => $to,
+                    'sent_to' => mb_substr(implode(', ', $to), 0, 190),
                     'updated_at' => now(),
                 ]);
                 $sent++;
-                $this->line('  sent ' . $number . ' -> ' . $to);
+                $this->line('  sent ' . $number . ' -> ' . implode(', ', $to));
             } catch (Throwable $e) {
                 /* Stays a draft, so the next run retries rather than the invoice being
                    silently lost. */

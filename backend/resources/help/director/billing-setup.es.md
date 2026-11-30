@@ -18,6 +18,7 @@ roles: agency_admin, platform_admin
 - **⚙️ Valores predeterminados y cargos**: valores predeterminados de las facturas, planes de pago, cargos por mora, cargo por recogida tardía, métodos de pago, pago automático y recargos.
 - **🛠 Comunicaciones de facturación**: los interruptores de correo y SMS de la agencia y el idioma predeterminado.
 - **🔔 Recordatorios**: recordatorios automáticos de facturas próximas y vencidas. Vea [Recordatorios de facturación automáticos](automated-billing-reminders).
+- **📨 Facturas de KiddieTrac**: quién recibe las facturas, recordatorios y recibos que KiddieTrac envía a su agencia. Solo administradores de la agencia.
 
 Los administradores de la plataforma también ven **🏦 Facturación de la plataforma**: lo que KiddieTrac factura a las agencias, no lo que las agencias facturan a las familias. Vea [Facturas de la plataforma](platform-invoices).
 
@@ -71,6 +72,16 @@ El impuesto se aplica al subtotal: el cargo base más las líneas adicionales. E
 
 > ⚠️ Apagar el correo detiene los correos de facturas, los recordatorios de facturación y los anuncios para toda la agencia, incluidos los estados de cuenta y los reenvíos desde Contabilidad.
 
+## Quién recibe los correos de facturación de KiddieTrac
+
+KiddieTrac envía a su agencia sus propias facturas, recordatorios de vencimiento y de atraso, recibos y otros avisos de facturación. Usted elige quién los recibe.
+
+1. Abra la pestaña **📨 Facturas de KiddieTrac**.
+2. En **Invoice emails go to**, elija **Admins only** (predeterminado) o **Admins and directors**. Se guarda en cuanto elige.
+3. **Who receives them** lista cada dirección que recibe estos correos ahora mismo, y por qué: sus administradores de la agencia, las direcciones de facturación que KiddieTrac tiene registradas y, con **Admins and directors**, los directores de sus centros abiertos.
+
+> 💡 Con **Admins only**, la dirección de un director se omite aunque se haya guardado como dirección de facturación, y **Left out** lo muestra.
+
 ## Quién puede hacer qué
 
 - **Administradores de la agencia**: todas las pestañas.
@@ -87,6 +98,7 @@ El impuesto se aplica al subtotal: el cargo base más las líneas adicionales. E
 ??? ¿Cambiar la tasa de impuesto cambia las facturas anteriores? | No. Se aplica a las facturas nuevas. Las ya emitidas conservan su propio impuesto.
 ??? ¿Cambiar los días de aviso mueve los planes de pago existentes? | No. Un plan conserva el aviso con el que se creó; el nuevo valor es el punto de partida de los planes nuevos.
 ??? No se pudo guardar. | El mensaje después de "Save failed:" dice por qué, por ejemplo un valor fuera de rango. Corrija el campo y guarde de nuevo.
+??? ¿Puede un director de centro cambiar quién recibe los correos de facturación de KiddieTrac? | No. Solo sus administradores de la agencia pueden cambiarlo, en **📨 Facturas de KiddieTrac**. Un director recibe estos correos solo si elige **Admins and directors**.
 
 ## Pantallas relacionadas
 

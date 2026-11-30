@@ -116,6 +116,7 @@ class PlatformInvoiceController extends Controller
             'legal_name', 'address_line1', 'address_line2', 'city', 'province', 'postal_code', 'country', 'website',
             // Recurring invoicing + BCC (2026-10-25).
             'recurring_enabled', 'billing_starts_at', 'billing_ends_at', 'account_manager_user_id', 'invoice_bcc',
+            'invoice_recipients',   // set by the agency's admins (Settings > Billing), shown read-only here (2026-11-30)
         ]);
 
         return response()->json([
@@ -144,6 +145,7 @@ class PlatformInvoiceController extends Controller
                     ...self::licenceGross((int) $a->id),
                     'recurring_enabled' => (bool) ($a->recurring_enabled ?? false), 'billing_starts_at' => $a->billing_starts_at ?? null, 'billing_ends_at' => $a->billing_ends_at ?? null,
                     'account_manager_user_id' => $a->account_manager_user_id ? (int) $a->account_manager_user_id : null, 'invoice_bcc' => $a->invoice_bcc ?? 'default',
+                    'invoice_recipients' => isset(\App\Support\PlatformAccounts::INVOICE_RECIPIENTS[(string) $a->invoice_recipients]) ? $a->invoice_recipients : 'admins',
                     'recurring_skip' => \App\Support\PlatformBilling::recurringSkip($a, \App\Support\AgencyTime::today()),
                     'tax_registration' => $a->tax_registration,
                     'contact_email' => $a->contact_email,
@@ -189,6 +191,17 @@ class PlatformInvoiceController extends Controller
             else $gross += $net;
         }
         return ['licence_gross_cents' => $gross, 'licence_discount_cents' => $off];
+    }
+
+    /** GET /platform/billing-plans/{agencyId}/invoice-recipients - read-only: the agency's own setting and who gets its
+        invoice emails (2026-11-30). The agency's admins change it (Settings > Billing > KiddieTrac invoices). */
+    public function invoiceRecipients(int $agencyId): JsonResponse
+    {
+        if (! DB::table('agencies')->where('id', $agencyId)->exists()) {
+            return response()->json(['message' => 'Agency not found.'], 404);
+        }
+        return response()->json(['saved_mode' => \App\Support\PlatformAccounts::recipientMode($agencyId), 'options' => \App\Support\PlatformAccounts::INVOICE_RECIPIENTS]
+            + \App\Support\PlatformAccounts::recipientList($agencyId));
     }
 
     /** Set an agency's recurring plan: price, currency, cadence, tax. */
@@ -302,6 +315,8 @@ class PlatformInvoiceController extends Controller
             $withInfo = fn ($p) => $p + [
                 'legal_name' => $info[$p['agency_id']]->legal_name ?? null,
                 'contact_email' => $info[$p['agency_id']]->contact_email ?? null,
+                // Where its invoice emails would go: the one rule (PlatformAccounts::recipients, 2026-11-30).
+                'email_to' => \App\Support\PlatformAccounts::recipients((int) $p['agency_id']),
                 'address' => trim(implode(', ', array_filter([$info[$p['agency_id']]->address_line1 ?? null, $info[$p['agency_id']]->city ?? null, $info[$p['agency_id']]->province ?? null]))),
                 'billing_status' => $info[$p['agency_id']]->billing_status ?? null,
                 'interval_label' => \App\Support\PlatformBilling::intervalLabel($p['interval']),
@@ -433,6 +448,13 @@ class PlatformInvoiceController extends Controller
             $html = str_replace('<p style="margin:0 0 16px;line-height:1.65;">', '<p style="margin:0 0 16px;line-height:1.65;">' . nl2br(e(trim($data['message']))) . '</p><p style="margin:0 0 16px;line-height:1.65;">', $html);
         }
 
+        /* The agency's own setting (2026-11-30): under "Admins only" a director's address is refused, never sent to. */
+        if ($inv->agency_id && ($refused = \App\Support\PlatformAccounts::refusedFor((int) $inv->agency_id, $toList))) {
+            return response()->json(['message' => 'Not sent. ' . implode(', ', $refused) . (count($refused) === 1 ? ' is a director' : ' are directors')
+                . ' at this agency, and its admins chose "Admins only" for KiddieTrac invoices (their Settings > Billing). Remove '
+                . (count($refused) === 1 ? 'it' : 'them') . ' and send again.'], 422);
+        }
+
         $to = $toList;
         $bcc = array_values(array_diff(\App\Support\PlatformBilling::invoiceBcc((int) $inv->agency_id), $toList));   // 2026-10-25
         Mail::html($html, function ($m) use ($to, $inv, $pdf, $bcc, $acctSubject) {
@@ -448,10 +470,16 @@ class PlatformInvoiceController extends Controller
         });
 
         $update = ['sent_at' => now(), 'sent_to' => mb_substr(implode(', ', $toList), 0, 190), 'updated_at' => now()];
+        /* Saved = only the EXTRA addresses (2026-11-30). The popup is now prefilled with the agency's admins (the one rule),
+           and they already get every accounting email from their role; saving them as addresses would keep sending to
+           someone after their admin role ends. Nothing left over = the typed list is saved as typed (so removing an
+           address still removes it, and the contact email does not come back by itself). */
+        $keep = $inv->agency_id ? array_values(array_diff($toList, array_keys(\App\Support\PlatformAccounts::people((int) $inv->agency_id, 'admins_directors')))) : [];
+        $keep = $keep ?: $toList;
         if (! empty($data['save']) && $inv->agency_id) {
-            DB::table('agencies')->where('id', (int) $inv->agency_id)->update(['invoice_emails' => implode(',', $toList)]);
+            DB::table('agencies')->where('id', (int) $inv->agency_id)->update(['invoice_emails' => implode(',', $keep)]);
             \App\Support\Audit::write(['user_id' => (int) $request->user()->id, 'agency_id' => (int) $inv->agency_id, 'action' => 'platform.invoice_emails_saved', 'entity_type' => 'agency', 'entity_id' => (int) $inv->agency_id,
-                'payload' => json_encode(['summary' => 'Saved the invoice addresses: ' . implode(', ', $toList)]), 'created_at' => now()]);
+                'payload' => json_encode(['summary' => 'Saved the invoice addresses: ' . implode(', ', $keep)]), 'created_at' => now()]);
         }
         if ((string) $inv->status === 'draft') {
             $update['status'] = 'issued';

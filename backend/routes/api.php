@@ -2540,6 +2540,7 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
     Route::put   ('/platform/billing-recurring',       [\App\Http\Controllers\Api\PlatformInvoiceController::class, 'saveRecurring'])->middleware('role:platform_admin');
     Route::get   ('/platform/billing-plans',           [\App\Http\Controllers\Api\PlatformInvoiceController::class, 'plans'])->middleware('role:platform_admin');
     Route::put   ('/platform/billing-plans/{agencyId}',[\App\Http\Controllers\Api\PlatformInvoiceController::class, 'savePlan'])->middleware('role:platform_admin');
+    Route::get   ('/platform/billing-plans/{agencyId}/invoice-recipients', [\App\Http\Controllers\Api\PlatformInvoiceController::class, 'invoiceRecipients'])->whereNumber('agencyId')->middleware('role:platform_admin');
 
     /* RESELLERS (2026-10-21). Platform admins manage resellers; a reseller admin edits only
        its own brand and sees only its own agencies' names (ResellerController). */
@@ -2615,6 +2616,9 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
     Route::get   ('/admin/kt-invoices/receipts/{payment}', [\App\Http\Controllers\Api\AgencyBillingController::class, 'receipt'])->whereNumber('payment')->middleware('role:agency_admin,platform_admin');
     Route::post  ('/admin/kt-invoices/{id}/report-payment', [\App\Http\Controllers\Api\AgencyBillingController::class, 'reportPayment'])->whereNumber('id')->middleware(['role:agency_admin,platform_admin', 'throttle:20,1,r-grp-2589']);
     Route::post  ('/admin/kt-invoices/prepay-year', [\App\Http\Controllers\Api\AgencyBillingController::class, 'prepayYear'])->middleware(['role:agency_admin,platform_admin', 'throttle:5,1,r-grp-2590']);
+    // Who gets KiddieTrac's invoice emails: the agency's own admins choose (2026-11-30). Agency admin here checked in the controller.
+    Route::get   ('/admin/kt-invoices/recipients', [\App\Http\Controllers\Api\AgencyBillingController::class, 'recipients'])->middleware('role:agency_admin,platform_admin');
+    Route::put   ('/admin/kt-invoices/recipients', [\App\Http\Controllers\Api\AgencyBillingController::class, 'saveRecipients'])->middleware(['role:agency_admin,platform_admin', 'throttle:30,1,r-invr-1130']);
     Route::post  ('/platform/invoices/{id}/mark-paid', [\App\Http\Controllers\Api\PlatformInvoiceController::class, 'markPaid'])->where('id', '[0-9]+')->middleware('role:platform_admin');
     Route::post  ('/platform/invoices/{id}/void',      [\App\Http\Controllers\Api\PlatformInvoiceController::class, 'void'])->where('id', '[0-9]+')->middleware('role:platform_admin');
     // Phone & voicemail (2026-09-29): greeting voice/wording + voicemail counts, platform admins.

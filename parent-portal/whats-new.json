@@ -2,6 +2,23 @@
     "updated": "2026-11-30",
     "entries": [
         {
+            "type": "new",
+            "date": "2026-11-30",
+            "icon": "📨",
+            "title": "Choose who gets KiddieTrac's invoice emails",
+            "body": "KiddieTrac's invoices, reminders and receipts to your agency now go to your agency admins only. To include your centre directors, open Settings → Billing → KiddieTrac invoices and pick Admins and directors. The tab shows exactly who receives them.",
+            "roles": [
+                "agency_admin",
+                "platform_admin"
+            ],
+            "title_fr": "Choisissez qui reçoit les courriels de facturation de KiddieTrac",
+            "body_fr": "Les factures, rappels et reçus que KiddieTrac envoie à votre agence vont maintenant à vos administrateurs d'agence seulement. Pour inclure vos directions de centre, ouvrez Réglages → Facturation → Factures KiddieTrac et choisissez Admins and directors. L'onglet montre exactement qui les reçoit.",
+            "title_es": "Elija quién recibe los correos de facturación de KiddieTrac",
+            "body_es": "Las facturas, recordatorios y recibos que KiddieTrac envía a su agencia ahora van solo a sus administradores de la agencia. Para incluir a sus directores de centro, abra Ajustes → Facturación → Facturas de KiddieTrac y elija Admins and directors. La pestaña muestra exactamente quién los recibe.",
+            "title_hi": "चुनें कि KiddieTrac के बिलिंग ईमेल किसे मिलें",
+            "body_hi": "KiddieTrac आपकी एजेंसी को जो चालान, अनुस्मारक और रसीदें भेजता है, वे अब केवल आपके एजेंसी एडमिन को जाती हैं। केंद्र डायरेक्टरों को शामिल करने के लिए Settings → Billing → KiddieTrac चालान खोलें और Admins and directors चुनें। टैब ठीक-ठीक दिखाता है कि उन्हें कौन पाता है।"
+        },
+        {
             "type": "improved",
             "date": "2026-11-30",
             "icon": "🧩",

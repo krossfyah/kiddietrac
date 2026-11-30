@@ -270,26 +270,124 @@ final class PlatformAccounts
         return max(0, (int) $inv->amount_cents - (int) $inv->amount_paid_cents);
     }
 
-    /** Who gets accounting email for an agency (never guessed: no address, no email). */
-    public static function recipients(int $agencyId): array
+    /* WHO GETS AN AGENCY'S INVOICE + ACCOUNTING EMAIL: ONE RULE (2026-11-30, Anthony: "invoices email should only go to
+       the admin and not directors - make this configurable with a setting in the portal that can be defined for each
+       agency"). Per agency, agencies.invoice_recipients: NULL/'admins' = Admins only (the default), 'admins_directors'
+       = Admins and directors. Every platform invoice email reads recipients(): send() (invoice, upcoming, due, overdue,
+       paid, payment, late fee, NSF, refund, prepay), the nightly billing run, platform:invoice-reminders, and the
+       Email invoice popup's prefill (its typed list is checked with refusedFor()). */
+    public const INVOICE_RECIPIENTS = ['admins' => 'Admins only', 'admins_directors' => 'Admins and directors'];
+
+    /** This agency's setting: 'admins' (default) or 'admins_directors'. */
+    public static function recipientMode(int $agencyId): string
     {
+        $m = (string) (DB::table('agencies')->where('id', $agencyId)->value('invoice_recipients') ?? '');
+        return isset(self::INVOICE_RECIPIENTS[$m]) ? $m : 'admins';
+    }
+
+    /** Who gets accounting email for an agency (never guessed: no address, no email). */
+    public static function recipients(int $agencyId, ?string $mode = null): array
+    {
+        return array_column(self::recipientList($agencyId, $mode)['to'], 'email');
+    }
+
+    /**
+     * The rule, with reasons (shown live on the agency's Settings > Billing > KiddieTrac invoices tab, set by its admins):
+     *   ['mode', 'to' => [{email, who}], 'dropped' => [{email, why}]].
+     *  - the global switch (billing.accounts.recipients) still decides contact / admins / both;
+     *  - contact part: the addresses saved from the Email invoice popup, else the agency's contact email. Under Admins
+     *    only, a saved address whose person is a director here (and not an admin) is DROPPED, so a director never gets
+     *    invoices through the saved list either;
+     *  - people part: the agency's own active admins (+ the directors of its open centres under Admins and directors).
+     *    Outsiders (platform admins, integration logins, reseller grants) hold admin rows for access only and are left
+     *    out (AgencyOutsiders rule); superadmins still get their copy by BCC (invoiceBcc).
+     */
+    public static function recipientList(int $agencyId, ?string $mode = null): array
+    {
+        $mode = ($mode !== null && isset(self::INVOICE_RECIPIENTS[$mode])) ? $mode : self::recipientMode($agencyId);
         $s = self::settings();
-        $out = [];
+        $to = []; $dropped = [];
+        $add = function (string $e, string $who) use (&$to) {
+            $e = strtolower(trim($e));
+            if (! filter_var($e, FILTER_VALIDATE_EMAIL)) return;
+            if (isset($to[$e])) { if (! str_contains($to[$e]['who'], $who)) $to[$e]['who'] .= ' · ' . $who; return; }
+            $to[$e] = ['email' => $e, 'who' => $who];
+        };
         if ($s['recipients'] !== 'admins') {
             /* The addresses saved from the Email invoice popup take the place of the contact email (2026-10-25). */
             $ag = DB::table('agencies')->where('id', $agencyId)->first(['contact_email', 'invoice_emails']);
-            $saved = array_filter(array_map('trim', explode(',', (string) ($ag->invoice_emails ?? ''))));
-            foreach ($saved ?: [trim((string) ($ag->contact_email ?? ''))] as $c) {
-                if (filter_var($c, FILTER_VALIDATE_EMAIL)) $out[] = strtolower($c);
+            $saved = array_values(array_filter(array_map(fn ($x) => strtolower(trim($x)), explode(',', (string) ($ag->invoice_emails ?? '')))));
+            $list = $saved ?: array_filter([strtolower(trim((string) ($ag->contact_email ?? '')))]);
+            $roles = self::rolesByEmail($agencyId, $list);
+            foreach ($list as $c) {
+                $r = $roles[$c] ?? null;
+                $tag = $r ? ' (' . $r['name'] . ', ' . implode(' + ', $r['labels']) . ')' : '';
+                if ($mode === 'admins' && $r && self::directorNotAdmin($r)) {
+                    $dropped[] = ['email' => $c, 'why' => 'Director' . ($r['name'] !== '' ? ' (' . $r['name'] . ')' : '') . ': this agency sends invoices to admins only'];
+                    continue;
+                }
+                $add($c, ($saved ? 'Saved invoice address' : 'Billing email') . $tag);
             }
         }
         if ($s['recipients'] !== 'contact') {
-            foreach (DB::table('role_assignments as ra')->join('users as u', 'u.id', '=', 'ra.user_id')->where('ra.agency_id', $agencyId)
-                ->where('ra.role', 'agency_admin')->where('ra.active', 1)->whereNull('u.deleted_at')->pluck('u.email') as $e) {
-                if (filter_var($e, FILTER_VALIDATE_EMAIL)) $out[] = strtolower($e);
+            foreach (self::people($agencyId, $mode) as $e => $who) $add($e, $who);
+        }
+        return ['mode' => $mode, 'to' => array_values($to), 'dropped' => $dropped];
+    }
+
+    /** email => who: the agency's own active admins (+ the directors of its open centres under 'admins_directors'). */
+    public static function people(int $agencyId, string $mode): array
+    {
+        $out = AgencySignatories::outsiderIds();
+        $q = fn ($b) => Audience::excludeService($b->join('users as u', 'u.id', '=', 'ra.user_id')->where('ra.active', 1)
+            ->whereNull('ra.granted_by_reseller_id')->whereNull('u.deleted_at')->where('u.status', 'active')
+            ->when($out, fn ($w) => $w->whereNotIn('u.id', $out)))
+            ->orderBy('u.first_name')->get(['u.email', 'u.first_name']);
+        $res = [];
+        foreach ($q(DB::table('role_assignments as ra')->where('ra.role', 'agency_admin')->where('ra.agency_id', $agencyId)) as $u) {
+            $e = strtolower(trim((string) $u->email));
+            if (filter_var($e, FILTER_VALIDATE_EMAIL) && ! isset($res[$e])) $res[$e] = 'Agency admin (' . trim((string) $u->first_name) . ')';
+        }
+        if ($mode === 'admins_directors') {
+            foreach ($q(DB::table('role_assignments as ra')->where('ra.role', 'centre_director')->whereIn('ra.centre_id', Live::centreIds($agencyId) ?: [0])) as $u) {
+                $e = strtolower(trim((string) $u->email));
+                if (filter_var($e, FILTER_VALIDATE_EMAIL) && ! isset($res[$e])) $res[$e] = 'Director (' . trim((string) $u->first_name) . ')';
             }
         }
-        return array_values(array_unique($out));
+        return $res;
+    }
+
+    /** Typed addresses (the Email invoice popup) this agency's setting refuses: a director's, under Admins only. */
+    public static function refusedFor(int $agencyId, array $emails): array
+    {
+        if (self::recipientMode($agencyId) !== 'admins') return [];
+        $roles = self::rolesByEmail($agencyId, $emails);
+        return array_values(array_filter(array_map(fn ($e) => strtolower(trim($e)), $emails), fn ($e) => isset($roles[$e]) && self::directorNotAdmin($roles[$e])));
+    }
+
+    private static function directorNotAdmin(array $r): bool
+    {
+        return in_array('centre_director', $r['roles'], true) && ! in_array('agency_admin', $r['roles'], true);
+    }
+
+    /** email => {name, roles[], labels[]}: the active roles in THIS agency of the (not deleted) people behind each address. */
+    private static function rolesByEmail(int $agencyId, array $emails): array
+    {
+        $emails = array_values(array_unique(array_filter(array_map(fn ($e) => strtolower(trim((string) $e)), $emails))));
+        if (! $emails) return [];
+        $label = ['agency_admin' => 'Agency admin', 'centre_director' => 'Director', 'educator' => 'Educator', 'home_visitor' => 'Home visitor',
+            'guardian' => 'Parent', 'auditor' => 'Auditor', 'integration' => 'Integration'];
+        $rows = DB::table('role_assignments as ra')->join('users as u', 'u.id', '=', 'ra.user_id')->leftJoin('centres as c', 'c.id', '=', 'ra.centre_id')
+            ->where('ra.active', 1)->whereNull('u.deleted_at')->whereIn(DB::raw('LOWER(u.email)'), $emails)
+            ->where(fn ($w) => $w->where('ra.agency_id', $agencyId)->orWhere('c.agency_id', $agencyId))
+            ->get([DB::raw('LOWER(u.email) as em'), 'u.first_name', 'ra.role']);
+        $out = [];
+        foreach ($rows as $r) {
+            $o = $out[$r->em] ?? ['name' => trim((string) $r->first_name), 'roles' => [], 'labels' => []];
+            if (! in_array($r->role, $o['roles'], true)) { $o['roles'][] = $r->role; $o['labels'][] = $label[$r->role] ?? $r->role; }
+            $out[$r->em] = $o;
+        }
+        return $out;
     }
 
     /* ── the ledger ──────────────────────────────────────────────────────────────── */
