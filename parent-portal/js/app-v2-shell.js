@@ -491,7 +491,6 @@
           { hash: 'hr',                label: 'HR dashboard',           icon: '🧑‍💼' },
           { hash: 'hr-people',         label: 'People',                 icon: '👥', hrFold: true },
           { hash: 'time-off',          label: 'Time off',               icon: '🌴', alt: 'hr-time-off' },
-          { hash: 'hr-absence',        label: 'Absence & lateness',     icon: '🤒', hrFold: true },
           { hash: 'schedule',          label: 'Rota & shifts',          icon: '🗒️', alt: 'hr-rota' },
           { hash: 'timesheets',        label: 'Clock-ins & timesheets', icon: '🕘', alt: 'hr-timesheets' },
           { hash: 'payroll',           label: 'Payroll',                icon: '💼', alt: 'hr-payroll' },
@@ -561,7 +560,7 @@
           // Staff training & household residents (2026-10-10): shown only where the jurisdiction has rules (kt-staff-compliance.js).
           { hash: 'household',        label: 'Household residents', icon: '🛋️' },
           { hash: 'audit-logs',       label: 'Audit log',        icon: '📜' },
-          { hash: 'privacy-breaches', label: 'Privacy breaches', icon: '🔓' },   // PIPEDA breach register (2026-11-06)
+          { hash: 'privacy-breaches', label: 'Report a privacy breach', icon: '🔓' },   // report only; the register is Platform > Privacy breaches (2026-11-29)
           { hash: 'privacy-requests', label: 'Privacy requests', icon: '📥' },   // PIPEDA s. 8 access / correction requests (2026-11-10)
           { hash: 'photo-permissions', label: 'Photo permissions', icon: '🤳' },  // per-child photo consent (2026-11-06)
           { hash: 'closures',         label: 'Closures',         icon: '🚫' },
@@ -698,7 +697,7 @@
           { hash: 'withdrawals',   label: 'Withdrawals',      icon: '🚸' },
           { hash: 'medications',   label: 'Medications',      icon: '💊' },
           { hash: 'immunizations', label: 'Immunizations',    icon: '🩹' },
-          { hash: 'privacy-breaches', label: 'Privacy breaches', icon: '🔓' },   // read-only, own centres (2026-11-06)
+          { hash: 'privacy-breaches', label: 'Report a privacy breach', icon: '🔓' },   // report only, own centres or agency-wide (2026-11-29)
           { hash: 'photo-permissions', label: 'Photo permissions', icon: '🤳' },  // own centres; records paper forms (2026-11-06)
           // Their centres' forms, sign-offs and file requests; uploads tie to their centre (CentreScope::people, 2026-11-13).
           { hash: 'forms-manager',     label: 'Forms Manager',     icon: '🗂️' },
@@ -732,7 +731,6 @@
           { hash: 'hr-people',         label: 'People',                 icon: '👥', hrFold: true },
           { hash: 'time-off',          label: 'Time off',               icon: '🌴', alt: 'hr-time-off' },
           { hash: 'cover-requests',    label: 'Cover shifts',           icon: '🤚' },   // substitute pool: open cover to take (2026-11-28)
-          { hash: 'hr-absence',        label: 'Absence & lateness',     icon: '🤒', hrFold: true },
           { hash: 'schedule',          label: 'Rota & shifts',          icon: '🗒️', alt: 'hr-rota' },
           { hash: 'timesheets',        label: 'Clock-ins & timesheets', icon: '🕘', alt: 'hr-timesheets' },
           { hash: 'payroll',           label: 'Payroll',                icon: '💼', alt: 'hr-payroll' },
@@ -1463,7 +1461,7 @@
          disagreed with the sidebar (Careers and Sales reports both 💼). Same icons as agency-switcher.js (2026-11-27). */
       'licences': '🔑', 'platform-careers': '📨', 'sales-invoices': '🏦', 'admin-mrr': '💰', 'platform-sales': '💹',
       'admin-features': '🚩', 'admin-branding': '🎨', 'maintenance': '🛠️', 'mail-settings': '📬', 'digest-status': '📰',
-      'backups': '🗄️', 'compliance-evidence': '🛡️', 'social-settings': '🔏', 'security-alerts': '🚨' };
+      'backups': '🗄️', 'compliance-evidence': '🛡️', 'social-settings': '🔏', 'security-alerts': '🚨', 'platform-privacy-breaches': '🔓' };
 
     /* And a NAME, where the hash is not one. The fallback below turns "my-hours"
        into "My Hours" — which is where the banner title came from, so renaming the
@@ -1485,7 +1483,7 @@
     /* Names the title-case fallback gets wrong ("Prospect Ndas"), for every role. */
     /* Website (2026-10-23): it moved into the Platform section, which this list does not read,
        so its banner fell back to "Marketing Site" with the default ✨ (Anthony: "not unique"). */
-    var EXTRA_NAMES = { 'prospect-ndas': 'Prospect NDAs', 'marketing-site': 'Website', 'platform-sales': 'Sales reports', 'platform-careers': 'Careers', 'sales-invoices': 'Accounting AR/AP', 'social-settings': 'Sign-in methods', 'walk': 'Walk Watch', 'walks': 'Walk Watch', 'play-spark': 'Play Spark',
+    var EXTRA_NAMES = { 'platform-privacy-breaches': 'Privacy breaches', 'prospect-ndas': 'Prospect NDAs', 'marketing-site': 'Website', 'platform-sales': 'Sales reports', 'platform-careers': 'Careers', 'sales-invoices': 'Accounting AR/AP', 'social-settings': 'Sign-in methods', 'walk': 'Walk Watch', 'walks': 'Walk Watch', 'play-spark': 'Play Spark',
       'ai-usage': 'AI usage', 'usage-spend': 'Usage & spend', 'ask': 'Ask KiddieTrac' };   // were "Ai Usage" / "Usage Spend" (2026-10-28)
     var override = (EXTRA_LABELS[role] || {})[base] || EXTRA_NAMES[base];
     // 🗂️, not 📄: "My documents" already has 📄 in the same sidebar (2026-10-28 sweep).
@@ -1551,7 +1549,7 @@
     'tasks': 'Assign tasks to educators, home visitors and parents, and track them to completion.',
     'my-tasks': 'Tasks assigned to you — mark them in progress or done.',
     'certifications': 'Staff qualifications and their expiry dates.',
-    'timesheets': 'Hours worked, ready for payroll.',
+    'timesheets': 'Hours worked, ready for payroll, plus absence and lateness.',
     'time-clock': 'Clock in and out.',
     'time-off': 'Leave requests awaiting a decision.',
     'hr': 'Your HR setup, who is off, probation and what needs doing next.',
@@ -1565,7 +1563,7 @@
     'hr-settings': 'Leave year, short absences and attendance rules.',
     'hr-time-off': 'Leave balances and leave types.',
     'hr-rota': 'The rota plan, availability, swaps and open shifts.',
-    'hr-timesheets': 'Approving and locking each pay period, and overtime.',
+    'hr-timesheets': 'Approving and locking each pay period, overtime, absence and lateness.',
     'hr-payroll': 'Expense and mileage claims.',
     'my-hr': 'Your onboarding checklist, courses, reviews and goals.',
     'substitutes': 'Cover for absent staff.',
@@ -1655,7 +1653,8 @@
     'birthday-settings': 'Warm notes when a child or colleague has a birthday coming up.',
     'payroll-settings': 'When payroll is next due, so the overview can count down to it.',
     'data-retention': 'How long records are kept before deletion.',
-    'privacy-breaches': 'The record of every privacy breach, kept 24 months as PIPEDA requires.',
+    'privacy-breaches': 'Tell KiddieTrac\'s privacy team about a privacy breach, the same day.',
+    'platform-privacy-breaches': 'Every agency\'s privacy breaches, kept 24 months as PIPEDA requires. Platform admins only.',
     'privacy-requests': 'Requests to see, correct or delete personal information, with the 30-day deadline.',
     'signin-locks': 'Pause sign-in for a person, a centre or provider, and lift it when ready.',
     'photo-permissions': 'What each family allows for photos and videos of their child.',

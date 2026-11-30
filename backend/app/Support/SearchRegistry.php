@@ -267,7 +267,7 @@ final class SearchRegistry
         'report_card_requests' => 'a family\'s request for a child\'s report card, worked on the Report cards screen; report cards themselves are a known gap',
         'sales_campaign_templates' => 'a team\'s handful of email templates, picked from the template list on Sales > Campaigns',
         // 2026-11-06 (privacy breach register)
-        'privacy_breaches' => 'the confidential privacy breach register (PIPEDA s. 10.3), opened from Privacy breaches by agency admins only; never surfaced in a global box',
+        'privacy_breaches' => 'the confidential privacy breach register (PIPEDA s. 10.3), opened from Platform > Privacy breaches by platform admins only (agencies only report one, 2026-11-29); never surfaced in a global box',
         // 2026-11-10 (privacy requests)
         'privacy_acknowledgments' => 'a record that a parent read the privacy notice; counted on Data retention, never surfaced in a global box',
         // 2026-11-10 (ticket #244: tables added 2026-11-09/10 without a classification)

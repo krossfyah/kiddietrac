@@ -182,6 +182,10 @@
       '<a href="#security-alerts" class="nav-link" data-hash="security-alerts">' +
         '<span class="nav-icon">🚨</span><span class="nav-label">Security alerts</span>' +
       '</a>' +
+      // Privacy breaches (2026-11-29): every agency's PIPEDA breach register, platform admins only (agencies only report).
+      '<a href="#platform-privacy-breaches" class="nav-link" data-hash="platform-privacy-breaches">' +
+        '<span class="nav-icon">🔓</span><span class="nav-label">Privacy breaches</span>' +
+      '</a>' +
       // Website (2026-10-23, Anthony: "move website into platform overview on the sidebar").
       '<a href="#marketing-site" class="nav-link" data-hash="marketing-site">' +
         '<span class="nav-icon">🌍</span><span class="nav-label">Website</span>' +

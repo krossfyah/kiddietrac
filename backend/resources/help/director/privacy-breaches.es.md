@@ -1,73 +1,54 @@
 ---
-title: Registro de violaciones de privacidad
+title: Reportar una violación de privacidad
 ---
-# Registro de violaciones de privacidad
+# Reportar una violación de privacidad
 
-**Administration › Privacy breaches** es el registro de violaciones de privacidad de su agencia: cada vez que se
-perdió, se vio o se envió información personal donde no debía (un correo a la familia equivocada, una tableta
-perdida, una lista olvidada en la impresora). La ley canadiense de privacidad (PIPEDA) exige registrar cada violación
-y guardar el registro 24 meses, aunque decida que no hace falta denunciarla. Regístrela aquí en cuanto lo sepa y
-complete el resto a medida que avance.
+Una violación de privacidad es cualquier vez que información personal se perdió, se vio o se envió donde no debía: un
+correo a la familia equivocada, una tableta perdida, una lista olvidada en la impresora. La ley canadiense (PIPEDA)
+exige registrar cada violación y conservarla 24 meses, y algunas deben reportarse al Comisionado de Privacidad.
 
-[[open: #privacy-breaches | Abrir el registro de violaciones]]
+El equipo de privacidad de KiddieTrac lleva ese registro por usted. Su parte es **reportar la violación el mismo día**,
+aunque parezca menor. El equipo la registra, decide con usted si debe reportarse y le da seguimiento.
 
-## Registrar una violación
+[[open: #privacy-breaches | Reportar una violación de privacidad]]
 
-1. Pulse **+ Record a breach**.
-2. En **What happened**, ponga un título, la fecha **Discovered on** y una descripción sencilla. Agregue **Happened on** / **Happened until** y el **Centre** si los conoce (o **Whole agency / not one centre**).
-3. En **Information and people involved**, describa el tipo de información, anote las cifras en **People affected** y **Children affected**, y **Who received it or could see it**.
-4. En **Containment**, escriba qué se hizo para detenerla (recuperar el correo, pedir a los destinatarios que lo borren, cambiar una contraseña) y la fecha **Contained on**.
-5. Pulse **Record breach**. Aparece un aviso verde **Breach recorded** con su referencia y el registro se vuelve a abrir con su historial.
+## Enviar un reporte
 
-> ⚠️ Solo cifras aquí. No ponga nombres de niños ni de familias en este registro.
+1. En la barra lateral, abra **Reportar una violación de privacidad**.
+2. En **Qué pasó**, ponga un **Título** corto (sin el nombre de nadie), la fecha **Descubierto el** y una descripción sencilla. Añada **Ocurrió el** y el **Centro** si los sabe, o deje **Toda la agencia / no un solo centro**.
+3. En **Información y personas involucradas**, marque los tipos de información e indique **Personas afectadas**, **Niños afectados** y **Quién lo recibió o pudo verlo**.
+4. En **Lo que se ha hecho hasta ahora**, escriba los **Pasos tomados** (se recuperó el correo, se pidió borrarlo, se cambió una contraseña).
+5. Pulse **Enviar reporte**.
 
-Un registro necesita título, **Discovered on** y **What happened**; sin ellos verá «A few things are needed».
+Verá **✅ Reporte enviado** con **Su número de referencia** (por ejemplo PB-2026-004). Guárdelo: así usted y el equipo
+se referirán a esta violación.
 
-## Decidir si hay un riesgo real de daño significativo
+> ⚠️ Solo cantidades. No incluya nombres de niños ni de familias en este reporte.
 
-1. Abra la violación con **Open …** en su fila.
-2. En **Real risk of significant harm**, indique **Sensitivity** y **Likelihood of misuse**.
-3. Responda **Yes** o **No** a **Real risk of significant harm?** y escriba su **Reasoning**.
-4. Pulse **Save changes**.
+Un reporte necesita **Título**, **Descubierto el** y **Qué pasó**; si faltan, verá "Faltan algunos datos".
 
-Si la respuesta es **Yes**, debe informar al Comisionado de Privacidad y avisar a las personas afectadas lo antes
-posible. Anótelo en **Reporting and notification**: **Reported to the Commissioner on**, **Commissioner file number**,
-**People notified on**, **How they were notified** y **Others notified**. Luego ponga **Status** en **Reported**, y en
-**Closed** cuando todo esté hecho.
+## Qué pasa después
 
-## Anotar cada paso
-
-1. En **Steps and changes**, escriba lo que hizo («Pedí a los destinatarios que borraran el correo»).
-2. Pulse **Add step**. Cada cambio también se agrega solo al historial, con quién lo hizo y cuándo.
-
-## Elegir a quién se avisa
-
-1. Pulse **⚙ Alert settings**.
-2. Desmarque en **People (untick to leave someone out)** a quien no deba recibir los correos, y agregue direcciones externas en **Also email these addresses** (solo reciben el correo de resumen y no pueden abrir el registro).
-3. Elija los avisos de campana y teléfono, y el **Daily reminder while a breach is overdue** con su hora.
-4. Guarde. Verá **Alert settings saved**.
-
-**⤓ Download register** guarda todo el registro como hoja de cálculo para un auditor o el Comisionado.
+- Se avisa de inmediato al equipo de privacidad de KiddieTrac, que le contactará si necesita más.
+- El reporte **no se vuelve a mostrar aquí** y no hay lista de reportes anteriores. Solo el equipo de KiddieTrac puede abrir el registro.
+- Pulse **Reportar otra violación** para enviar otro.
 
 ## Quién puede hacer qué
 
 | Rol | Puede |
 |---|---|
-| Administrador de agencia | Registrar, editar, agregar pasos, configurar alertas, descargar. |
-| Director de centro | Leer los registros de sus centros y los de toda la agencia («You can read this record. Your agency admins make the changes.»). Recibe los correos de alerta de esos. |
-| Administrador de plataforma | La agencia elegida en el selector; los administradores de la plataforma KiddieTrac también pueden recibir avisos de todas las agencias. |
-
-Nada del registro se borra nunca.
+| Administrador de la agencia | Reportar una violación de cualquier centro o de toda la agencia. |
+| Director de centro | Reportar una violación de sus propios centros o de toda la agencia. |
+| Educadores y padres | Nada aquí: avise a su director o administrador, que la reporta. |
 
 ## Preguntas frecuentes y problemas
 
-??? Los recuadros muestran «Report or notify due». | Una violación tiene **Yes** en riesgo de daño, pero aún no tiene fechas de denuncia o aviso. Ábrala y complete **Reporting and notification**.
-??? Un aviso ámbar dice que una violación no tiene decisión después de una semana. | Ábrala y responda **Real risk of significant harm?** con su razonamiento.
-??? ¿Puedo borrar un registro hecho por error? | No. Agregue un paso que explique el error y ponga **Status** en **Closed**.
-??? No veo el botón + Record a breach. | Solo los administradores de agencia pueden registrar y cambiar violaciones.
+??? Me equivoqué en un reporte enviado. | Envíe un nuevo reporte con la corrección y el primer número de referencia.
+??? ¿Dónde veo las violaciones que reportamos antes? | En ningún lugar de su portal. El registro lo lleva el equipo de KiddieTrac; pregúnteles citando el número de referencia.
+??? "Elija uno de sus centros, o toda la agencia." | Un director solo puede reportar para sus propios centros. Elija uno, o **Toda la agencia / no un solo centro**.
+??? "La fecha de descubrimiento no puede ser futura." | Ponga hoy o una fecha anterior.
 
 ## Pantallas relacionadas
 
-[[open: #audit-logs | Registro de auditoría]]
-
+[[open: #privacy-requests | Solicitudes de privacidad]] [[open: #audit-logs | Registro de auditoría]]
 Vea también [[privacy-requests]] y [[data-retention-compliance]].

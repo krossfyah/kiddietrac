@@ -426,7 +426,8 @@ Schedule::command('db:backup')
 Schedule::command('billing:reminders')->hourlyAt(6)->withoutOverlapping();
 // Yesterday's payments to each agency's admins + directors, 7 AM agency time (App\Support\PaymentAlerts, 2026-11-05).
 Schedule::command('billing:payment-summary')->hourlyAt(8)->withoutOverlapping();
-// Overdue privacy breaches to admins + the breach centres' directors, 8 AM agency time (App\Support\PrivacyBreachAlerts, 2026-11-06).
+// Overdue privacy breaches to PLATFORM ADMINS only, one digest at the platform hour (8 AM Toronto), App\Support\PrivacyBreachAlerts
+// (2026-11-06; platform-only since 2026-11-29). Also privacy requests coming due, to each agency's admins at its own hour.
 Schedule::command('privacy:breach-reminders')->hourlyAt(9)->withoutOverlapping();
 /* Hourly for the same reason billing reminders are: each agency picks its own
    weekday and local send time, so the command decides whether this is the hour.

@@ -1,73 +1,55 @@
 ---
-title: Registre des atteintes à la vie privée
+title: Signaler une atteinte à la vie privée
 ---
-# Registre des atteintes à la vie privée
+# Signaler une atteinte à la vie privée
 
-**Administration › Privacy breaches** est le registre des atteintes à la vie privée de votre agence : chaque fois que
-des renseignements personnels ont été perdus, vus ou envoyés là où ils n'auraient pas dû l'être (un courriel à la
-mauvaise famille, une tablette perdue, une liste oubliée sur l'imprimante). La loi canadienne (LPRPDE) exige que chaque
-atteinte soit consignée et que le dossier soit gardé 24 mois, même si vous décidez qu'elle n'a pas à être déclarée.
-Inscrivez-la ici dès que vous l'apprenez, puis complétez au fur et à mesure.
+Une atteinte à la vie privée, c'est chaque fois que des renseignements personnels ont été perdus, vus ou envoyés là où
+ils n'auraient pas dû l'être : un courriel à la mauvaise famille, une tablette perdue, une liste oubliée sur
+l'imprimante. La loi canadienne (LPRPDE) exige que chaque atteinte soit consignée et gardée 24 mois, et certaines
+doivent être déclarées au Commissaire à la protection de la vie privée.
 
-[[open: #privacy-breaches | Ouvrir le registre des atteintes]]
+L'équipe de protection de la vie privée de KiddieTrac tient ce registre pour vous. Votre rôle : **signaler l'atteinte
+le jour même**, même si elle semble mineure. L'équipe l'inscrit, décide avec vous s'il faut la déclarer et en assure le suivi.
 
-## Consigner une atteinte
+[[open: #privacy-breaches | Signaler une atteinte à la vie privée]]
 
-1. Appuyez sur **+ Record a breach**.
-2. Sous **What happened**, donnez un titre, la date **Discovered on** et une description simple. Ajoutez **Happened on** / **Happened until** et le **Centre** si vous les connaissez (ou **Whole agency / not one centre**).
-3. Sous **Information and people involved**, décrivez le type de renseignements, entrez les nombres dans **People affected** et **Children affected**, et **Who received it or could see it**.
-4. Sous **Containment**, écrivez ce qui a été fait pour l'arrêter (rappeler le courriel, demander aux destinataires de le supprimer, changer un mot de passe) et la date **Contained on**.
-5. Appuyez sur **Record breach**. Un message vert **Breach recorded** apparaît avec sa référence, et le dossier se rouvre avec son historique.
+## Envoyer un signalement
 
-> ⚠️ Des nombres seulement ici. Ne mettez pas le nom des enfants ni des familles dans ce dossier.
+1. Dans la barre latérale, ouvrez **Signaler une atteinte à la vie privée**.
+2. Sous **Ce qui s'est passé**, donnez un **Titre** court (sans le nom de personne), la date **Découvert le** et une description simple. Ajoutez **Survenu le** et le **Centre** si vous les connaissez, ou laissez **Toute l'agence / pas un seul centre**.
+3. Sous **Renseignements et personnes concernés**, cochez les types de renseignements et indiquez **Personnes touchées**, **Enfants touchés** et **Qui l'a reçu ou pouvait le voir**.
+4. Sous **Ce qui a été fait jusqu'ici**, décrivez les **Mesures prises** (rappel du courriel, demande de suppression, changement de mot de passe).
+5. Appuyez sur **Envoyer le signalement**.
 
-Un dossier exige un titre, **Discovered on** et **What happened**; sans eux, vous voyez « A few things are needed ».
+Vous voyez **✅ Signalement envoyé** avec **Votre numéro de référence** (par exemple PB-2026-004). Conservez-le : c'est
+ainsi que vous et l'équipe désignerez cette atteinte.
 
-## Décider s'il y a un risque réel de préjudice grave
+> ⚠️ Des nombres seulement. N'indiquez pas le nom des enfants et des familles dans ce signalement.
 
-1. Ouvrez l'atteinte avec **Open …** sur sa ligne.
-2. Sous **Real risk of significant harm**, réglez **Sensitivity** et **Likelihood of misuse**.
-3. Répondez **Yes** ou **No** à **Real risk of significant harm?** et écrivez votre **Reasoning**.
-4. Appuyez sur **Save changes**.
+Un signalement exige un **Titre**, **Découvert le** et **Ce qui s'est passé** ; sinon, vous voyez « Quelques éléments sont nécessaires ».
 
-Si la réponse est **Yes**, vous devez faire une déclaration au Commissaire à la protection de la vie privée et aviser
-les personnes touchées dès que possible. Notez-le sous **Reporting and notification** : **Reported to the Commissioner
-on**, **Commissioner file number**, **People notified on**, **How they were notified** et **Others notified**. Passez
-ensuite **Status** à **Reported**, puis à **Closed** quand tout est fait.
+## Et ensuite
 
-## Noter chaque étape
-
-1. Dans **Steps and changes**, tapez ce que vous avez fait (« Demandé aux destinataires de supprimer le courriel »).
-2. Appuyez sur **Add step**. Chaque modification s'ajoute aussi automatiquement à l'historique, avec son auteur et l'heure.
-
-## Choisir qui est averti
-
-1. Appuyez sur **⚙ Alert settings**.
-2. Décochez sous **People (untick to leave someone out)** les personnes qui ne doivent pas recevoir les courriels, et ajoutez des adresses externes sous **Also email these addresses** (elles reçoivent seulement le courriel de résumé et ne peuvent pas ouvrir le registre).
-3. Choisissez les avis dans la cloche et sur le téléphone, et le **Daily reminder while a breach is overdue** avec son heure.
-4. Enregistrez. Vous voyez **Alert settings saved**.
-
-**⤓ Download register** enregistre tout le registre en tableur pour un vérificateur ou le Commissaire.
+- L'équipe de protection de la vie privée de KiddieTrac est avertie tout de suite et vous contactera au besoin.
+- Le signalement **n'est plus affiché ici** et il n'y a pas de liste des signalements passés. Seule l'équipe de KiddieTrac peut ouvrir le registre.
+- Appuyez sur **Signaler une autre atteinte** pour en envoyer un deuxième.
 
 ## Qui peut faire quoi
 
 | Rôle | Peut |
 |---|---|
-| Administrateur d'agence | Consigner, modifier, ajouter des étapes, régler les alertes, télécharger. |
-| Directeur de centre | Lire les dossiers de ses centres et ceux de toute l'agence (« You can read this record. Your agency admins make the changes. »). Il reçoit les courriels d'alerte correspondants. |
-| Administrateur de plateforme | L'agence choisie dans le sélecteur; les administrateurs de la plateforme KiddieTrac peuvent aussi être avertis pour toutes les agences. |
+| Administrateur d'agence | Signaler une atteinte pour n'importe quel centre, ou pour toute l'agence. |
+| Directeur de centre | Signaler une atteinte pour ses propres centres, ou pour toute l'agence. |
+| Éducateurs et parents | Rien ici : prévenez votre directeur ou administrateur, qui la signale. |
 
-Rien n'est jamais supprimé du registre.
+## FAQ et problèmes
 
-## Questions fréquentes et problèmes
+??? Je me suis trompé dans un signalement envoyé. | Envoyez un nouveau signalement qui indique la correction et le premier numéro de référence.
+??? Où voir les atteintes signalées auparavant ? | Nulle part dans votre portail. Le registre est tenu par l'équipe de KiddieTrac ; demandez-lui en citant le numéro de référence.
+??? « Choisissez un de vos centres, ou toute l'agence. » | Un directeur ne peut signaler que pour ses propres centres. Choisissez-en un, ou **Toute l'agence / pas un seul centre**.
+??? « La date de découverte ne peut pas être dans le futur. » | Indiquez aujourd'hui ou une date antérieure.
 
-??? Les tuiles affichent « Report or notify due ». | Une atteinte a **Yes** pour le risque de préjudice, mais pas encore de dates de déclaration ou d'avis. Ouvrez-la et terminez **Reporting and notification**.
-??? Une bannière ambre dit qu'une atteinte n'a pas de décision après une semaine. | Ouvrez-la et répondez à **Real risk of significant harm?** avec votre raisonnement.
-??? Puis-je supprimer un dossier créé par erreur? | Non. Ajoutez une étape qui explique l'erreur et passez **Status** à **Closed**.
-??? Je ne vois pas le bouton + Record a breach. | Seuls les administrateurs d'agence peuvent consigner et modifier les atteintes.
+## Écrans liés
 
-## Écrans connexes
-
-[[open: #audit-logs | Journal d'audit]]
-
+[[open: #privacy-requests | Demandes relatives à la vie privée]] [[open: #audit-logs | Journal d'audit]]
 Voir aussi [[privacy-requests]] et [[data-retention-compliance]].

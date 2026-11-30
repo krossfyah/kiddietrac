@@ -1,75 +1,58 @@
 ---
-title: Privacy breach register
+title: Report a privacy breach
 category: Compliance
 order: 31
-roles: agency_admin, centre_director, platform_admin
+roles: agency_admin, centre_director
 screens: privacy-breaches
 ---
-# Privacy breach register
+# Report a privacy breach
 
-**Administration › Privacy breaches** is your agency's register of privacy breaches: any time personal information
-was lost, seen or sent where it should not have been (an email to the wrong family, a lost tablet, a list left on a
-printer). Canadian privacy law (PIPEDA) says every such breach must be recorded and the record kept for 24 months,
-even when you decide it does not need reporting. Record it here as soon as you know, then fill in the rest as you go.
+A privacy breach is any time personal information was lost, seen or sent where it should not have been: an email to
+the wrong family, a lost tablet, a list left on a printer. Canadian privacy law (PIPEDA) says every breach must be
+recorded and kept for 24 months, and some must be reported to the Privacy Commissioner.
 
-[[open: #privacy-breaches | Open Privacy breaches]]
+KiddieTrac's privacy team keeps that record for you. Your part is to **report the breach the same day**, even if it
+looks minor. The team records it, decides with you whether it must be reported, and follows it up.
 
-## Recording a breach
+[[open: #privacy-breaches | Report a privacy breach]]
 
-1. Press **+ Record a breach**.
-2. Under **What happened**, give it a title, the **Discovered on** date and a plain description. Add **Happened on** / **Happened until** and the **Centre** if you know them (or **Whole agency / not one centre**).
-3. Under **Information and people involved**, describe the kind of information and enter the numbers in **People affected** and **Children affected**, and **Who received it or could see it**.
-4. Under **Containment**, write what was done to stop it (recall the email, ask the recipients to delete it, change a password) and the **Contained on** date.
-5. Press **Record breach**. A green **Breach recorded** toast appears with its reference, and the record reopens with its timeline.
+## Sending a report
 
-> ⚠️ Counts only here. Keep the names of children and families out of this record.
+1. In the sidebar, open **Report a privacy breach**.
+2. Under **What happened**, give it a short **Title** (no one's name in it), the **Discovered on** date and a plain description in **What happened**. Add **Happened on** and the **Centre** if you know them, or leave **Whole agency / not one centre**.
+3. Under **Information and people involved**, tick the kinds of information and enter **People affected**, **Children affected** and **Who received it or could see it**.
+4. Under **What has been done so far**, write the **Steps taken** (recalled the email, asked the people who got it to delete it, changed a password).
+5. Press **Send report**.
 
-A record needs a title, **Discovered on** and **What happened**; without them you see "A few things are needed".
+You see **✅ Report sent** with **Your reference number** (for example PB-2026-004). Keep it: it is how you and the
+privacy team refer to this breach.
 
-## Deciding whether there is a real risk of significant harm
+> ⚠️ Counts only. Keep the names of children and families out of this report.
 
-1. Open the breach with **Open …** on its row.
-2. Under **Real risk of significant harm**, set **Sensitivity** and **Likelihood of misuse**.
-3. Answer **Real risk of significant harm?** with **Yes** or **No**, and write your **Reasoning**.
-4. Press **Save changes**.
+A report needs a **Title**, **Discovered on** and **What happened**; without them you see "A few things are needed".
 
-If the answer is **Yes**, you must report to the Privacy Commissioner and tell the people affected as soon as you can.
-Record it under **Reporting and notification**: **Reported to the Commissioner on**, **Commissioner file number**,
-**People notified on**, **How they were notified** and **Others notified**. Then set **Status** to **Reported**, and to
-**Closed** once everything is done.
+## What happens next
 
-## Logging each step
-
-1. In **Steps and changes**, type what you did ("Asked the recipients to delete the email").
-2. Press **Add step**. Every edit is also added to the timeline automatically, with who made it and when.
-
-## Choosing who is alerted
-
-1. Press **⚙ Alert settings**.
-2. Untick anyone under **People (untick to leave someone out)** who should not get breach emails, and add any outside addresses under **Also email these addresses** (they get the summary email only and cannot open the register).
-3. Choose the bell and phone notices, and the **Daily reminder while a breach is overdue** with its time.
-4. Save. You see **Alert settings saved**.
-
-**⤓ Download register** saves the whole register as a spreadsheet for an auditor or the Commissioner.
+- KiddieTrac's privacy team is alerted straight away and will contact you if they need more.
+- The report is **not shown here again**, and there is no list of past reports. Only KiddieTrac's privacy team can open the register.
+- Press **Report another breach** to send a second one.
 
 ## Who can do what
 
 | Role | Can |
 |---|---|
-| Agency admin | Record, edit, add steps, set alerts, download. |
-| Centre director | Read the records for their own centres and agency-wide ones ("You can read this record. Your agency admins make the changes."). They get the alert emails for those. |
-| Platform admin | The agency chosen in the switcher; KiddieTrac platform admins can also be alerted for every agency. |
-
-Nothing in the register is ever deleted.
+| Agency admin | Report a breach for any centre, or for the whole agency. |
+| Centre director | Report a breach for their own centres, or for the whole agency. |
+| Educators and parents | Nothing here: tell your director or admin, who reports it. |
 
 ## FAQs and when something goes wrong
 
-??? The tiles show "Report or notify due". | A breach has **Yes** for real risk of harm but no reporting or notification dates yet. Open it and finish **Reporting and notification**.
-??? An amber banner says a breach has no decision after a week. | Open it and answer **Real risk of significant harm?** with your reasoning.
-??? Can I delete a record made by mistake? | No. Add a step explaining the mistake and set **Status** to **Closed**.
-??? I can't see the + Record a breach button. | Only agency admins can record and change breaches.
+??? I made a mistake in a report I sent. | Send a new report that says what to correct and gives the first reference number.
+??? Where can I see the breaches we reported before? | Nowhere in your portal. The register is kept by KiddieTrac's privacy team; ask them, quoting the reference number.
+??? "Choose one of your centres, or the whole agency." | A director can only report for their own centres. Pick one of them, or **Whole agency / not one centre**.
+??? "Discovered on cannot be in the future." | Set **Discovered on** to today or earlier.
 
 ## Related screens
 
-[[open: #audit-logs | Audit log]]
+[[open: #privacy-requests | Privacy requests]] [[open: #audit-logs | Audit log]]
 See also [[privacy-requests]] and [[data-retention-compliance]].

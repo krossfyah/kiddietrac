@@ -382,6 +382,7 @@ route photos/tag-confirm
 route pickup-pass/sign-out
 route pickup-pass/view
 route platform/agencies
+route platform/privacy-breaches
 route platform/ai
 route platform/app-versions
 route platform/billing-automation
@@ -649,6 +650,7 @@ screen platform-careers
 screen platform-overview
 screen platform-sales
 screen policies
+screen platform-privacy-breaches
 screen privacy-breaches
 screen privacy-requests
 screen prospect-ndas

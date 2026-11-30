@@ -601,6 +601,18 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::get('/security-alerts', [\App\Http\Controllers\Api\SecurityController::class, 'alerts']);
             // Server health: CPU, memory, disk, database, jobs, errors, certificates, backups (2026-10-22).
             Route::get('/server-health', [\App\Http\Controllers\Api\ServerHealthController::class, 'show']);
+            /* Platform -> Privacy breaches (2026-11-29): the PIPEDA s. 10.3 breach register for EVERY agency, platform
+               admins only (PrivacyBreachController::platformOnly checks again). Agencies only report one
+               (compliance/privacy-breaches/report). No delete route on purpose: records are kept 24 months. */
+            Route::get  ('/privacy-breaches',                [\App\Http\Controllers\Api\PrivacyBreachController::class, 'index']);
+            Route::get  ('/privacy-breaches/export',         [\App\Http\Controllers\Api\PrivacyBreachController::class, 'export']);
+            Route::get  ('/privacy-breaches/alert-settings', [\App\Http\Controllers\Api\PrivacyBreachController::class, 'alertSettings']);
+            Route::post ('/privacy-breaches/alert-settings', [\App\Http\Controllers\Api\PrivacyBreachController::class, 'saveAlertSettings']);
+            Route::get  ('/privacy-breaches/agencies/{agency}/centres', [\App\Http\Controllers\Api\PrivacyBreachController::class, 'centres'])->whereNumber('agency');
+            Route::get  ('/privacy-breaches/{id}',           [\App\Http\Controllers\Api\PrivacyBreachController::class, 'show'])->whereNumber('id');
+            Route::post ('/privacy-breaches',                [\App\Http\Controllers\Api\PrivacyBreachController::class, 'store']);
+            Route::patch('/privacy-breaches/{id}',           [\App\Http\Controllers\Api\PrivacyBreachController::class, 'update'])->whereNumber('id');
+            Route::post ('/privacy-breaches/{id}/notes',     [\App\Http\Controllers\Api\PrivacyBreachController::class, 'note'])->whereNumber('id');
             // Platform -> Careers: website job applications (2026-10-30).
             Route::get('/careers', [\App\Http\Controllers\Api\CareersController::class, 'index']);
             Route::get('/careers/stats', [\App\Http\Controllers\Api\CareersController::class, 'stats']); // Insights tab (2026-11-02)
@@ -1334,23 +1346,14 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
                 Route::post('/admin/payroll/manual',         [\App\Http\Controllers\Api\ManualPayrollController::class, 'commit']);
             });
 
-            /* THE PRIVACY BREACH REGISTER (2026-11-06) — PIPEDA s. 10.3: every breach of
-               security safeguards involving personal information is recorded and kept 24
-               months, reported or not. The agency is the accountable organization, so its
-               admins only; no delete route on purpose. Not plan-gated: a legal duty. */
-            // Centre directors READ their centres' records (they get the alert emails, PrivacyBreachAlerts);
-            // the controller scopes them and refuses every write.
-            Route::middleware('role:agency_admin,platform_admin,centre_director')->group(function () {
-                Route::get  ('/compliance/privacy-breaches',            [\App\Http\Controllers\Api\PrivacyBreachController::class, 'index']);
-                Route::get  ('/compliance/privacy-breaches/{id}',       [\App\Http\Controllers\Api\PrivacyBreachController::class, 'show'])->where('id', '[0-9]+');
-            });
-            Route::middleware('role:agency_admin,platform_admin')->group(function () {
-                Route::get  ('/compliance/privacy-breaches/export',     [\App\Http\Controllers\Api\PrivacyBreachController::class, 'export']);
-                Route::get  ('/compliance/privacy-breaches/alert-settings', [\App\Http\Controllers\Api\PrivacyBreachController::class, 'alertSettings']);
-                Route::post ('/compliance/privacy-breaches/alert-settings', [\App\Http\Controllers\Api\PrivacyBreachController::class, 'saveAlertSettings']);
-                Route::post ('/compliance/privacy-breaches',            [\App\Http\Controllers\Api\PrivacyBreachController::class, 'store']);
-                Route::patch('/compliance/privacy-breaches/{id}',       [\App\Http\Controllers\Api\PrivacyBreachController::class, 'update'])->where('id', '[0-9]+');
-                Route::post ('/compliance/privacy-breaches/{id}/notes', [\App\Http\Controllers\Api\PrivacyBreachController::class, 'note'])->where('id', '[0-9]+');
+            /* PRIVACY BREACHES: REPORT ONLY (2026-11-29, Anthony: "move the privacy breaches section to platform and
+               only super admins have access to this section"). The register is Platform -> Privacy breaches
+               (platform/privacy-breaches*). Agency admins and centre directors only REPORT one, in their active
+               agency (a director for their own centres or agency-wide), and get back a reference - never a record.
+               The form's GET carries only their centres. Not plan-gated: a legal duty. */
+            Route::middleware('role:agency_admin,centre_director')->group(function () {
+                Route::get ('/compliance/privacy-breaches/report', [\App\Http\Controllers\Api\PrivacyBreachController::class, 'reportForm']);
+                Route::post('/compliance/privacy-breaches/report', [\App\Http\Controllers\Api\PrivacyBreachController::class, 'report'])->middleware('throttle:10,1,r-pb-report');
             });
 
             /* PRIVACY REQUESTS (2026-11-10) - PIPEDA Principle 4.9 / s. 8: a person asks to see, correct or delete what

@@ -2,6 +2,40 @@
     "updated": "2026-11-30",
     "entries": [
         {
+            "type": "improved",
+            "date": "2026-11-30",
+            "icon": "🔒",
+            "title": "Privacy breaches on Platform",
+            "body": "The privacy breach register for every agency now lives on Platform > Privacy breaches, for platform admins only, with an agency filter, platform alert settings and one daily overdue digest.",
+            "roles": [
+                "platform_admin"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-11-30",
+            "icon": "🔒",
+            "title": "Report privacy breaches to KiddieTrac",
+            "body": "Privacy breaches are now reported to KiddieTrac's privacy team. Agency admins and directors use Report a privacy breach to send one in the same day and get a reference number; the team keeps the register and follows up with you.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-11-30",
+            "icon": "🕘",
+            "title": "Absence and lateness moved",
+            "body": "Absence & lateness is now a tab inside Human Resources › Clock-ins & timesheets, next to Timesheets and Overtime. Old links still open it.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
             "type": "new",
             "date": "2026-11-30",
             "icon": "🌈",

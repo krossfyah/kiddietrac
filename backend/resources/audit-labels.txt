@@ -323,10 +323,11 @@ post chat/voice | Sent a voice message
 post chatbot/ask | Asked the help assistant
 patch compliance/cwelcc/families/{id} | Changed a family's CWELCC enrolment
 post compliance/families/{id}/cwelcc | Changed a family's CWELCC details
-post compliance/privacy-breaches | Recorded a privacy breach
-patch compliance/privacy-breaches/{id} | Updated a privacy breach record
-post compliance/privacy-breaches/{id}/notes | Added a step to a privacy breach record
-post compliance/privacy-breaches/alert-settings | Changed who gets privacy breach alerts
+post compliance/privacy-breaches/report | Reported a privacy breach to KiddieTrac
+post platform/privacy-breaches | Recorded a privacy breach on Platform
+patch platform/privacy-breaches/{id} | Updated a privacy breach record
+post platform/privacy-breaches/{id}/notes | Added a step to a privacy breach record
+post platform/privacy-breaches/alert-settings | Changed who on the platform gets privacy breach alerts
 post compliance/privacy-requests | Logged a privacy request
 post admin/sign-in-locks | Paused sign-in
 post admin/sign-in-locks/{lock}/unlock | Restored sign-in
