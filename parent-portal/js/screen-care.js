@@ -635,8 +635,20 @@
       loadStaffChildren()
         .then(function (kids) {
           if (kids.length) { fillOptions(kids); return; }
-          // Directors/educators with no rooms of their own → agency-wide list.
-          return loadAgencyWide();
+          // Directors with no rooms of their own → the agency-wide list (theirs to read, scoped to their centres).
+          if (role === 'centre_director') return loadAgencyWide();
+          /* Educators and home visitors (2026-11-29, audit sweep): an empty room roster (a Sunday, nobody booked in)
+             fell through to /admin/children, which only directors and admins may read, so every such visit left a
+             "Couldn't load children (not allowed)" row in the audit log. Their own list is /provider/children:
+             every child they look after on any day (Visibility::liveChildIds), the same as the incident picker. */
+          return Api.get('/provider/children').then(function (r) {
+            var own = ((r && r.children) || []).map(function (c) {
+              return { id: c.id, name: ((c.first_name || '') + ' ' + (c.last_name || '')).trim(),
+                       at_centre: false, suffix: c.centre_name || '' };
+            });
+            if (own.length) { fillOptions(own); return; }
+            childSel.innerHTML = '<option value="">No children in your room yet. Ask your director to assign you a room.</option>';
+          });
         })
         .catch(function () {
           // Usually an educator with no room yet: the agency-wide list is not theirs to see.

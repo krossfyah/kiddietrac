@@ -104,8 +104,23 @@
   /* PAYROLL ENGINE TABS (P2, 2026-11-27): asked once per page load; HR settings' Save tells this through setPay(). When the
      answer arrives as "on" while a Payroll page is open, it is drawn again so its tab row has the new tabs. */
   var PAY = null, payAsked = false;
+  /* WHO MAY ASK (2026-11-29, audit sweep): GET /hr/payroll/engine is directors and admins only (HrAccess::hrNeedManager)
+     inside an HR agency, but this asked on every page load for every signed-in person, so each parent and educator left a
+     "Couldn't load HR payroll engine (not allowed)" row in the audit log. Only the roles whose screens carry the Payroll
+     tabs (ROLES) ask now, and only while the plan has HR; everyone else never sees those tabs anyway. */
+  function canAskPay() {
+    if (!hrOn()) return false;
+    var r = '';
+    try { r = typeof window.__ktActiveRole === 'function' ? String(window.__ktActiveRole() || '') : ''; } catch (e) {}
+    if (!r) {
+      var u = user(), rs = Array.isArray(u.roles) ? u.roles : [];
+      r = rs.indexOf('agency_admin') !== -1 || rs.indexOf('platform_admin') !== -1 ? 'agency_admin'
+        : rs.indexOf('centre_director') !== -1 ? 'centre_director' : '';
+    }
+    return ROLES.indexOf(r) !== -1;
+  }
   function payOn() {
-    if (PAY === null && !payAsked && KT.Api && KT.Api.get) {
+    if (PAY === null && !payAsked && KT.Api && KT.Api.get && canAskPay()) {
       payAsked = true;
       KT.Api.get('/hr/payroll/engine').then(function (r) { setPay(!!(r && r.enabled)); }, function () { PAY = false; });
     }
@@ -298,7 +313,8 @@
     return to.slice(1);
   }
 
-  // Ask about the payroll engine as the page loads, so the Payroll tab row is usually right first time.
+  // Ask about the payroll engine as the page loads, so the Payroll tab row is usually right first time
+  // (directors and admins only: payOn checks canAskPay).
   try { if (sessionStorage.getItem('kt_token') || localStorage.getItem('kt_token')) setTimeout(payOn, 0); } catch (e) {}
 
   window.KTHrSections = { list: SECTIONS, byId: BY_ID, band: band, tabsOf: tabsOf, hrefOf: hrefOf, home: home, redirectFor: redirectFor, isAdmin: isAdmin,

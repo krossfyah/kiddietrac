@@ -60,8 +60,19 @@
         })).then(function (ls) { return ls.reduce(function (a, b) { return a.concat(b); }, []); });
       });
     }
+    /* An educator's or home visitor's own list (2026-11-29, audit sweep): an empty roster used to fall through to
+       /admin/children, which only directors and admins may read (a 403 in the audit log every time). Theirs is
+       /provider/children: every child they look after (Visibility::liveChildIds). */
+    function mine() {
+      return Api().get('/provider/children').then(function (res) {
+        return ((res && res.children) || []).map(function (c) {
+          return { id: c.id, name: ((c.first_name || '') + ' ' + (c.last_name || '')).trim(),
+                   at_centre: false, group: c.centre_name || '' };
+        });
+      });
+    }
     var p = (r === 'agency_admin' || r === 'platform_admin') ? agencyWide()
-      : rooms().then(function (k) { return k.length ? k : agencyWide(); });
+      : rooms().then(function (k) { return k.length ? k : (r === 'centre_director' ? agencyWide() : mine()); });
     var levels = Api().get('/admin/photo-consent?levels_only=1').then(function (r) { return (r && r.levels) || {}; }).catch(function () { return {}; });
     return Promise.all([p, levels]).then(function (both) {
       var list = both[0], lv = both[1];

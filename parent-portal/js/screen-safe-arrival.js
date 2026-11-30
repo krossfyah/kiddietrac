@@ -761,6 +761,12 @@
   }
   async function phoneMessages(root, main) {
     var box = root.querySelector('#sa-phone'); if (!box) return;
+    /* Directors and admins decide phone messages; the route is theirs only (2026-11-29, audit sweep). An educator
+       opening Safe Arrival asked anyway and left a "not allowed" row in the audit log on every visit. */
+    var MGR = ['agency_admin', 'platform_admin', 'centre_director'], who = '';
+    try { who = typeof window.__ktActiveRole === 'function' ? String(window.__ktActiveRole() || '') : ''; } catch (e) {}
+    if (!who) { try { var rs = (JSON.parse(sessionStorage.getItem('kt_user') || localStorage.getItem('kt_user') || '{}').roles) || []; who = MGR.filter(function (x) { return rs.indexOf(x) !== -1; })[0] || ''; } catch (e) {} }
+    if (MGR.indexOf(who) === -1) return;
     var d; try { d = await call('GET', '/safe-arrival/phone-messages'); } catch (e) { return; }
     if (!box.isConnected) return;
     var list = d.messages || [];
