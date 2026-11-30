@@ -91,6 +91,6 @@ Rules that belong to one job sit on that job's own tab, beside the work they cha
 
 ## Related screens
 
-[[open: #hr-settings?tab=approvers | Approvers]] [[open: #time-off?tab=types | Leave types]] [[open: #hr-absence | Absence & lateness]] [[open: #hr | HR dashboard]]
+[[open: #hr-settings?tab=approvers | Approvers]] [[open: #time-off?tab=types | Leave types]] [[open: #timesheets?tab=absence | Absence & lateness]] [[open: #hr | HR dashboard]]
 
 See also [[hr-attendance]], [[hr-leave-types]] and [[hr-people-recognition]].

@@ -82,7 +82,7 @@ Personne ne peut ajuster son propre solde, pas même un administrateur de l'agen
 
 ## Écrans liés
 
-[[open: #time-off | Demandes de congé]] [[open: #hr-absence | Absences et retards]] [[open: #hr | Tableau de bord RH]]
+[[open: #time-off | Demandes de congé]] [[open: #timesheets?tab=absence | Absences et retards]] [[open: #hr | Tableau de bord RH]]
 
 - [[hr-leave-types]] — types de congé et règles d'admissibilité
 - [[hr-documents-leaving]] — documents, historique de paie et départs

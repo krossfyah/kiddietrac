@@ -130,6 +130,6 @@ Las cifras de nómina (costo laboral, **Pasivo de permisos**, controles de nómi
 
 ## Pantallas relacionadas
 
-[[open: #hr-people | Personas]] [[open: #time-off | Tiempo libre]] [[open: #hr-absence | Ausencias y retrasos]] [[open: #timesheets | Fichajes y hojas de horas]]
+[[open: #hr-people | Personas]] [[open: #time-off | Tiempo libre]] [[open: #timesheets?tab=absence | Ausencias y retrasos]] [[open: #timesheets | Fichajes y hojas de horas]]
 
 Vea también [[hr]], [[hr-documents-leaving]] y [[hr-attendance]].

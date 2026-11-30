@@ -86,7 +86,7 @@ Nobody can adjust their own balance, not even an agency admin.
 
 ## Related screens
 
-[[open: #time-off | Time off requests]] [[open: #hr-absence | Absence & lateness]] [[open: #hr | HR dashboard]]
+[[open: #time-off | Time off requests]] [[open: #timesheets?tab=absence | Absence & lateness]] [[open: #hr | HR dashboard]]
 
 - [[hr-leave-types]] — leave types and entitlement rules
 - [[hr-documents-leaving]] — documents, pay history and leaving

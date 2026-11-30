@@ -82,7 +82,7 @@ title: HR: लोग, कर्मचारी फ़ाइलें और छ�
 
 ## संबंधित स्क्रीन
 
-[[open: #time-off | छुट्टी अनुरोध]] [[open: #hr-absence | अनुपस्थिति और देरी]] [[open: #hr | HR डैशबोर्ड]]
+[[open: #time-off | छुट्टी अनुरोध]] [[open: #timesheets?tab=absence | अनुपस्थिति और देरी]] [[open: #hr | HR डैशबोर्ड]]
 
 - [[hr-leave-types]] — छुट्टी के प्रकार और पात्रता नियम
 - [[hr-documents-leaving]] — दस्तावेज़, वेतन इतिहास और नौकरी छोड़ना

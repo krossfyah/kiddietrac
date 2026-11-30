@@ -3,13 +3,13 @@ title: RH : rapport d'absences, retards, score d'absence et chevauchements de co
 ---
 # RH : rapport d'absences, retards, score d'absence et chevauchements de congés
 
-**Ressources humaines > Absences et retards** montre qui a été absent et qui est arrivé en retard, pour les dates de votre choix. L'écran a deux vues : **Congés** (congés approuvés, absences courtes répétées et score d'absence) et **Retards** (premiers pointages comparés au quart prévu à l'horaire). Utilisez-le avant une rencontre de suivi, à la fin du mois, ou quand vous remarquez une tendance. Il fait partie du module complémentaire KiddieTrac RH.
+**Ressources humaines > Pointages et feuilles de temps > Absences et retards** montre qui a été absent et qui est arrivé en retard, pour les dates de votre choix. L'écran a deux vues : **Congés** (congés approuvés, absences courtes répétées et score d'absence) et **Retards** (premiers pointages comparés au quart prévu à l'horaire). Utilisez-le avant une rencontre de suivi, à la fin du mois, ou quand vous remarquez une tendance. Il fait partie du module complémentaire KiddieTrac RH.
 
-[[open: #hr-absence | Ouvrir Absences et retards]]
+[[open: #timesheets?tab=absence | Ouvrir Absences et retards]]
 
 ## Produire le rapport d'absences
 
-1. Ouvrez **Ressources humaines > Absences et retards**. La vue **Congés** s'ouvre.
+1. Ouvrez **Ressources humaines > Pointages et feuilles de temps > Absences et retards**. La vue **Congés** s'ouvre.
 2. Réglez les dates **De** et **À**.
 3. Choisissez le regroupement : **Par personne**, **Par type de congé**, **Par mois** ou **Par centre**.
 4. Précisez avec **Tous les centres** (si vous en avez plusieurs) et **Tous les types de congé**.

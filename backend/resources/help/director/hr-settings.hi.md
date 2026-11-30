@@ -87,6 +87,6 @@ title: HR सेटिंग्स: छुट्टी वर्ष, छोट�
 
 ## संबंधित स्क्रीन
 
-[[open: #hr-settings?tab=approvers | स्वीकृतकर्ता]] [[open: #time-off?tab=types | छुट्टी के प्रकार]] [[open: #hr-absence | अनुपस्थिति और देरी]] [[open: #hr | HR डैशबोर्ड]]
+[[open: #hr-settings?tab=approvers | स्वीकृतकर्ता]] [[open: #time-off?tab=types | छुट्टी के प्रकार]] [[open: #timesheets?tab=absence | अनुपस्थिति और देरी]] [[open: #hr | HR डैशबोर्ड]]
 
 यह भी देखें: [[hr-attendance]], [[hr-leave-types]] और [[hr-people-recognition]]।

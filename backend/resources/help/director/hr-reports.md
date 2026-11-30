@@ -134,6 +134,6 @@ Pay figures (**Labour cost this week**, **Leave liability**, payroll checks) onl
 
 ## Related screens
 
-[[open: #hr-people | People]] [[open: #time-off | Time off]] [[open: #hr-absence | Absence & lateness]] [[open: #timesheets | Clock-ins & timesheets]]
+[[open: #hr-people | People]] [[open: #time-off | Time off]] [[open: #timesheets?tab=absence | Absence & lateness]] [[open: #timesheets | Clock-ins & timesheets]]
 
 See also [[hr]], [[hr-documents-leaving]] and [[hr-attendance]].

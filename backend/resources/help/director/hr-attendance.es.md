@@ -3,13 +3,13 @@ title: RR. HH.: informe de ausencias, retrasos, puntuación de ausencias y coinc
 ---
 # RR. HH.: informe de ausencias, retrasos, puntuación de ausencias y coincidencias de permisos
 
-**Recursos humanos > Ausencias y retrasos** muestra quién ha faltado y quién ha llegado tarde, en las fechas que usted elija. Tiene dos vistas: **Tiempo libre** (permisos aprobados, ausencias cortas repetidas y la puntuación de ausencias) y **Retrasos** (primeros fichajes comparados con el turno del horario). Úselo antes de una conversación de seguimiento, al cierre del mes o cuando note un patrón. Forma parte del complemento KiddieTrac HR.
+**Recursos humanos > Fichajes y hojas de horas > Ausencias y retrasos** muestra quién ha faltado y quién ha llegado tarde, en las fechas que usted elija. Tiene dos vistas: **Tiempo libre** (permisos aprobados, ausencias cortas repetidas y la puntuación de ausencias) y **Retrasos** (primeros fichajes comparados con el turno del horario). Úselo antes de una conversación de seguimiento, al cierre del mes o cuando note un patrón. Forma parte del complemento KiddieTrac HR.
 
-[[open: #hr-absence | Abrir Ausencias y retrasos]]
+[[open: #timesheets?tab=absence | Abrir Ausencias y retrasos]]
 
 ## Generar el informe de ausencias
 
-1. Abra **Recursos humanos > Ausencias y retrasos**. Se abre la vista **Tiempo libre**.
+1. Abra **Recursos humanos > Fichajes y hojas de horas > Ausencias y retrasos**. Se abre la vista **Tiempo libre**.
 2. Indique las fechas **De** y **Para**.
 3. Elija cómo agrupar: **Por persona**, **Por tipo de permiso**, **Por mes** o **Por centro**.
 4. Filtre con **Todos los centros** (si tiene más de uno) y **Todos los tipos de permiso**.

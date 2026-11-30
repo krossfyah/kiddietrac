@@ -3,13 +3,13 @@ title: HR: absence report, lateness, absence score and leave clashes
 category: Staff Management
 order: 68
 roles: agency_admin, platform_admin, centre_director
-screens: hr-absence
+screens: timesheets?tab=absence, hr-timesheets?tab=absence, hr-absence
 ---
 # HR: absence report, lateness, absence score and leave clashes
 
-**Human Resources > Absence & lateness** shows who has been away and who has been late, for any dates you choose. It has two views: **Time off** (approved time off, repeated short absences and the absence score) and **Lateness** (first clock-ins compared with the shift on the Schedule). Use it before a check-in conversation, at month end, or when you notice a pattern. It is part of the KiddieTrac HR add-on.
+**Human Resources > Clock-ins & timesheets > Absence & lateness** shows who has been away and who has been late, for any dates you choose. It has two views: **Time off** (approved time off, repeated short absences and the absence score) and **Lateness** (first clock-ins compared with the shift on the Schedule). Use it before a check-in conversation, at month end, or when you notice a pattern. It is part of the KiddieTrac HR add-on.
 
-[[open: #hr-absence | Open Absence & lateness]]
+[[open: #timesheets?tab=absence | Open Absence & lateness]]
 
 ## Running the absence report
 

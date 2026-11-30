@@ -130,6 +130,6 @@ Les chiffres de paie (coût de main-d'œuvre, **Passif de congés**, vérificati
 
 ## Écrans liés
 
-[[open: #hr-people | Personnes]] [[open: #time-off | Congés]] [[open: #hr-absence | Absences et retards]] [[open: #timesheets | Pointages et feuilles de temps]]
+[[open: #hr-people | Personnes]] [[open: #time-off | Congés]] [[open: #timesheets?tab=absence | Absences et retards]] [[open: #timesheets | Pointages et feuilles de temps]]
 
 Voir aussi [[hr]], [[hr-documents-leaving]] et [[hr-attendance]].

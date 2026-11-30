@@ -130,6 +130,6 @@ title: HR: डैशबोर्ड, रिपोर्ट, प्रोबे�
 
 ## संबंधित स्क्रीन
 
-[[open: #hr-people | People]] [[open: #time-off | छुट्टी]] [[open: #hr-absence | अनुपस्थिति और देरी]] [[open: #timesheets | क्लॉक-इन और टाइमशीट]]
+[[open: #hr-people | People]] [[open: #time-off | छुट्टी]] [[open: #timesheets?tab=absence | अनुपस्थिति और देरी]] [[open: #timesheets | क्लॉक-इन और टाइमशीट]]
 
 यह भी देखें: [[hr]], [[hr-documents-leaving]] और [[hr-attendance]]।

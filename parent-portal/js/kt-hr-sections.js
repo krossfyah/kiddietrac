@@ -8,14 +8,16 @@
 
      Time off            #time-off          Requests (the old screen) · Balances · Leave types (admins)
      Rota & shifts       #schedule          Schedule (moved from Operations) · Rota plan · Open shifts
-     Clock-ins & …       #timesheets        Timesheets · Approve & lock · Overtime
+     Clock-ins & …       #timesheets        Timesheets · Approve & lock · Clock-in fixes · Overtime · Absence & lateness
+                                            (2026-11-29, Anthony: "combine absence and lateness to clock ins and timesheets";
+                                            old #hr-absence links are sent to #timesheets?tab=absence)
      Payroll             #payroll           Payroll · Claims & mileage
      Educator awards     #educator-rewards  Awards & points · Award settings (#educator-award-settings)
      Health & safety     #hr-safety         Staff injuries · Risk assessments · Chemicals (WHMIS) · Safe work procedures ·
                                             H&S duties · H&S tasks · Hazards (#hazards) · Drill log (#drills)
      Documents & letters #hr-documents      Company documents · Letters · Background checks (#background-checks)
 
-   The rest (#hr dashboard, #hr-people, #hr-absence, #hr-hiring, #hr-performance, #hr-reports, #hr-settings)
+   The rest (#hr dashboard, #hr-people, #hr-hiring, #hr-performance, #hr-reports, #hr-settings)
    are HR-only. An HR tab on a pre-HR entry is `#<hash>?tab=<key>`; when the plan leaves the pre-HR screen out,
    the entry falls back to its HR-only twin (`alt`, e.g. #hr-payroll) so the HR tabs stay reachable.
 
@@ -40,12 +42,11 @@
       tabs: [{ k: 'people', label: 'People' }, { k: 'directory', label: 'Directory' }, { k: 'orgchart', label: 'Org chart' }, { k: 'leavers', label: 'Leavers' }] },
     { id: 'timeoff', hash: 'time-off', alt: 'hr-time-off', icon: '🌴', label: 'Time off', sub: 'Time off requests, leave balances, leave types, and closures taken from leave.',
       tabs: [{ k: 'requests', label: 'Requests', screen: 'time-off' }, { k: 'balances', label: 'Balances' }, { k: 'types', label: 'Leave types', admin: true }, { k: 'leavemaths', label: 'Closures & checks' }] },   // HR4B9
-    { id: 'absence', hash: 'hr-absence', icon: '🤒', label: 'Absence & lateness', sub: 'Absence report, lateness against the rota, and absence scores.',
-      tabs: [{ k: 'absence', label: 'Absence & lateness' }] },
     { id: 'rota', hash: 'schedule', alt: 'hr-rota', icon: '🗒️', label: 'Rota & shifts', sub: 'Who is working and where, the rota plan, availability, swaps and open shifts.',
       tabs: [{ k: 'schedule', label: 'Schedule', screen: 'schedule' }, { k: 'rota', label: 'Rota plan' }, { k: 'openshifts', label: 'Open shifts' }, { k: 'rotatools', label: 'Shift tools' }] },
-    { id: 'time', hash: 'timesheets', alt: 'hr-timesheets', icon: '🕘', label: 'Clock-ins & timesheets', sub: 'Hours worked, approving and locking each pay period, and overtime.',
-      tabs: [{ k: 'sheets', label: 'Timesheets', screen: 'timesheets' }, { k: 'lock', draw: 'timesheets', label: 'Approve & lock' }, { k: 'punchfix', label: 'Clock-in fixes' }, { k: 'overtime', label: 'Overtime' }] },
+    { id: 'time', hash: 'timesheets', alt: 'hr-timesheets', icon: '🕘', label: 'Clock-ins & timesheets', sub: 'Hours worked, approving and locking each pay period, overtime, absence and lateness.',
+      tabs: [{ k: 'sheets', label: 'Timesheets', screen: 'timesheets' }, { k: 'lock', draw: 'timesheets', label: 'Approve & lock' }, { k: 'punchfix', label: 'Clock-in fixes' }, { k: 'overtime', label: 'Overtime' },
+        { k: 'absence', label: 'Absence & lateness' }] },
     { id: 'payroll', hash: 'payroll', alt: 'hr-payroll', icon: '💼', label: 'Payroll', sub: 'Pay runs and hours, and expense and mileage claims.',
       // Payroll Engine P2 (2026-11-27): pay: true = shown only while the agency's payroll engine is on (screen-hr-tax.js).
       tabs: [{ k: 'payroll', label: 'Payroll', screen: 'payroll' }, { k: 'payruns', label: 'Pay runs', pay: true }, { k: 'remit', label: 'Remittances', pay: true },
@@ -87,7 +88,7 @@
 
   // Old #hr?tab=<key> → [section id, new tab key].
   var OLD = { dashboard: ['dashboard'], people: ['people'], leavers: ['people', 'leavers'], balances: ['timeoff', 'balances'],
-    types: ['timeoff', 'types'], absence: ['absence'], reports: ['reports'], hiring: ['hiring', 'hiring'], onboarding: ['hiring', 'onboarding'],
+    types: ['timeoff', 'types'], absence: ['time', 'absence'], reports: ['reports'], hiring: ['hiring', 'hiring'], onboarding: ['hiring', 'onboarding'],
     performance: ['performance', 'performance'], courses: ['performance', 'courses'], injuries: ['safety', 'injuries'],
     claims: ['payroll', 'claims'], overtime: ['time', 'overtime'], timesheets: ['time', 'lock'], rota: ['rota', 'rota'],
     openshifts: ['rota', 'openshifts'], letters: ['documents', 'letters'], docs: ['documents', 'docs'], settings: ['settings'],
@@ -297,6 +298,18 @@
           return drawHr(main, sec, t ? t.k : sec.tabs[0].k, role, ctx);
         });
       });
+    });
+  });
+
+  /* #hr-absence (its own entry until 2026-11-29) → the Absence & lateness tab of Clock-ins & timesheets, keeping
+     view=late (the lateness bell) and any other parameters. Bookmarks, help links and bells keep working. */
+  ROLES.forEach(function (role) {
+    reg.call(Shell, role + ':hr-absence', function () {
+      var sec = BY_ID.time, t = sec.tabs.filter(function (x) { return x.k === 'absence'; })[0];
+      var rest = (String(location.hash).split('?')[1] || '').split('&').filter(function (p) { return p && !/^tab=/.test(p); }).join('&');
+      var to = hrefOf(sec, t);
+      if (rest) to += (to.indexOf('?') === -1 ? '?' : '&') + rest;
+      location.replace(to);
     });
   });
 

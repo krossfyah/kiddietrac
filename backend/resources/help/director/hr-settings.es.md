@@ -87,6 +87,6 @@ Las reglas de una tarea están en la pestaña de esa tarea, junto al trabajo que
 
 ## Pantallas relacionadas
 
-[[open: #hr-settings?tab=approvers | Aprobadores]] [[open: #time-off?tab=types | Tipos de permiso]] [[open: #hr-absence | Ausencias y retrasos]] [[open: #hr | Panel de RR. HH.]]
+[[open: #hr-settings?tab=approvers | Aprobadores]] [[open: #time-off?tab=types | Tipos de permiso]] [[open: #timesheets?tab=absence | Ausencias y retrasos]] [[open: #hr | Panel de RR. HH.]]
 
 Vea también [[hr-attendance]], [[hr-leave-types]] y [[hr-people-recognition]].

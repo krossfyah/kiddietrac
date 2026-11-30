@@ -87,6 +87,6 @@ Les règles propres à une tâche se trouvent dans l'onglet de cette tâche, à 
 
 ## Écrans liés
 
-[[open: #hr-settings?tab=approvers | Approbateurs]] [[open: #time-off?tab=types | Types de congé]] [[open: #hr-absence | Absences et retards]] [[open: #hr | Tableau de bord RH]]
+[[open: #hr-settings?tab=approvers | Approbateurs]] [[open: #time-off?tab=types | Types de congé]] [[open: #timesheets?tab=absence | Absences et retards]] [[open: #hr | Tableau de bord RH]]
 
 Voir aussi [[hr-attendance]], [[hr-leave-types]] et [[hr-people-recognition]].

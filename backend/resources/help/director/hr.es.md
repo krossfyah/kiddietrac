@@ -82,7 +82,7 @@ Nadie puede ajustar su propio saldo, ni siquiera un administrador de la agencia.
 
 ## Pantallas relacionadas
 
-[[open: #time-off | Solicitudes de tiempo libre]] [[open: #hr-absence | Ausencias y retrasos]] [[open: #hr | Panel de RR. HH.]]
+[[open: #time-off | Solicitudes de tiempo libre]] [[open: #timesheets?tab=absence | Ausencias y retrasos]] [[open: #hr | Panel de RR. HH.]]
 
 - [[hr-leave-types]] — tipos de permiso y reglas de derecho
 - [[hr-documents-leaving]] — documentos, historial de pago y salidas
