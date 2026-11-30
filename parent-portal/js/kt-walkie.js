@@ -927,14 +927,31 @@
   var LV_TARGET = 0.45, LV_TOP = 0.7, LV_MAX = 18, LV_GATE = 0.004, LV_KNEE = 0.62;
   function soft(x) { var a = x < 0 ? -x : x; if (a <= LV_KNEE) return x; var y = LV_KNEE + (0.98 - LV_KNEE) * Math.tanh((a - LV_KNEE) / (0.98 - LV_KNEE)); return x < 0 ? -y : y; }
   /* Mic volume (2026-11-29): 50-200 % scales the target and the most gain (and lets a quiet setting go under 1x). */
+  /* THE FIRST WORDS AT FULL LEVEL (2026-11-30, Anthony: "its still not capturing the first bits of voice recording
+     properly"). The stored talks showed it: the first second or so of speech sat 20-30 dB under the rest (e.g. -30 dBFS
+     for 1.2 s, then -5). The words were recorded, but too quietly to hear. The cause was the leveller. The first piece
+     (0.2 s) is nearly always the quiet before you speak, so the gain started at 1x, and it could only climb 2x per
+     0.4 s piece: 1x, 2x, 4x, 8x, 16x, about 1.6 s to reach a normal voice. Now:
+       - the level is measured on the parts of the piece that have sound in them (20 ms frames over the gate), so a
+         piece that is half silence is not mistaken for a quiet voice;
+       - the first piece with real speech in it (60 ms or more) gets its full gain straight away, with no climb. Each
+         piece is levelled only once it is complete, so its gain is set from its own sound. The very first 0.2 s
+         piece (the pre-roll and the talk-permit beep, which can leak from the speaker into the microphone) still gets
+         its own level, but it does not count as the first words, so a leaked beep never sets a low gain;
+       - after that, as before: the gain comes down at once and goes up at most 2x per piece. */
+  var LV_FRAME = 320, LV_SPEECH = 960;   // 20 ms frames; 60 ms of sound = speech has started
   function level(tk, n) {
-    var sq = 0, i, mv = micVol(), lo = Math.min(1, mv);
-    for (i = 0; i < n; i++) sq += tk.buf[i] * tk.buf[i];
-    var rms = Math.sqrt(sq / Math.max(1, n)), g0 = tk.lvg, want;
+    var sq = 0, act = 0, i, j, mv = micVol(), lo = Math.min(1, mv);
+    for (i = 0; i < n; i += LV_FRAME) {
+      var fs = 0, m = Math.min(n, i + LV_FRAME);
+      for (j = i; j < m; j++) fs += tk.buf[j] * tk.buf[j];
+      if (Math.sqrt(fs / (m - i)) > LV_GATE) { sq += fs; act += m - i; }
+    }
+    var rms = act ? Math.sqrt(sq / act) : 0, g0 = tk.lvg, want, g1;
     if (rms > LV_GATE) want = Math.max(lo, Math.min(LV_MAX * mv, Math.min(LV_TOP, LV_TARGET * mv) / rms));
     else want = g0 || lo;   // silence: hold the gain it had
-    if (!g0) g0 = want;    // the first piece starts at its own level (no ramp up from 1x)
-    var g1 = Math.min(want, g0 * 2);
+    if (!tk.lvSpoke && tk.seq !== 0 && act >= LV_SPEECH) { tk.lvSpoke = true; g0 = g1 = want; }   // the first words: their own level at once
+    else { if (!g0) g0 = want; g1 = Math.min(want, g0 * 2); }
     for (i = 0; i < n; i++) tk.buf[i] = soft(tk.buf[i] * (g0 + (g1 - g0) * i / n));
     tk.lvg = g1;
   }

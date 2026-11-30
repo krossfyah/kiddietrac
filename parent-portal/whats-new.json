@@ -2,6 +2,20 @@
     "updated": "2026-11-30",
     "entries": [
         {
+            "type": "improved",
+            "date": "2026-11-30",
+            "icon": "📻",
+            "title": "Walkie: first words at full volume",
+            "body": "The first words of a walkie-talkie message now come through as loud as the rest. They used to start quiet and take a second or so to build up.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ]
+        },
+        {
             "type": "new",
             "date": "2026-11-30",
             "icon": "📨",
