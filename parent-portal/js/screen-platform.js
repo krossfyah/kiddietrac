@@ -1292,7 +1292,10 @@
         return;
       }
       var frame = document.createElement('iframe');
-      frame.setAttribute('sandbox', '');
+      /* 2026-11-29 (Anthony: birthday video "tried playing from there but it wasn't working"): sandbox="" blocked every
+         link, so a button in a logged email did nothing. Links may now open in a NEW tab, outside the sandbox (base
+         target below); the email itself still runs no scripts and gets no access to the portal. */
+      frame.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
       // color-scheme:light stops the viewer's dark-mode from auto-inverting the
       // iframe (emails are authored for a white background, not a dark one).
       frame.style.cssText = 'width:100%;height:70vh;border:none;background:#ffffff;color-scheme:light;display:block;';
@@ -1300,7 +1303,7 @@
       epBody.appendChild(frame);
       // Inject a light color-scheme + white ground so the OS/browser dark theme
       // can't darken the email content inside the iframe.
-      var lightHead = '<meta name="color-scheme" content="light only"><style>:root{color-scheme:light !important;}html,body{background:#ffffff !important;}</style>';
+      var lightHead = '<base target="_blank"><meta name="color-scheme" content="light only"><style>:root{color-scheme:light !important;}html,body{background:#ffffff !important;}</style>';
       var html = String(d.html);
       if (/<head[^>]*>/i.test(html)) {
         html = html.replace(/<head([^>]*)>/i, '<head$1>' + lightHead);
