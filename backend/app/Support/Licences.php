@@ -531,6 +531,9 @@ class Licences
                     'payment_reference' => 'No charge (complimentary)', 'updated_at' => now()]);
                 \App\Support\Audit::write(['user_id' => null, 'agency_id' => $zi->agency_id, 'action' => 'platform_invoice.zero_settled', 'entity_type' => 'platform_invoice', 'entity_id' => $zi->id,
                     'payload' => json_encode(['summary' => 'Invoice ' . $zi->number . ' for $0 settled on its due date (no charge).']), 'created_at' => now()]);
+                // 2026-11-30 (Anthony): the agency gets the paid email for it, like any invoice paid in full.
+                try { $n = PlatformAccounts::paidNotice((int) $zi->id); if ($n) $out[] = "invoice {$zi->number}: paid email to {$n} address(es)"; }
+                catch (\Throwable $e) { \Illuminate\Support\Facades\Log::warning('zero-settled paid email failed', ['invoice' => $zi->number, 'error' => $e->getMessage()]); }
             }
         }
 

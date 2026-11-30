@@ -372,9 +372,29 @@ final class PlatformAccounts
         $s = self::settings();
         if ($notify && $inv) {
             $kind = $inv->status === 'paid' ? 'paid' : 'payment';
-            if (($kind === 'paid' && $s['paid_email']) || ($kind === 'payment' && $s['payment_email'])) $sent = self::send(self::invoice((int) $inv->id), $kind, ['payment' => $p], $testTo);
+            if ($kind === 'paid' && ! $testTo) $sent = self::paidNotice((int) $inv->id, $p);
+            elseif (($kind === 'paid' && $s['paid_email']) || ($kind === 'payment' && $s['payment_email'])) $sent = self::send(self::invoice((int) $inv->id), $kind, ['payment' => $p], $testTo);
         }
         return ['payment' => $p, 'invoice' => $inv, 'sent' => $sent];
+    }
+
+    /**
+     * THE PAID-IN-FULL EMAIL (2026-11-30, one path for every way an invoice becomes paid: a confirmed payment, a $0
+     * invoice settling itself, Mark paid, a line change that settles it). Sends once each time the invoice becomes
+     * paid (keyed on paid_at in platform_invoice_notices, claimed before sending so two callers never both send),
+     * only while the Accounts "paid email" setting is on. $payment adds the receipt. Returns addresses sent to.
+     */
+    public static function paidNotice(int $invoiceId, ?object $payment = null): int
+    {
+        $inv = self::invoice($invoiceId);
+        if (! $inv || $inv->status !== 'paid' || ! $inv->paid_at || ! self::settings()['paid_email']) return 0;
+        $key = 'paid@' . Carbon::parse($inv->paid_at)->format('YmdHis');
+        if (! DB::table('platform_invoice_notices')->insertOrIgnore(['invoice_id' => $invoiceId, 'notice_key' => $key, 'kind' => 'paid', 'recipients' => 0, 'sent_at' => null])) return 0;
+        if (! $payment) $payment = DB::table('platform_invoice_payments')->where('invoice_id', $invoiceId)->where('status', 'confirmed')->orderByDesc('id')->first();
+        $n = self::send($inv, 'paid', $payment ? ['payment' => $payment] : []);
+        if ($n) DB::table('platform_invoice_notices')->where('invoice_id', $invoiceId)->where('notice_key', $key)->update(['recipients' => $n, 'sent_at' => now()]);
+        else DB::table('platform_invoice_notices')->where('invoice_id', $invoiceId)->where('notice_key', $key)->delete();   // nothing went: a later call may try again
+        return $n;
     }
 
     /* ── the accounting emails ───────────────────────────────────────────────────── */
@@ -467,6 +487,10 @@ final class PlatformAccounts
                 . ' is attached' . ((int) $inv->amount_cents > 0 ? ', due <b>' . e($d($inv->due_at)) . '</b>' : '') . '.'],
         };
         if ((int) $inv->amount_cents === 0 && in_array($kind, ['invoice'], true)) $lead .= ' No payment is needed: it settles automatically on its due date.';
+        /* A $0 invoice settles itself on its due date (Licences::daily) with no payment, so there is no receipt. */
+        if ($kind === 'paid' && (int) $inv->amount_cents === 0 && ! $p) [$subject, $chip] = ['Invoice ' . $inv->number . ' is settled (no charge)', 'SETTLED'];
+        if ($kind === 'paid' && (int) $inv->amount_cents === 0 && ! $p)
+            $lead = 'Invoice <b>' . e($inv->number) . '</b> is <b>settled</b>: there was nothing to pay (no charge). The paid invoice is attached for your records.';
 
         $docTitle = ['invoice' => 'Invoice', 'latefee' => 'Late fee notice', 'nsf' => 'Returned payment', 'refund' => 'Refund', 'upcoming' => 'Payment reminder', 'due' => 'Payment due today', 'overdue' => 'Overdue notice',
             'payment' => 'Payment receipt', 'paid' => 'Paid in full', 'prepay' => 'Prepayment invoice'][$kind] ?? 'Invoice';
@@ -731,7 +755,8 @@ final class PlatformAccounts
             Audit::write(['user_id' => $byUserId, 'agency_id' => $inv->agency_id, 'action' => 'platform_invoice.late_fee_waived', 'entity_type' => 'platform_invoice', 'entity_id' => $invoiceId,
                 'payload' => json_encode(['summary' => 'Waived ' . PlatformBilling::money($sum, $inv->currency) . ' of late fees on ' . $inv->number]), 'created_at' => now()]);
         });
-        self::recompute($invoiceId);
+        $r = self::recompute($invoiceId);
+        if ($r && $r->status === 'paid' && $inv->status !== 'paid') self::paidNotice($invoiceId);   // waiving settled it (2026-11-30)
         return $sum;
     }
 
@@ -831,7 +856,8 @@ final class PlatformAccounts
             Audit::write(['user_id' => $byUserId, 'agency_id' => $inv->agency_id, 'action' => 'platform_invoice.edited', 'entity_type' => 'platform_invoice', 'entity_id' => $invoiceId,
                 'payload' => json_encode(['summary' => 'Edited ' . $inv->number . ': ' . $before . ' to ' . PlatformBilling::money($sub + $tax, $inv->currency) . (! empty($d['reason']) ? ' (' . $d['reason'] . ')' : '') . ', ' . count($d['lines']) . ' line(s)']), 'created_at' => now()]);
         });
-        self::recompute($invoiceId);
+        $r = self::recompute($invoiceId);
+        if ($r && $r->status === 'paid' && $inv->status !== 'paid') self::paidNotice($invoiceId);   // the edit settled it (2026-11-30)
         return self::invoice($invoiceId);
     }
 
@@ -940,7 +966,8 @@ final class PlatformAccounts
                 'payload' => json_encode(['summary' => 'Reissued ' . $old->number . ' as ' . $number . ': ' . PlatformBilling::money($sub + $tax, $old->currency) . ($reason !== '' ? ' (' . $reason . ')' : '')]), 'created_at' => now()]);
             return $newId;
         });
-        self::recompute($newId);
+        $r = self::recompute($newId);
+        if ($r && $r->status === 'paid') self::paidNotice($newId);   // the reissue is already covered by what was paid (2026-11-30)
         return self::invoice($newId);
     }
 

@@ -777,6 +777,7 @@ class PlatformInvoiceController extends Controller
             'qty' => (float) ($d['qty'] ?? 1), 'unit_cents' => (int) round($d['unit'] * 100), 'taxable' => (bool) ($d['taxable'] ?? true),
             'period_start' => $inv->period_start, 'period_end' => $inv->period_end]));
         $fresh = \App\Support\PlatformAccounts::recompute($id);
+        if ($fresh && $fresh->status === 'paid') \App\Support\PlatformAccounts::paidNotice($id);   // the change settled it (2026-11-30)
         \App\Support\Audit::write(['user_id' => (int) $request->user()->id, 'agency_id' => $inv->agency_id, 'action' => 'platform_invoice.line_added', 'entity_type' => 'platform_invoice', 'entity_id' => $id,
             'payload' => json_encode(['summary' => 'Added "' . $d['description'] . '" to ' . $inv->number . ' (now ' . \App\Support\PlatformBilling::money((int) $fresh->amount_cents, $inv->currency) . ')']), 'created_at' => now()]);
         return response()->json(['line_id' => $lid, 'amount_cents' => (int) $fresh->amount_cents]);
@@ -791,6 +792,7 @@ class PlatformInvoiceController extends Controller
         abort_unless(in_array($ln->kind, ['manual', 'extra', 'nsf'], true), 422, $ln->kind === 'late' ? 'Use Waive late fees for late fees.' : 'Licence and surcharge lines cannot be removed here.');
         DB::transaction(fn () => \App\Support\PlatformAccounts::removeLine($line));
         $fresh = \App\Support\PlatformAccounts::recompute($id);
+        if ($fresh && $fresh->status === 'paid') \App\Support\PlatformAccounts::paidNotice($id);   // the change settled it (2026-11-30)
         \App\Support\Audit::write(['user_id' => (int) $request->user()->id, 'agency_id' => $inv->agency_id, 'action' => 'platform_invoice.line_removed', 'entity_type' => 'platform_invoice', 'entity_id' => $id,
             'payload' => json_encode(['summary' => 'Removed "' . $ln->description . '" from ' . $inv->number]), 'created_at' => now()]);
         return response()->json(['amount_cents' => (int) $fresh->amount_cents]);
@@ -1009,11 +1011,13 @@ class PlatformInvoiceController extends Controller
             'payment_reference' => $data['reference'] ?? $inv->payment_reference,
             'updated_at' => now(),
         ]);
+        $sent = ($settled && $inv->status !== 'paid') ? \App\Support\PlatformAccounts::paidNotice($id) : 0;   // 2026-11-30: this path sent nothing
 
         return response()->json([
             'ok' => true,
             'status' => $settled ? 'paid' : $inv->status,
             'amount_paid_cents' => $total,
+            'sent' => $sent,
         ]);
     }
 
