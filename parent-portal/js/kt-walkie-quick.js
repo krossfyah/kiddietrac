@@ -244,7 +244,7 @@
     var items = [{ el: card }];
     Q.pop = KT.quickPop({ anchor: anchor, id: 'kt-wtq-pop', label: T('Walkie-talkie'), width: 340, items: items, onClose: function () {
       d.body.classList.remove('wtq-open');
-      if (Q.card && Q.card.ptt && Q.card.ptt.held()) Q.card.ptt.release(); else if (Q.talking && W.talkEnd) W.talkEnd();   // letting go of the popover lets go of the button
+      if (Q.card && Q.card.ptt && Q.card.ptt.held()) Q.card.ptt.release('popover-closed'); else if (Q.talking && W.talkEnd) W.talkEnd();   // letting go of the popover lets go of the button
       Q.pop = null; Q.card = null;
     } });
     d.body.classList.add('wtq-open');

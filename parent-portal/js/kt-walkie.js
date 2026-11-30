@@ -510,7 +510,7 @@
       on('pointerup', onUp, true); on('pointercancel', onUp, true); on('pointermove', onMove, true);
       on('touchend', onTouch, true); on('touchcancel', onTouch, true); on('blur', release); on('pagehide', release);
       d.addEventListener('visibilitychange', onVis);
-      wd = setInterval(function () { if (held === null) return; if (!btn.isConnected || (S.talk === null && !btn.classList.contains('on') && Date.now() - held.t > 1500)) release(); }, 700);
+      wd = setInterval(function () { if (held === null) return; if (!btn.isConnected || (S.talk === null && !btn.classList.contains('on') && Date.now() - held.t > 1500)) release(btn.isConnected ? 'idle' : 'button-gone'); }, 700);
     }
     function disarm() {
       off('pointerup', onUp, true); off('pointercancel', onUp, true); off('pointermove', onMove, true);
@@ -526,21 +526,29 @@
       S.pressAt = e && e.timeStamp ? e.timeStamp : performance.now();
       talkStart(k, ui); arm(); buzz('press');
     }
-    function release() { if (held === null) return; held = null; disarm(); buzz('release'); talkEnd(); }
-    function onUp(e) { if (held !== null && (held.id === 'key' || e.pointerId === held.id || e.type === 'pointercancel')) release(); }
-    function onTouch(e) { if (held !== null && held.id !== 'key' && (!e.touches || !e.touches.length)) release(); }
-    function onVis() { if (d.hidden) release(); }
+    /* WHY IT LET GO (2026-11-30, Anthony: "i am trying to hold the mic down for a longer message and it stops mid way").
+       Each way the button lets go names itself; the name rides on the talk's end (?why=...&held=ms, in the access log
+       only: no person, no audio), so a talk that stops early says what stopped it. */
+    function release(x) {
+      if (held === null) return;
+      S.endWhy = typeof x === 'string' ? x : (x && x.type) || 'call';
+      held = null; disarm(); buzz('release'); talkEnd();
+    }
+    function tag(e) { var t = e && e.target; return t && t.nodeType === 1 ? (t === btn ? 'btn' : btn.contains(t) ? 'inbtn' : (t.id || t.nodeName || '').toString().toLowerCase().slice(0, 20)) : 'win'; }
+    function onUp(e) { if (held !== null && (held.id === 'key' || e.pointerId === held.id || e.type === 'pointercancel')) release(e.type + '-' + tag(e)); }
+    function onTouch(e) { if (held !== null && held.id !== 'key' && (!e.touches || !e.touches.length)) release(e.type); }
+    function onVis() { if (d.hidden) release('hidden'); }
     function onMove(e) {
       if (held === null || e.pointerId !== held.id || !box) return;
-      var m = 48; if (e.clientX < box.left - m || e.clientX > box.right + m || e.clientY < box.top - m || e.clientY > box.bottom + m) release();
+      var m = 48; if (e.clientX < box.left - m || e.clientX > box.right + m || e.clientY < box.top - m || e.clientY > box.bottom + m) release('moved-off');
     }
     btn.addEventListener('pointerdown', function (e) { if (e.button && e.button !== 0) return; try { btn.setPointerCapture(e.pointerId); } catch (x) {} press(e.pointerId, e); });
-    btn.addEventListener('lostpointercapture', function () { if (held !== null && !btn.isConnected) release(); });
+    btn.addEventListener('lostpointercapture', function () { if (held !== null && !btn.isConnected) release('button-gone'); });
     btn.addEventListener('touchstart', function (e) { if (e.cancelable) e.preventDefault(); }, { passive: false });   // no long-press callout, no emulated mouse
     btn.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     btn.addEventListener('click', function (e) { e.preventDefault(); });
     btn.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) press('key', e); else if (e.key === ' ' || e.key === 'Enter') e.preventDefault(); });
-    btn.addEventListener('keyup', function (e) { if ((e.key === ' ' || e.key === 'Enter') && held && held.id === 'key') { e.preventDefault(); release(); } });
+    btn.addEventListener('keyup', function (e) { if ((e.key === ' ' || e.key === 'Enter') && held && held.id === 'key') { e.preventDefault(); release('key-up'); } });
     S.btns.push(btn); warm();
     btn._ptt = { release: release, held: function () { return held !== null; } };
     return btn._ptt;
@@ -590,7 +598,7 @@
     c.addEventListener('click', function (e) {
       var b = e.target.closest('[data-wt]'); if (!b) return;
       var a = b.getAttribute('data-wt');
-      if (a === 'x') { if (card.talking) talkEnd(); seen(); hideCard(); }
+      if (a === 'x') { if (card.talking) { S.endWhy = 'card-x'; talkEnd(); } seen(); hideCard(); }
       if (a === 'replay') { b.disabled = true; playClip(t.id).then(function (secs) { setTimeout(function () { b.disabled = false; }, Math.round((+secs || 0) * 1000)); }); }
       if (a === 'nudge') { touch(); sendNudge(key, b); }
     });
@@ -927,7 +935,7 @@
       else toast('⚠️', 'Could not start talking', errMsg(e), '#DC2626');
     }
     // The server's safety stop (Walkie::MAX_SECS, 15 minutes since 2026-11-29 - it was 60 s).
-    tk.cap = setTimeout(function () { if (S.talk === tk) talkEnd(); }, ((S.me && S.me.max_secs) || 900) * 1000);
+    tk.cap = setTimeout(function () { if (S.talk === tk) { S.endWhy = 'cap'; talkEnd(); } }, ((S.me && S.me.max_secs) || 900) * 1000);
   }
   /* VOICE LEVEL (2026-11-29, Anthony: "walkie talkie volume still too low - make this louder"). Measured on the stored
      talks: the same phone sent anything from a whisper (RMS 66 of 32768) to clipped full scale, and a normal talk sat
@@ -982,7 +990,7 @@
     if (tk.id) send(tk, p); else tk.pend.push(p);
   }
   function send(tk, p) {
-    var pr = api().post('/walkie/talk/' + tk.id + '/chunk', p, { quiet: true }).then(function (r) { if (r && r.stop && S.talk === tk) talkEnd(); }, function () {});
+    var pr = api().post('/walkie/talk/' + tk.id + '/chunk', p, { quiet: true }).then(function (r) { if (r && r.stop && S.talk === tk) { S.endWhy = 'server-stop'; talkEnd(); } }, function () {});
     tk.ups.push(pr);
   }
   function teardown(tk) {
@@ -997,12 +1005,13 @@
   function forceEnd(tk) {
     if (!tk || tk.forced) return;
     tk.forced = true; teardown(tk); if (S.talk === tk) S.talk = null;
-    if (tk.id) api().post('/walkie/talk/' + tk.id + '/end', { chunks: tk.seq }, { quiet: true }).catch(function () {});
+    if (tk.id) api().post('/walkie/talk/' + tk.id + '/end?why=forced-' + (tk.why || 'other'), { chunks: tk.seq }, { quiet: true }).catch(function () {});
     tk.ui && tk.ui.state('idle');
   }
   function talkEnd() {
     var tk = S.talk; if (!tk) return;
     tk.released = true;
+    tk.why = (S.endWhy || 'other') + '&held=' + (Date.now() - tk.t0); S.endWhy = '';
     if (!tk.sent && !(tk.stream && (tk.fill > 0 || tk.seq > 0))) {   // let go before anything was recorded: no talk at all
       tk.forced = true; teardown(tk); if (S.talk === tk) S.talk = null; tk.ui && tk.ui.state('idle'); return;
     }
@@ -1017,7 +1026,7 @@
     S.talk = null;
     var ui = tk.ui;
     ui && ui.state('idle');   // the button lets go at once; "Sent · 2.1s" follows when the server has it all
-    Promise.all(tk.ups).then(function () { return api().post('/walkie/talk/' + tk.id + '/end', { chunks: tk.seq }, { quiet: true }); }).then(function (r) {
+    Promise.all(tk.ups).then(function () { return api().post('/walkie/talk/' + tk.id + '/end?why=' + tk.why, { chunks: tk.seq }, { quiet: true }); }).then(function (r) {
       ui && ui.state('idle', r); if (S.view) S.view.history();
     }, function () { ui && ui.state('idle'); });
   }
@@ -1358,7 +1367,7 @@
     var nbtn = body.querySelector('[data-wt-nudge]');
     if (nbtn) nbtn.addEventListener('click', function () { sendNudge(S.sel, nbtn); });
     function down(e) { if (btn.disabled || !S.sel || S.talk) return; if (e) e.preventDefault(); talkStart(S.sel, ui); }
-    function upEv(e) { if (e) e.preventDefault(); if (ptt && ptt.held()) ptt.release(); else talkEnd(); }
+    function upEv(e) { if (e) e.preventDefault(); if (ptt && ptt.held()) ptt.release('space-up'); else { S.endWhy = 'space-up'; talkEnd(); } }
     function kd(e) { if (e.code !== 'Space' || e.repeat || !d.body.contains(btn) || /INPUT|TEXTAREA|SELECT|BUTTON/.test((d.activeElement || {}).tagName || '') || (d.activeElement && d.activeElement.isContentEditable)) return; down(e); }
     function ku(e) { if (e.code !== 'Space' || !d.body.contains(btn)) return; if (S.talk) upEv(e); }
     if (S.keys) { d.removeEventListener('keydown', S.keys[0]); d.removeEventListener('keyup', S.keys[1]); }
