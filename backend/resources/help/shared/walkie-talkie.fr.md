@@ -216,6 +216,9 @@ Aussi dans **Mes réglages › Notifications › 📻 Walkie-talkie**, pour vous
 - **Volume du micro** (50-200 %) : le volume auquel les autres vous entendent. Montez-le si on vous dit que vous
   parlez trop bas. Appuyez sur **🎙 Tester**, parlez 3 secondes et écoutez comment ils vous entendent (rien n’est
   envoyé ni gardé).
+- **Niveau du micro** : pendant que vous tenez le micro, une barre en dessous montre en direct votre volume, avec
+  **Parlez plus fort**, **Bien** ou **Trop fort**. Visez le vert. S’il affiche souvent Parlez plus fort, rapprochez-vous
+  ou montez le Volume du micro.
 - **Tonalité d’alerte** : le son quand quelqu’un commence à vous parler : **Bip radio classique**, **Gazouillis
   montant**, **Trille radio**, **Ping sonar**, **Carillon clair** ou **Impulsion urgente**. Appuyez sur **▶ Essayer**
   pour l’entendre. Le canal d’urgence garde ses trois bips urgents. Dans l’appli Android (3.13.9 et plus), la tonalité

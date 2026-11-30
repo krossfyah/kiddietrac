@@ -205,6 +205,9 @@ También en **Mis ajustes › Notificaciones › 📻 Walkie-talkie**, solo para
   por debajo del 100 %.
 - **Volumen del micrófono** (50-200 %): lo fuerte que te oyen los demás. Súbelo si te dicen que se te oye bajo. Pulsa
   **🎙 Probar**, habla 3 segundos y escucha cómo te oyen (no se envía ni se guarda nada).
+- **Nivel del micrófono**: mientras mantienes pulsado el micrófono, una barra debajo muestra en directo lo fuerte que
+  hablas, con **Habla más fuerte**, **Bien** o **Demasiado fuerte**. Apunta al verde. Si sigue diciendo Habla más fuerte,
+  acércate o sube el Volumen del micrófono.
 - **Tono de alerta**: el sonido cuando alguien empieza a hablarte: **Pitido de radio clásico**, **Trino ascendente**,
   **Trino de radio**, **Ping de sonar**, **Campanilla brillante** o **Pulso urgente**. Pulsa **▶ Probar** para oírlo.
   El canal de emergencia mantiene sus tres pitidos urgentes. En la app de Android (3.13.9 o posterior) el tono también

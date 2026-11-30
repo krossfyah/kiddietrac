@@ -779,7 +779,74 @@
   function take(tk, v) {
     if (tk.duck > 0) { v *= 0.5; tk.duck--; }
     tk.buf[tk.fill++] = v;
+    if (tk.meter) meterTake(tk, v);
     if (tk.fill === (tk.seq === 0 ? FIRST : PIECE)) piece(tk);
+  }
+  /* MIC LEVEL METER (2026-11-30, Anthony: "add a microphone volume indicator when talking with walkie-talkie").
+     While you talk, a bar under the button you are holding shows how loud the microphone hears you, live (every
+     frame, from the same samples that are sent, before the leveller) with a word: Speak up / Good / Too loud. The bar
+     follows whichever talk button is held (the walkie screen, the reply card, the quick panel), so it is one meter
+     for every place you can talk from. It is fixed-positioned under the button, so nothing on the page moves. */
+  var MTR_N = 14;
+  function meterTake(tk, v) { var a = v < 0 ? -v : v; tk.mSq = (tk.mSq || 0) + v * v; tk.mN = (tk.mN || 0) + 1; if (a > (tk.mPk || 0)) tk.mPk = a; }
+  function meterEl() {
+    var el = document.getElementById('kt-wt-meter');
+    if (el) return el;
+    if (!document.getElementById('kt-wt-meter-css')) {
+      var st = document.createElement('style'); st.id = 'kt-wt-meter-css';
+      st.textContent = '#kt-wt-meter{position:fixed;z-index:2147482000;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:14px;background:rgba(15,23,42,.86);color:#fff;font:700 12px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;pointer-events:none;box-shadow:0 4px 14px rgba(15,23,42,.25);transform:translateX(-50%);}'
+        + '#kt-wt-meter[hidden]{display:none;}#kt-wt-meter .m-ic{font-size:13px;}#kt-wt-meter .m-bars{display:flex;gap:2px;align-items:flex-end;height:16px;}'
+        + '#kt-wt-meter .m-bar{width:5px;border-radius:2px;background:rgba(255,255,255,.18);transition:background .06s linear;}'
+        + '#kt-wt-meter .m-bar.g{background:#22C55E;}#kt-wt-meter .m-bar.a{background:#F59E0B;}#kt-wt-meter .m-bar.r{background:#EF4444;}'
+        + '#kt-wt-meter .m-bar.pk{box-shadow:0 0 0 1px #fff inset;}#kt-wt-meter .m-w{min-width:58px;text-align:left;}'
+        + '#kt-wt-meter .m-w.q{color:#FCD34D;}#kt-wt-meter .m-w.ok{color:#86EFAC;}#kt-wt-meter .m-w.hi{color:#FCA5A5;}';
+      document.head.appendChild(st);
+    }
+    el = document.createElement('div'); el.id = 'kt-wt-meter'; el.hidden = true;
+    el.setAttribute('role', 'meter'); el.setAttribute('aria-label', T('Microphone level')); el.setAttribute('aria-valuemin', '0'); el.setAttribute('aria-valuemax', '100');
+    var h = '<span class="m-ic" aria-hidden="true">🎙</span><span class="m-bars" aria-hidden="true">';
+    for (var i = 0; i < MTR_N; i++) h += '<span class="m-bar" style="height:' + (5 + Math.round(11 * i / (MTR_N - 1))) + 'px"></span>';
+    el.innerHTML = h + '</span><span class="m-w"></span>';
+    document.body.appendChild(el);
+    return el;
+  }
+  function meterBtn() {
+    var all = document.querySelectorAll('.kt-ptt-o.on, button.wt-rmic.on, .wt-btn.on');
+    for (var i = 0; i < all.length; i++) { var r = all[i].getBoundingClientRect(); if (r.width > 0 && r.height > 0) return r; }
+    return null;
+  }
+  function meterStart(tk) {
+    if (tk.meter) return;
+    tk.meter = true; tk.mSq = 0; tk.mN = 0; tk.mPk = 0;
+    var el = meterEl(), bars = el.querySelectorAll('.m-bar'), word = el.querySelector('.m-w'), lv = 0, pk = 0, pkAt = 0, quiet = 0, t0 = performance.now(), last = '';
+    word.textContent = ''; word.className = 'm-w'; for (var b0 = 0; b0 < bars.length; b0++) bars[b0].className = 'm-bar';   // a fresh talk starts empty
+    function frame(now) {
+      if (S.talk !== tk || tk.released || tk.stopped || tk.failed) { el.hidden = true; tk.meter = false; return; }
+      var r = meterBtn();
+      if (!r) { el.hidden = true; requestAnimationFrame(frame); return; }
+      var rms = tk.mN ? Math.sqrt(tk.mSq / tk.mN) * micVol() : 0, peak = (tk.mPk || 0) * micVol(); tk.mSq = 0; tk.mN = 0; tk.mPk = 0;
+      // -54 dBFS .. -6 dBFS across the bar: ordinary speech fills about two thirds of it.
+      var db = rms > 0 ? 20 * Math.log(rms) / Math.LN10 : -100, x = Math.max(0, Math.min(1, (db + 54) / 48));
+      lv = x > lv ? x : lv * 0.88 + x * 0.12;   // up at once, down gently
+      var on = Math.round(lv * MTR_N);
+      if (on - 1 > pk || now - pkAt > 900) { pk = Math.max(0, on - 1); pkAt = now; }
+      for (var i = 0; i < MTR_N; i++) {
+        var c = i < on ? (i >= MTR_N - 2 ? 'm-bar r' : i >= MTR_N - 5 ? 'm-bar a' : 'm-bar g') : 'm-bar';
+        if (i === pk && pk > 0) c += ' pk';
+        if (bars[i].className !== c) bars[i].className = c;
+      }
+      // The word: Too loud when the mic clips; Speak up after ~1.2 s of talking that barely moves the bar.
+      quiet = lv < 0.3 ? quiet + 1 : 0;
+      var w = peak >= 0.99 ? 'hi' : (now - t0 > 1200 && quiet > 40) ? 'q' : lv >= 0.3 ? 'ok' : last;
+      if (w !== last) { word.className = 'm-w ' + (w || ''); word.textContent = w === 'hi' ? T('Too loud') : w === 'q' ? T('Speak up') : w === 'ok' ? T('Good') : ''; last = w; }
+      el.setAttribute('aria-valuenow', String(Math.round(lv * 100)));
+      var below = r.bottom + 44 < window.innerHeight;
+      el.style.left = Math.round(r.left + r.width / 2) + 'px';
+      el.style.top = Math.round(below ? r.bottom + 10 : Math.max(6, r.top - 40)) + 'px';
+      el.hidden = false;
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
   }
   function talkStart(channel, ui) {
     if (S.talk) {   // a talk that never finished (no microphone / no server answer): let go of it rather than refuse
@@ -807,7 +874,7 @@
       // press -> first captured sample (ms; negative = recorded from before the press). For KT.walkie.state().lat.
       S.lat = { warm: !!pre, pre_ms: Math.round(pre * 1000 / RATE), first_sample_ms: Math.round((pre ? (e.at - pre * 1000 / RATE) : now) - pressAt), mic_ms: Math.round(now - pressAt) };
       // The talk-permit beep and the live button now, not after the server answers (it runs alongside).
-      if (!tk.released) { cue('press'); tk.liveUi = true; ui && ui.state('live', tk.ack || null); }
+      if (!tk.released) { cue('press'); tk.liveUi = true; ui && ui.state('live', tk.ack || null); meterStart(tk); }
       if (tk.released) talkEnd();
     };
     var noMic = function () {

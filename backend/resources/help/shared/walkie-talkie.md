@@ -197,6 +197,8 @@ Also in **My settings › Notifications › 📻 Walkie-talkie**, just for you, 
   off the loudest parts instead of crackling. The emergency channel never plays quieter than 100 %.
 - **Mic volume** (50-200 %): how loud you are sent to others. Raise it if people say you are quiet. Press **🎙 Test**,
   speak for 3 seconds and hear how you sound to them (nothing is sent or kept).
+- **Mic level**: while you hold the mic, a bar under it shows how loud you are, live, with **Speak up**, **Good**
+  or **Too loud**. Aim for green. If it keeps saying Speak up, move closer or raise Mic volume.
 - **Alert tone**: the sound when someone starts talking to you: **Classic radio beep**, **Rising chirp**, **Radio
   trill**, **Sonar ping**, **Bright chime** or **Urgent pulse**. Press **▶ Try** to hear it. The emergency channel
   keeps its own three urgent beeps. In the Android app (3.13.9 and later) the tone is also the notification's sound.
