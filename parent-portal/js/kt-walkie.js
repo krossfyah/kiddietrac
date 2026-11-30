@@ -854,14 +854,17 @@
      up), ramped across the piece (down at once, up at most 2x per piece) so it never jumps, then a soft limiter so
      the loud parts round off instead of clipping. Done here, at the sender, so every listener and every app build
      hears it, and the stored copy (Play latest) is the levelled one. */
-  var LV_TARGET = 0.3, LV_MAX = 12, LV_GATE = 0.004, LV_KNEE = 0.55;
+  /* 2026-11-30 (Anthony, on app 86 at 200 % speaker: "still too low"): target 0.3 -> 0.45 (+3.5 dB for everyone, every
+     app build, no app update), up to 0.7 with the mic volume (was 0.6 at 200 %), most gain 12x -> 18x; the knee moves up
+     so the limiter only rounds the very top. Radio-style: dense and loud rather than wide range. */
+  var LV_TARGET = 0.45, LV_TOP = 0.7, LV_MAX = 18, LV_GATE = 0.004, LV_KNEE = 0.62;
   function soft(x) { var a = x < 0 ? -x : x; if (a <= LV_KNEE) return x; var y = LV_KNEE + (0.98 - LV_KNEE) * Math.tanh((a - LV_KNEE) / (0.98 - LV_KNEE)); return x < 0 ? -y : y; }
   /* Mic volume (2026-11-29): 50-200 % scales the target and the most gain (and lets a quiet setting go under 1x). */
   function level(tk, n) {
     var sq = 0, i, mv = micVol(), lo = Math.min(1, mv);
     for (i = 0; i < n; i++) sq += tk.buf[i] * tk.buf[i];
     var rms = Math.sqrt(sq / Math.max(1, n)), g0 = tk.lvg, want;
-    if (rms > LV_GATE) want = Math.max(lo, Math.min(LV_MAX * mv, LV_TARGET * mv / rms));
+    if (rms > LV_GATE) want = Math.max(lo, Math.min(LV_MAX * mv, Math.min(LV_TOP, LV_TARGET * mv) / rms));
     else want = g0 || lo;   // silence: hold the gain it had
     if (!g0) g0 = want;    // the first piece starts at its own level (no ramp up from 1x)
     var g1 = Math.min(want, g0 * 2);
