@@ -47,7 +47,6 @@ Autres boutons d’une idée : **☆ Enregistrer** (l’ajoute à **★ Favoris*
 ## Qui peut faire quoi
 
 - **Le personnel éducateur** voit **✨ Maintenant**, **📅 Cette semaine**, **📚 Bibliothèque** (vos idées, vos favoris et la bibliothèque de l’agence) et **📊 Rapport mensuel**.
-- **Les visiteuses et visiteurs à domicile** voient les mêmes onglets sauf **📅 Cette semaine**, et ne peuvent pas ajouter une idée à une planification. Play Spark a besoin d’une salle : une personne qui n’est placée dans aucune salle voit un message au lieu du formulaire.
 - **La direction et les administrateurs** voient aussi **🗓️ Planifier la semaine**, **👥 Idées de l’équipe** et **💡 Idées d’activités**.
 - **✨ Trouver une idée**, **📷 Scan** et les ébauches de semaine par l’IA exigent que l’IA soit activée pour votre agence. Sans IA, les idées enregistrées, leurs images et **✅ C’est fait** fonctionnent toujours.
 

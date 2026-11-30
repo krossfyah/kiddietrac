@@ -36,7 +36,7 @@ El formulario completo se explica en [Llenar un informe de visita a domicilio](f
 
 ## Moverse por el portal
 
-1. Use los mosaicos de **Acceso rápido** en **Inicio**: **New visit report**, **Play Spark**, **Mis informes**,
+1. Use los mosaicos de **Acceso rápido** en **Inicio**: **New visit report**, **Mis informes**,
    **Mis tareas**, **Informar de un riesgo**, **Formularios de inspección**, **Formularios por firmar**,
    **Centro de mensajes**, **Documentos**, **Mi pago**, **Tiempo libre**, **Noticias**, **Bandeja de entrada**,
    **Ajustes** y **Ayuda**.
@@ -61,7 +61,7 @@ El formulario completo se explica en [Llenar un informe de visita a domicilio](f
 ??? Todas mis cifras muestran 0. | Aún no ha llenado ningún informe, o las cifras no se cargaron. Actualice la página. Si siguen en 0 después de llenar informes, abra un ticket desde Ayuda.
 ??? Pago de esta semana muestra $0. | Su agencia aún no le ha emitido un recibo de pago, o no hace la nómina en KiddieTrac.
 ??? La lista de centros está vacía en un informe nuevo. | Su agencia no tiene centros abiertos para sus informes, o la lista no se cargó ("Could not load centres"). Actualice y consulte a la administración de la agencia.
-??? Me falta un mosaico que veo en el teléfono de un colega. | Algunas pantallas dependen de lo que su agencia activó (por ejemplo, las ideas de Play Spark hechas con IA necesitan el AI Bundle, y Mis RR. HH. necesita KiddieTrac HR).
+??? Me falta un mosaico que veo en el teléfono de un colega. | Algunas pantallas dependen de lo que su agencia activó (por ejemplo, Mis RR. HH. necesita KiddieTrac HR).
 ??? ¿A quién se avisa cuando envío un informe? | Las personas que su agencia eligió para las alertas de visitas a domicilio reciben un correo electrónico con la familia, la fecha y el resumen. Los borradores no se envían a nadie.
 ??? Inicié sesión pero veo una pantalla de inicio antigua. | Puede que su aplicación no esté actualizada. Ciérrela y vuelva a abrirla, o actualice la página del navegador.
 

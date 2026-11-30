@@ -2,6 +2,24 @@
     "updated": "2026-11-30",
     "entries": [
         {
+            "type": "improved",
+            "date": "2026-11-30",
+            "icon": "🧩",
+            "title": "Play Spark is for classroom staff",
+            "body": "Home visitors no longer see Play Spark: it is gone from their menu, home screen, search and quick add, and the app turns them away if they open it. Educators, directors, admins and parents (Play at home) keep it as before. Ideas a home visitor saved are kept, just not shown.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ],
+            "title_fr": "Play Spark est réservé au personnel des groupes",
+            "body_fr": "Les visiteurs à domicile ne voient plus Play Spark : il a disparu de leur menu, de leur écran d'accueil, de la recherche et de l'ajout rapide, et l'application le leur refuse s'ils l'ouvrent. Les éducatrices et éducateurs, la direction, l'administration et les parents (Jouer à la maison) le gardent comme avant. Les idées qu'un visiteur à domicile avait enregistrées sont conservées, mais ne s'affichent plus.",
+            "title_es": "Play Spark es para el personal de las salas",
+            "body_es": "Los visitadores a domicilio ya no ven Play Spark: desapareció de su menú, su pantalla de inicio, la búsqueda y el acceso rápido, y la aplicación se lo niega si lo abren. Educadores, directores, administradores y padres (Jugar en casa) lo conservan como antes. Las ideas que un visitador a domicilio guardó se conservan, pero ya no se muestran.",
+            "title_hi": "Play Spark कक्षा के स्टाफ़ के लिए है",
+            "body_hi": "होम विज़िटर को अब Play Spark नहीं दिखता: यह उनके मेनू, होम स्क्रीन, खोज और त्वरित जोड़ से हट गया है, और खोलने पर ऐप उन्हें मना कर देता है. शिक्षक, निदेशक, एडमिन और माता-पिता (घर पर खेलें) इसे पहले की तरह रखते हैं. होम विज़िटर के सहेजे गए विचार रखे गए हैं, बस दिखते नहीं."
+        },
+        {
             "type": "new",
             "date": "2026-11-30",
             "icon": "🎙",
@@ -1395,8 +1413,7 @@
                 "agency_admin",
                 "platform_admin",
                 "centre_director",
-                "educator",
-                "home_visitor"
+                "educator"
             ],
             "title_fr": "Des images Play Spark faciles à suivre",
             "body_fr": "Les images du résultat final de Play Spark sont maintenant dessinées étape par étape : chaque étape est un grand gros plan des mains qui la font, avec la consigne complète en dessous et des étiquettes sur le matériel moins évident. Pas tout à fait juste ? Ouvrez l'image et touchez ↻ Redraw picture.",
@@ -2720,8 +2737,7 @@
                 "agency_admin",
                 "platform_admin",
                 "centre_director",
-                "educator",
-                "home_visitor"
+                "educator"
             ]
         },
         {
@@ -2768,8 +2784,7 @@
                 "agency_admin",
                 "platform_admin",
                 "centre_director",
-                "educator",
-                "home_visitor"
+                "educator"
             ]
         },
         {
@@ -2800,7 +2815,6 @@
                 "platform_admin",
                 "centre_director",
                 "educator",
-                "home_visitor",
                 "guardian",
                 "sales_rep",
                 "reseller_admin"
@@ -3013,8 +3027,7 @@
                 "agency_admin",
                 "platform_admin",
                 "centre_director",
-                "educator",
-                "home_visitor"
+                "educator"
             ]
         },
         {

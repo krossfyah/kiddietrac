@@ -47,7 +47,6 @@ Otros botones de una idea: **☆ Guardar** (la agrega a **★ Favoritos**), **�
 ## Quién puede hacer qué
 
 - **Los educadores** ven **✨ Ahora mismo**, **📅 Esta semana**, **📚 Biblioteca** (sus ideas, favoritos y la biblioteca de la agencia) e **📊 Informe mensual**.
-- **Los visitadores a domicilio** ven las mismas pestañas excepto **📅 Esta semana**, y no pueden agregar una idea a un plan semanal. Play Spark necesita una sala, así que quien no está asignado a una ve un mensaje en lugar del formulario.
 - **Los directores y administradores** también ven **🗓️ Planificar la semana**, **👥 Ideas del equipo** e **💡 Ideas de actividades**.
 - **✨ Generar una idea**, **📷 Scan** y los borradores de semana con IA necesitan la IA activada para su agencia. Sin IA, las ideas guardadas, sus imágenes y **✅ ¡Lo hicimos!** siguen funcionando.
 

@@ -231,6 +231,10 @@ final class FeatureFlagController extends Controller
     /** Features that are KiddieTrac's own tools, never an agency's: a superadmin always has them (2026-10-25). */
     public const PLATFORM_WIDE = ['mrr_dashboard'];
 
+    /** The staff roles that have Play Spark (2026-11-30, Anthony: not home visitors). Parents have Play at home. The
+     *  provider/play-spark routes carry the same four (routes/api.php). */
+    public const PLAY_SPARK_STAFF = ['educator', 'centre_director', 'agency_admin', 'platform_admin'];
+
     public static function hiddenHashesFor(?int $agencyId, bool $platformAdmin = false, ?array $roles = null): array
     {
         $hidden = [];
@@ -250,11 +254,14 @@ final class FeatureFlagController extends Controller
             $hidden = array_values(array_diff($hidden, ['play-spark']));
         }
 
-        /* A PARENT'S AND A HOME VISITOR'S PLAY SPARK IS AI BUNDLE ONLY (2026-11-26, moved here from app-v2-shell.js
+        /* A PARENT'S PLAY SPARK ("Play at home") IS AI BUNDLE ONLY (2026-11-26, moved here from app-v2-shell.js
            aiOnlyHidden so the server's list is the one answer). For staff it also holds the weekly plan, so it
-           stays for them; for someone who is only a parent and/or home visitor it goes without the AI Bundle LICENCE
-           (AiBundle::licensed - Play at home shows saved ideas and pictures, no AI call, so AI switched off keeps it). */
-        if ($roles && ! array_diff($roles, ['guardian', 'home_visitor']) && ! in_array('play-spark', $hidden, true)
+           stays for them; for a parent with no Play Spark staff role it goes without the AI Bundle LICENCE
+           (AiBundle::licensed - Play at home shows saved ideas and pictures, no AI call, so AI switched off keeps it).
+           Home visitors have no Play Spark at all since 2026-11-30 (Anthony). That is their ROLE, not the plan, so it
+           is not listed here (hidden_screens would tell them "Not included in this plan"): the shell registers no
+           screen for them and the API refuses them (routes/api.php). */
+        if ($roles && in_array('guardian', $roles, true) && ! array_intersect($roles, self::PLAY_SPARK_STAFF) && ! in_array('play-spark', $hidden, true)
             && ! rescue(fn () => \App\Support\AiBundle::licensed($agencyId), true, false)) {
             $hidden[] = 'play-spark';
         }

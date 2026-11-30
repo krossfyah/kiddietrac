@@ -746,7 +746,8 @@
     location.hash = '#play-spark?tab=' + encodeURIComponent(tab || 'week') + (lib ? '&lib=' + encodeURIComponent(lib) : '');
   };
   if (Shell && Shell.registerScreen) {
-    ['educator', 'home_visitor', 'centre_director', 'agency_admin', 'platform_admin'].forEach(function (r) {
+    // Not home_visitor (2026-11-30, Anthony: "remove Play Spark from the home_visitor role entirely"; the API refuses them).
+    ['educator', 'centre_director', 'agency_admin', 'platform_admin'].forEach(function (r) {
       Shell.registerScreen(r + ':play-spark', function (main) { return renderStaff(main); });
     });
     Shell.registerScreen('guardian:play-spark', function (main) { return renderParent(main); });

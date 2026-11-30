@@ -38,7 +38,7 @@ The full form is explained in [Filing a home visit report](filing-a-home-visit-r
 
 ## Finding your way around
 
-1. Use the tiles under **Quick access** on **Home**: **New visit report**, **Play Spark**, **My reports**, **My tasks**,
+1. Use the tiles under **Quick access** on **Home**: **New visit report**, **My reports**, **My tasks**,
    **Report a hazard**, **Inspection forms**, **Forms to sign**, **Message Centre**, **Documents**, **My pay**,
    **Time off**, **News**, **Inbox**, **Settings** and **Help**.
 2. On a computer, the menu on the left has the same screens plus **My documents**, **My HR**, **My training**,
@@ -59,7 +59,7 @@ The full form is explained in [Filing a home visit report](filing-a-home-visit-r
 ??? My numbers all show 0. | You have not filed a report yet, or the numbers could not load. Refresh the page. If they stay at 0 after you have filed reports, raise a ticket from Help.
 ??? This week's pay shows $0. | Your agency has not issued you a payslip yet, or does not run payroll in KiddieTrac.
 ??? The Centre list in a new report is empty. | Your agency has no open centres you can file against, or the list could not load ("Could not load centres"). Refresh, then ask your agency admin.
-??? A tile I see on a colleague's phone is missing. | Some screens depend on what your agency has turned on (for example Play Spark ideas made by AI need the AI Bundle, and My HR needs KiddieTrac HR).
+??? A tile I see on a colleague's phone is missing. | Some screens depend on what your agency has turned on (for example My HR needs KiddieTrac HR).
 ??? Who is told when I submit a report? | The people your agency chose to receive home-visit alerts get an email with the family, date and summary. Drafts are not sent to anyone.
 ??? I'm signed in but see an older home screen. | Your app may be out of date. Close and reopen it, or refresh the browser page.
 

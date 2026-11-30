@@ -20,12 +20,22 @@
     { id: 'bulk-invoices',   label: 'Invoice run',       icon: '💸', hash: 'bulk-invoices' },
     { id: 'tours',           label: 'Book a tour',       icon: '🚪', hash: 'tours' },
     { id: 'field-trips',     label: 'Plan field trip',   icon: '🚐', hash: 'field-trips' },
-    { id: 'lesson-plans',    label: 'Lesson plan',       icon: '🧩', hash: 'play-spark?tab=week' },   // in Play Spark (2026-11-24)
+    { id: 'lesson-plans',    label: 'Lesson plan',       icon: '🧩', hash: 'play-spark?tab=week', notFor: ['home_visitor'] },   // in Play Spark (2026-11-24); not a home visitor's (2026-11-30)
     { id: 'tickets',         label: 'Raise ticket',      icon: '🎫', hash: 'tickets' },
     { id: 'staff-calendar',  label: 'Calendar',          icon: '📅', hash: 'staff-calendar' },
     { id: 'photos',          label: 'Upload photo',      icon: '📷', hash: 'photos' },
     { id: 'reports',         label: 'Reports',           icon: '📋', hash: 'reports' }
   ];
+
+  /* A SHORTCUT A ROLE DOES NOT HAVE IS NOT OFFERED (2026-11-30, Anthony: home visitors have no Play Spark). notFor lists
+     the roles; the role is the shell's own (Roles.primaryRoleOf: the previewed role when a platform admin previews). */
+  function activeRole() {
+    try {
+      var u = JSON.parse(sessionStorage.getItem('kt_user') || localStorage.getItem('kt_user') || '{}');
+      return (window.KT && KT.Shell && KT.Shell.Roles && KT.Shell.Roles.primaryRoleOf) ? KT.Shell.Roles.primaryRoleOf(u) : (u.role_key || '');
+    } catch (e) { return ''; }
+  }
+  function forMe(c) { return !(c && c.notFor && c.notFor.indexOf(activeRole()) !== -1); }
 
   function userKey() {
     var u = {};
@@ -78,7 +88,7 @@
     /* QUICK POPOVER (2026-11-24): this short menu of actions is KT.quickPop (kt-quickpop.js), the one quick-choice look. */
     if (window.KT && KT.quickPop) {
       var pins0 = getPins(), by0 = {};
-      CATALOG.forEach(function (c) { by0[c.id] = c; });
+      CATALOG.forEach(function (c) { if (forMe(c)) by0[c.id] = c; });
       var tb = null;
       try { if (window.matchMedia && window.matchMedia('(min-width:769px)').matches) tb = document.querySelector('#kt-topbar [data-kttip="Quick add"], #kt-topbar [title="Quick add"]'); } catch (e) {}
       var fab0 = document.getElementById('kt-quickadd-fab');
@@ -99,7 +109,7 @@
 
     var pins = getPins();
     var byId = {};
-    CATALOG.forEach(function (c) { byId[c.id] = c; });
+    CATALOG.forEach(function (c) { if (forMe(c)) byId[c.id] = c; });
 
     pins.forEach(function (id) {
       var c = byId[id];
@@ -182,6 +192,7 @@
     var list = document.createElement('div');
     list.className = 'kt-qa-catalog';
     CATALOG.forEach(function (c) {
+      if (!forMe(c)) return;
       var row = document.createElement('label');
       row.className = 'kt-qa-catrow';
       var checked = pins.indexOf(c.id) !== -1 ? 'checked' : '';

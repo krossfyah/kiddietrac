@@ -184,7 +184,7 @@
       emoji: '🏡',
       primary: [
         { hash: 'new-home-visit',   icon: '📝', label: 'New visit report', sub: 'Log a home visit' },   // = the menu's name (2026-11-27)
-        { hash: 'play-spark',       icon: '<img src="/img/play-spark.svg?v=2" alt="" style="width:1em;height:1em;display:block;border-radius:24%;">', label: 'Play Spark',     sub: 'A play idea, right now' },
+        // No Play Spark tile: not a home visitor's (2026-11-30, Anthony).
         { hash: 'home-visits',      icon: '📋', label: 'My reports',     sub: 'Past visits' },
         { hash: 'my-tasks',         icon: '✅', label: 'My tasks' },
         { hash: 'hazards',          icon: '🚧', label: 'Report a hazard' },

@@ -2,7 +2,7 @@
 title: Play Spark in your room
 category: Daily Workflows
 order: 30
-roles: educator, home_visitor
+roles: educator
 screens: play-spark
 ---
 # Play Spark in your room
@@ -51,7 +51,6 @@ Other buttons on an idea: **☆ Save** (adds it to **★ Favourites**), **📚 S
 ## Who can do what
 
 - **Educators** see **✨ Right now**, **📅 This week**, **📚 Library** (your ideas, favourites and the agency library) and **📊 Monthly report**.
-- **Home visitors** see the same tabs except **📅 This week**, and cannot add an idea to a weekly plan. Play Spark needs a room, so a home visitor who is not placed in one sees a message instead of the form.
 - **Directors and admins** also see **🗓️ Plan the week**, **👥 Team ideas** and **💡 Activity ideas**.
 - **✨ Spark an idea**, **📷 Scan** and AI week drafts need AI switched on for your agency. Without AI, saved ideas, their pictures and **✅ We did it** still work.
 

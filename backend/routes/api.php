@@ -1566,6 +1566,11 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
         Route::prefix('provider')->middleware(KT_PROVIDER_ROLES)->group(function () {
             Route::get('/bootstrap', [RoomController::class, 'bootstrap']);
             // Play Spark - on-the-spot play ideas (2026-11-24). AI Bundle only (EnforcePlanFeatures ai_tools).
+            /* NOT A HOME VISITOR'S (2026-11-30, Anthony: "remove Play Spark from the home_visitor role entirely"). The
+               provider group lets home visitors in; this inner role check is the same EnsureRole, so a home visitor gets
+               its plain 403. Educators, directors, admins and platform admins are unchanged (FeatureFlagController::
+               PLAY_SPARK_STAFF names the same four). Parents' Play at home is the parent/play-spark group. */
+            Route::middleware('role:educator,centre_director,agency_admin,platform_admin')->group(function () {
             Route::get('/play-spark/context',             [\App\Http\Controllers\Api\PlaySparkController::class, 'context']);
             Route::post('/play-spark/generate',           [\App\Http\Controllers\Api\PlaySparkController::class, 'generate']);
             Route::post('/play-spark/scan',               [\App\Http\Controllers\Api\PlaySparkController::class, 'scan']);
@@ -1584,6 +1589,7 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             // ↻ Redraw picture (2026-11-27, v2 pictures): staff ask for a fresh drawing; AI on, 12 an hour a person, one per picture per 10 min.
             Route::post('/play-spark/ideas/{id}/picture/redraw', [\App\Http\Controllers\Api\PlaySparkController::class, 'redrawPicture'])->whereNumber('id')->middleware('throttle:20,60,r-ps-redraw');
             Route::post('/play-spark/lesson-picture/redraw',     [\App\Http\Controllers\Api\PlaySparkController::class, 'redrawLessonPicture'])->middleware('throttle:20,60,r-ps-redraw');
+            });   // end Play Spark (not home visitors)
             Route::get('/day-brief', [DayBriefController::class, 'brief']);
             Route::get('/day-activity', [DayBriefController::class, 'dayActivity']);
 

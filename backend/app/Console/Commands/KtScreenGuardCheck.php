@@ -85,7 +85,8 @@ class KtScreenGuardCheck extends Command
     public const DENY = [
         'guardian' => ['time-off', 'payroll', 'refunds', 'billing-schedule', 'drip-campaigns', 'background-checks', 'sms', 'agency-billing', 'headcounts', 'time-clock'],
         'educator' => ['refunds', 'billing-schedule', 'drip-campaigns', 'payroll', 'background-checks', 'agency-billing', 'payment-plans'],
-        'home_visitor' => ['refunds', 'billing-schedule', 'drip-campaigns', 'payroll', 'background-checks', 'agency-billing'],
+        // play-spark: not a home visitor's (2026-11-30, Anthony); the provider/play-spark routes refuse the role.
+        'home_visitor' => ['refunds', 'billing-schedule', 'drip-campaigns', 'payroll', 'background-checks', 'agency-billing', 'play-spark'],
     ];
 
     public function handle(): int

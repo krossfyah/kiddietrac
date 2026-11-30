@@ -36,7 +36,7 @@ Le formulaire complet est expliqué dans [Remplir un rapport de visite à domici
 
 ## Vous y retrouver
 
-1. Utilisez les tuiles sous **Accès rapide** de l'**Accueil** : **New visit report**, **Play Spark**, **Mes rapports**,
+1. Utilisez les tuiles sous **Accès rapide** de l'**Accueil** : **New visit report**, **Mes rapports**,
    **Mes tâches**, **Signaler un danger**, **Formulaires d'inspection**, **Formulaires à signer**,
    **Centre de messages**, **Documents**, **Ma paie**, **Congés**, **Nouvelles**, **Boîte de réception**,
    **Paramètres** et **Aide**.
@@ -61,7 +61,7 @@ Le formulaire complet est expliqué dans [Remplir un rapport de visite à domici
 ??? Tous mes chiffres affichent 0. | Vous n'avez pas encore rempli de rapport, ou les chiffres n'ont pas pu se charger. Actualisez la page. S'ils restent à 0 alors que vous avez des rapports, ouvrez un billet à partir de l'Aide.
 ??? Paie de cette semaine affiche 0 $. | Votre agence ne vous a pas encore remis de talon de paie, ou elle ne fait pas la paie dans KiddieTrac.
 ??? La liste des centres est vide dans un nouveau rapport. | Votre agence n'a aucun centre ouvert pour vos rapports, ou la liste ne s'est pas chargée (« Could not load centres »). Actualisez, puis parlez-en à l'administration de l'agence.
-??? Une tuile que je vois sur le téléphone d'une collègue me manque. | Certains écrans dépendent de ce que votre agence a activé (par exemple, les idées Play Spark créées par l'IA demandent l'AI Bundle, et Mes RH demande KiddieTrac RH).
+??? Une tuile que je vois sur le téléphone d'une collègue me manque. | Certains écrans dépendent de ce que votre agence a activé (par exemple, Mes RH demande KiddieTrac RH).
 ??? Qui est averti quand je soumets un rapport? | Les personnes que votre agence a choisies pour les alertes de visites à domicile reçoivent un courriel avec la famille, la date et le résumé. Les brouillons ne sont envoyés à personne.
 ??? Je suis connecté, mais je vois un ancien écran d'accueil. | Votre application n'est peut-être pas à jour. Fermez-la et rouvrez-la, ou actualisez la page du navigateur.
 

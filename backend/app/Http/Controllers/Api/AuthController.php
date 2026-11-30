@@ -1678,7 +1678,9 @@ final class AuthController extends Controller
             'ai_bundle' => rescue(fn () => \App\Support\AiBundle::on($featureAgencyId ? (int) $featureAgencyId : null), false, false),
             // The AI Bundle LICENCE alone (2026-11-26): Play Spark's saved ideas, pictures, "We did it", library and report.
             // ai_bundle above is licence AND AI allowed - only that one may offer "Spark an idea" or a scan.
-            'play_spark' => rescue(fn () => \App\Support\AiBundle::licensed($featureAgencyId ? (int) $featureAgencyId : null), false, false),
+            // Only for a role that has Play Spark (2026-11-30, Anthony): its staff, or a parent's Play at home. Never a home visitor's.
+            'play_spark' => (in_array('guardian', $roles ?? [], true) || (bool) array_intersect($roles ?? [], \App\Http\Controllers\Api\FeatureFlagController::PLAY_SPARK_STAFF))
+                && rescue(fn () => \App\Support\AiBundle::licensed($featureAgencyId ? (int) $featureAgencyId : null), false, false),
             'hidden_screens' => array_values(array_unique(array_merge(\App\Http\Controllers\Api\FeatureFlagController::hiddenHashesFor(
                 $featureAgencyId ? (int) $featureAgencyId : null,
                 in_array('platform_admin', $roles ?? [], true),

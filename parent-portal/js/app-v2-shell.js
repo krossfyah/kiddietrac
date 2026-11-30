@@ -222,8 +222,10 @@
       return notLocked((u && Array.isArray(u.hidden_screens)) ? u.hidden_screens : [], u);
     } catch (e) { return []; }
   }
-  /* PLAY SPARK FOR EVERY PLAN (2026-11-24): a parent's and a home visitor's Play Spark is AI only. That rule moved
-     to the server (FeatureFlagController::hiddenHashesFor, 2026-11-26), so hidden_screens is the one answer. */
+  /* PLAY SPARK FOR EVERY PLAN (2026-11-24): a parent's Play Spark ("Play at home") is AI only. That rule moved
+     to the server (FeatureFlagController::hiddenHashesFor, 2026-11-26), so hidden_screens is the one answer.
+     Home visitors have no Play Spark at all since 2026-11-30 (Anthony): no menu item, tile or screen, and the API
+     refuses them. */
 
   /* LOCKED FEATURES: AN AGENCY ADMIN SEES THEM AS AN UPGRADE (2026-11-26, Anthony: "show to AGENCY ADMINS only as
      upsell - greyed menu items/tiles with an Upgrade badge opening a clean info popup"). The server sends
@@ -865,7 +867,7 @@
         { label: 'Menu', items: [
           { hash: 'home',           label: 'Home',             icon: '🏠' },
           { hash: 'new-home-visit', label: 'New visit report', icon: '📝' },
-          { hash: 'play-spark', label: 'Play Spark', icon: '🧩' },   // play ideas + weekly lesson plans, merged 2026-11-24 (AI tabs need the AI Bundle)
+          // No Play Spark for home visitors (2026-11-30, Anthony): it is a room's play ideas and weekly plan.
           { hash: 'home-visits',    label: 'My reports',       icon: '📋' },
           { hash: 'walkie',         label: 'Walkie-talkie',    icon: '📻' },   // 2026-11-27
           { hash: 'my-tasks',       label: 'My tasks',         icon: '✅' },
