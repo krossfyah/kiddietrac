@@ -49,6 +49,13 @@ de notificación del ordenador. Los navegadores no dejan que un sitio web lo eli
 Estos ajustes pertenecen a ese ordenador y ese navegador. Cada teléfono conserva sus propias
 opciones.
 
+## Borde arcoíris con mensajes nuevos
+
+Cuando llega un mensaje del chat o una conversación del walkie-talkie con KiddieTrac abierto, los colores recorren el
+borde de la pantalla unos segundos (no si ya estás leyendo una conversación). Actívalo o desactívalo con **Borde
+arcoíris con mensajes nuevos** en **Mis ajustes › Notificaciones › 🔊 Sonidos y vibración**; pulsa **🌈 Probar**
+para verlo. Toca en cualquier lugar para quitarlo.
+
 ## Empezar de nuevo
 
 **Restablecer todo** devuelve todos los tonos y vibraciones a sus valores predeterminados.

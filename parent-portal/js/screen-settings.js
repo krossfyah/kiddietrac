@@ -1395,6 +1395,8 @@
       box.appendChild(el('div', { style: SECT }, ['Sounds & vibration']));
       var body = el('div', { style: 'color:#64748B;font-size:13px;' }, ['Loading…']);
       box.appendChild(body);
+      // 🌈 "Rainbow edge on new messages" (kt-edge-glow.js, 2026-11-29): the person's own, for staff and parents alike.
+      try { if (window.KT && KT.edgeGlow && KT.edgeGlow.row) { var _eg = KT.edgeGlow.row(); _eg.style.cssText = 'max-width:420px;margin-top:12px;'; box.appendChild(_eg); } } catch (e) {}
 
       var Cap = window.Capacitor;
       var isNative = !!(Cap && Cap.isNativePlatform && Cap.isNativePlatform());

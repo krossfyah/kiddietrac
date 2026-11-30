@@ -1,6 +1,37 @@
 {
-    "updated": "2026-11-29",
+    "updated": "2026-11-30",
     "entries": [
+        {
+            "type": "new",
+            "date": "2026-11-30",
+            "icon": "🌈",
+            "title": "Rainbow edge on new messages",
+            "body": "When a chat message comes in while KiddieTrac is open, colours chase round the edge of your screen for a few seconds. Turn it off in My settings › Notifications › Sounds & vibration.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor",
+                "guardian",
+                "sales_rep",
+                "reseller_admin"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-11-30",
+            "icon": "📻",
+            "title": "Walkie volume and alert tones",
+            "body": "Set your own speaker volume (up to 200%) and mic volume, and pick one of six alert tones for incoming talks in My settings › Notifications › Walkie-talkie. A rainbow edge now circles the screen while a talk comes in.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ]
+        },
         {
             "type": "improved",
             "date": "2026-11-29",

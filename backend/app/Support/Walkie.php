@@ -415,6 +415,39 @@ final class Walkie
         return $p->dnd_until === null || strtotime((string) $p->dnd_until) > time();
     }
 
+    /** The alert tones a person can pick (kt-walkie.js TONES, Android res/raw walkie_tone_<id>.wav). */
+    public const TONES = ['classic', 'chirp', 'trill', 'sonar', 'chime', 'pulse'];
+
+    /**
+     * SPEAKER / MIC VOLUME + ALERT TONE (2026-11-29, Anthony: "add volume controls for walkie talk to allow user to
+     * control the volume including mic volume and add more different tones"): walkie_prefs.speaker_vol (0-200 %),
+     * mic_vol (50-200 %), tone (self::TONES), each 100 / 'classic' until changed; and the person's "Rainbow edge on new
+     * messages" (ui-prefs edge_glow, on unless turned off). Handed to the portal (walkie/me, PUT walkie/prefs) and to
+     * the Android app (walkie/device/wake, the sealed push).
+     */
+    public static function audio(int $uid): array
+    {
+        $p = DB::table('walkie_prefs')->where('user_id', $uid)->first(['speaker_vol', 'mic_vol', 'tone']);
+
+        return [
+            'speaker_vol' => $p && $p->speaker_vol !== null ? max(0, min(200, (int) $p->speaker_vol)) : 100,
+            'mic_vol' => $p && $p->mic_vol !== null ? max(50, min(200, (int) $p->mic_vol)) : 100,
+            'tone' => $p && in_array($p->tone, self::TONES, true) ? (string) $p->tone : 'classic',
+            'edge' => self::edgeGlow($uid),
+        ];
+    }
+
+    /** "Rainbow edge on new messages" (ui-prefs edge_glow {on}; kt-edge-glow.js). On unless turned off. */
+    public static function edgeGlow(int $uid): bool
+    {
+        return (bool) rescue(function () use ($uid) {
+            $v = DB::table('user_ui_prefs')->where('user_id', $uid)->where('pref_key', 'edge_glow')->value('value');
+            $j = $v !== null ? json_decode((string) $v, true) : null;
+
+            return ! (is_array($j) && array_key_exists('on', $j) && $j['on'] === false);
+        }, true, false);
+    }
+
     /** Walkie sounds on (the radio beeps; My settings › Notifications › Walkie-talkie)? Default on. */
     public static function sounds(int $uid): bool
     {

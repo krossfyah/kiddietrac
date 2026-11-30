@@ -118,6 +118,77 @@
     });
     return out;
   }
+  /* ALERT TONES (2026-11-29, Anthony: "add more different tones for the walkie-talkie (distinctive to catch the users
+     attention)"). The person picks one in My settings › Notifications › 📻 Walkie-talkie (walkie_prefs.tone); it plays
+     when someone starts talking to them. "classic" is the recorded radio beep (BUF.rx); the others are made here from
+     sines, sweeps and envelopes - nothing downloaded. The SAME recipe rendered the Android app's res/raw
+     walkie_tone_<id>.wav (16 kHz mono), so the app and the portal sound the same. Each is soft-limited and its peak
+     set to -1 dBFS, as loud as the recordings. The emergency tone is fixed (KIT.emergency) and never one of these. */
+  var TONES = ['classic', 'chirp', 'trill', 'sonar', 'chime', 'pulse'];
+  var TONE_LABEL = { classic: 'Classic radio beep', chirp: 'Rising chirp', trill: 'Radio trill', sonar: 'Sonar ping', chime: 'Bright chime', pulse: 'Urgent pulse' };
+  function tonePcm(id) {
+    var R = RATE, out, i;
+    function buf(sec) { return new Float32Array(Math.ceil(sec * R)); }
+    /* one note: start s, length s, f0 -> f1 Hz (exponential sweep), level, attack s, decay time constant s (0 = held),
+       partials [[multiple, level], ...] (any above 8 kHz left out) */
+    function note(o, s, len, f0, f1, amp, att, tau, parts) {
+      var i0 = Math.round(s * R), m = Math.round(len * R), ph = [], k, a = Math.max(1, Math.round(att * R)), rel = Math.round(0.006 * R);
+      for (k = 0; k < parts.length; k++) ph[k] = 0;
+      for (var j = 0; j < m && i0 + j < o.length; j++) {
+        var f = f0 * Math.pow(f1 / f0, j / m), env = Math.min(1, j / a, (m - j) / rel), v = 0;
+        if (tau) env *= Math.exp(-j / R / tau);
+        for (k = 0; k < parts.length; k++) {
+          if (f * parts[k][0] >= R / 2) continue;
+          ph[k] += 2 * Math.PI * f * parts[k][0] / R; v += Math.sin(ph[k]) * parts[k][1];
+        }
+        o[i0 + j] += v * amp * env;
+      }
+    }
+    var BRIGHT = [[1, 1], [2, 0.35], [3, 0.2]], SQ = [[1, 1], [3, 0.33], [5, 0.2]], BELL = [[1, 1], [2.76, 0.45], [5.4, 0.2]], PURE = [[1, 1], [2, 0.12]];
+    if (id === 'chirp') { out = buf(0.36); for (i = 0; i < 3; i++) note(out, i * 0.115, 0.085, 900, 2200, 1, 0.004, 0, BRIGHT); }   // three quick rising chirps
+    else if (id === 'trill') { out = buf(0.5); for (i = 0; i < 10; i++) note(out, i * 0.05, 0.05, i % 2 ? 1950 : 1400, i % 2 ? 1950 : 1400, 1, 0.002, 0, BRIGHT); }   // two-tone radio warble
+    else if (id === 'sonar') { out = buf(0.76); note(out, 0, 0.5, 1250, 1180, 1, 0.003, 0.14, PURE); note(out, 0.32, 0.44, 1250, 1180, 0.4, 0.003, 0.12, PURE); }   // a ping and its echo
+    else if (id === 'chime') { out = buf(0.7); note(out, 0, 0.45, 1319, 1319, 1, 0.002, 0.16, BELL); note(out, 0.14, 0.56, 1976, 1976, 0.9, 0.002, 0.2, BELL); }   // two bright bell notes
+    else if (id === 'pulse') { out = buf(0.42); for (i = 0; i < 4; i++) note(out, i * 0.105, 0.06, 2000, 2000, 1, 0.002, 0, SQ); }   // four hard pulses
+    else return null;
+    var pk = 0, x;
+    for (i = 0; i < out.length; i++) { x = out[i] < 0 ? -out[i] : out[i]; if (x > pk) pk = x; }
+    if (!pk) return out;
+    var drive = 1.25 / pk, top = Math.tanh(1.25), lvl = 0.891 / top;   // soft limiter (tanh), then the peak to -1 dBFS
+    for (i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * drive) * lvl;
+    return out;
+  }
+  /* SPEAKER + MIC VOLUME (2026-11-29, Anthony: "add volume controls for walkie talk to allow user to control the volume
+     including mic volume"). Per person, in My settings › Notifications › 📻 Walkie-talkie (walkie_prefs.speaker_vol
+     0-200 %, mic_vol 50-200 %, default 100 each). Speaker: every walkie sound and voice here goes through ONE output -
+     a gain and, above 100 %, a soft limiter (the sender's soft() curve, so a boost rounds off instead of clipping). The
+     emergency channel never plays quieter than 100 %. Mic: scales the sender's leveller (level()) - its target and its
+     most gain - so you are sent louder or quieter; the soft limiter stays last. The Android app gets the same numbers
+     (KtWalkie: the push, walkie/device/wake and KtWalkie.play). */
+  function pct(k, lo, hi) { var v = S.me && S.me.prefs ? S.me.prefs[k] : null; v = (v === null || v === undefined || v === '') ? 100 : +v; return (isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 100) / 100; }
+  function spkVol() { return pct('speaker_vol', 0, 200); }
+  function micVol() { return pct('mic_vol', 50, 200); }
+  function toneId() { var t = S.me && S.me.prefs && S.me.prefs.tone; return TONES.indexOf(t) > 0 ? t : 'classic'; }
+  function edgeOn() { return !KT.edgeGlow || KT.edgeGlow.on(); }
+  var OUT = { c: null };
+  function out(c, em) {
+    if (OUT.c !== c) {
+      OUT = { c: c, n: c.createGain(), e: c.createGain(), lim: c.createWaveShaper(), g: {} };
+      // the shaper's input is -1..1: a boosted signal goes in at half and the curve doubles it, soft above the knee
+      var cv = new Float32Array(2049);
+      for (var i = 0; i < cv.length; i++) { var x = (i / 1024 - 1) * 2; cv[i] = soft(Math.max(-2, Math.min(2, x))); }
+      OUT.lim.curve = cv; OUT.lim.connect(c.destination);
+    }
+    var g = spkVol(); route('n', g); route('e', Math.max(1, g));
+    return em ? OUT.e : OUT.n;
+  }
+  function route(k, g) {
+    var node = OUT[k], was = OUT.g[k], boost = g > 1;
+    if (was === g) return;
+    node.gain.value = boost ? g / 2 : g;
+    if (was === undefined || (was > 1) !== boost) { try { node.disconnect(); } catch (e) {} node.connect(boost ? OUT.lim : OUT.c.destination); }
+    OUT.g[k] = g;
+  }
   /* Walkie sounds on? My settings › Notifications › 📻 Walkie-talkie (walkie_prefs.sounds). Emergency always beeps. */
   function soundsOn() { return !(S.me && S.me.prefs && S.me.prefs.sounds === false); }
   /* WALKIE VIBRATION (2026-11-28, Anthony: "walkie-talkie should also vibrate phone"). A tiny tick when you press to
@@ -155,21 +226,24 @@
     });
   }
   /** Play one radio sound at `at` (AudioContext time); returns when it ends (= at when it does not play). */
-  function sound(c, name, at) {
-    if (!c || (name !== 'emergency' && !soundsOn())) return at;
-    if (BUF[name]) { var fs = c.createBufferSource(); fs.buffer = BUF[name]; fs.connect(c.destination); fs.start(at); return at + BUF[name].duration; }
+  /* force: play even with Walkie sounds off (the settings' ▶ previews); tone: this alert tone instead of the saved one. */
+  function sound(c, name, at, force, tone) {
+    if (!c || (!force && name !== 'emergency' && !soundsOn())) return at;
+    var o = out(c, name === 'emergency');
+    if (name === 'rx') { tone = TONES.indexOf(tone) >= 0 ? tone : toneId(); if (tone !== 'classic') name = 'tone:' + tone; }   // the person's alert tone
+    if (BUF[name]) { var fs = c.createBufferSource(); fs.buffer = BUF[name]; fs.connect(o); fs.start(at); return at + BUF[name].duration; }
     if (FILES[name]) preload(c);
-    var pcm = PCM[name] || (PCM[name] = soundPcm(name));
+    var pcm = PCM[name] || (PCM[name] = (name.indexOf('tone:') === 0 && tonePcm(name.slice(5))) || soundPcm(name));
     if (!pcm.length) return at;
     var buf = c.createBuffer(1, pcm.length, RATE); buf.getChannelData(0).set(pcm);
-    var src = c.createBufferSource(); src.buffer = buf; src.connect(c.destination); src.start(at);
+    var src = c.createBufferSource(); src.buffer = buf; src.connect(o); src.start(at);
     return at + buf.duration;
   }
   function chirp(c, at, emergency) { return sound(c, emergency ? 'emergency' : 'rx', at); }
-  function schedule(c, u8, at) {
+  function schedule(c, u8, at, em) {
     var buf = c.createBuffer(1, u8.length, RATE), ch = buf.getChannelData(0);
     for (var i = 0; i < u8.length; i++) ch[i] = DEC[u8[i]];
-    var src = c.createBufferSource(); src.buffer = buf; src.connect(c.destination); src.start(at);
+    var src = c.createBufferSource(); src.buffer = buf; src.connect(out(c, !!em)); src.start(at);
     return at + buf.duration;
   }
 
@@ -288,7 +362,7 @@
   function nativePlay(t) {
     var n = native();
     if (!S.nativeOn || S.nativeBuild < 81 || !n || !n.play) return;
-    try { n.play({ talk: JSON.stringify(t), sounds: soundsOn(), vibrate: vibOn() }).catch(function () {}); } catch (e) {}
+    try { n.play({ talk: JSON.stringify(t), sounds: soundsOn(), vibrate: vibOn(), volume: Math.round(spkVol() * 100), tone: toneId(), edge: edgeOn() }).catch(function () {}); } catch (e) {}
   }
   function inbox() {
     S.lastInbox = Date.now();
@@ -445,9 +519,10 @@
       var c = ctx();
       var playHere = !S.nativeOn && isLeader() && !!c && !!(w.crypto && w.crypto.subtle);
       var card = showCard(t, playHere && !unlocked());
+      var glow = KT.edgeGlow ? KT.edgeGlow({ kind: t.emergency ? 'emergency' : 'walkie', ms: 90000 }) : null;
       if (!S.nativeOn) buzz(t.emergency ? 'em' : 'rx');   // the app's own listener buzzes when it is the one playing
       var stop = false, done = false, key = null, heard = false;
-      function finish() { if (done) return; done = true; setTimeout(function () { if (S.card && S.card.t === t && (stop || !endCard(t))) hideCard(); if (S.view && d.querySelector('[data-wt-hist]')) S.view.history(); resolve(); }, 900); }
+      function finish() { if (done) return; done = true; if (glow) glow.stop(3000); setTimeout(function () { if (S.card && S.card.t === t && (stop || !endCard(t))) hideCard(); if (S.view && d.querySelector('[data-wt-hist]')) S.view.history(); resolve(); }, 900); }
       function markHeard(busy) { if (heard && !busy) return; heard = true; api().post('/walkie/tx/' + t.id + '/heard', { busy: !!busy }, { quiet: true }).catch(function () {}); }
       card.addEventListener('click', function (e) {
         var b = e.target.closest('[data-wt]'); if (!b) return;
@@ -482,7 +557,7 @@
             var now = c2.currentTime;
             if (at === null) at = Math.max(now + LEAD, (chirpEnd !== null ? chirpEnd : chirp(c2, now + 0.02, t.emergency)) + 0.06);   // the incoming sound, then the voice
             else if (at < now + 0.05) at = now + 0.12;
-            at = schedule(c2, new Uint8Array(pcm), at);
+            at = schedule(c2, new Uint8Array(pcm), at, t.emergency);
             markHeard(false);
             loop(seq + 1, 0, at, Date.now());
           });
@@ -608,12 +683,13 @@
      hears it, and the stored copy (Play latest) is the levelled one. */
   var LV_TARGET = 0.3, LV_MAX = 12, LV_GATE = 0.004, LV_KNEE = 0.55;
   function soft(x) { var a = x < 0 ? -x : x; if (a <= LV_KNEE) return x; var y = LV_KNEE + (0.98 - LV_KNEE) * Math.tanh((a - LV_KNEE) / (0.98 - LV_KNEE)); return x < 0 ? -y : y; }
+  /* Mic volume (2026-11-29): 50-200 % scales the target and the most gain (and lets a quiet setting go under 1x). */
   function level(tk, n) {
-    var sq = 0, i;
+    var sq = 0, i, mv = micVol(), lo = Math.min(1, mv);
     for (i = 0; i < n; i++) sq += tk.buf[i] * tk.buf[i];
     var rms = Math.sqrt(sq / Math.max(1, n)), g0 = tk.lvg, want;
-    if (rms > LV_GATE) want = Math.max(1, Math.min(LV_MAX, LV_TARGET / rms));
-    else want = g0 || 1;   // silence: hold the gain it had
+    if (rms > LV_GATE) want = Math.max(lo, Math.min(LV_MAX * mv, LV_TARGET * mv / rms));
+    else want = g0 || lo;   // silence: hold the gain it had
     if (!g0) g0 = want;    // the first piece starts at its own level (no ramp up from 1x)
     var g1 = Math.min(want, g0 * 2);
     for (i = 0; i < n; i++) tk.buf[i] = soft(tk.buf[i] * (g0 + (g1 - g0) * i / n));
@@ -788,6 +864,7 @@
       + '.wt-btn{width:clamp(150px,46vw,180px);height:clamp(150px,46vw,180px);font-size:clamp(64px,19vw,78px);}.wt-ptt{margin:4px 0 2px;}.wt-hint{display:none;}.wt-head h2{font-size:15px;}.wt-talk .wt-links{margin:2px 0 0;font-size:12.5px;gap:10px;}.wt-rhead .wt-rt-title{display:none;}}'
       + '.wt-sec{font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#0E7490;margin:16px 0 8px;}'
       + '.wt-set{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:10px;}.wt-set label{display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:3px;}.wt-set select,.wt-set input[type=text],.wt-set input[type=number]{width:100%;height:30px;border:1px solid #CBD5E1;border-radius:8px;padding:0 8px;font-size:13px;}'
+      + '.wt-rng{display:flex;align-items:center;gap:8px;height:30px;}.wt-rng input[type=range]{flex:1;min-width:90px;height:6px;margin:0;accent-color:#159FB4;}.wt-rng span{font-size:12px;color:#475569;min-width:38px;text-align:right;font-variant-numeric:tabular-nums;}.wt-rng .btn{height:30px;font-size:13px;white-space:nowrap;}'
       + '.wt-note{font-size:12.5px;color:#475569;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:8px 10px;margin-top:10px;}'
       + '.wt-alerts{background:#FFFBEB;border-color:#FDE68A;color:#78350F;}.wt-alerts.ok{background:#F0FDFA;border-color:#99F6E4;color:#134E4A;}'
       + '.wt-links{display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:center;margin:4px 0 8px;font-size:13px;}.wt-links a{color:#0E7490;font-weight:700;text-decoration:none;}.wt-links a:hover{text-decoration:underline;}'
@@ -1087,8 +1164,9 @@
         var t0 = sound(c, 'rx', c.currentTime + 0.05) + 0.04;
         var buf = c.createBuffer(1, u.length, RATE), ch = buf.getChannelData(0);
         for (var i = 0; i < u.length; i++) ch[i] = DEC[u[i]];
-        var src = c.createBufferSource(); src.buffer = buf; src.connect(c.destination); src.start(t0); me.srcs.push(src);
+        var src = c.createBufferSource(); src.buffer = buf; src.connect(out(c)); src.start(t0); me.srcs.push(src);
         var t1 = t0 + buf.duration; sound(c, 'rxEnd', t1 + 0.03);
+        if (KT.edgeGlow) me.glow = KT.edgeGlow({ kind: 'walkie', ms: Math.round((t1 - c.currentTime) * 1000) + 3000 });
         if (!it.mine && !it.played) { it.played = true; row.classList.remove('new'); var n = row.querySelector('.wt-new'); if (n) n.remove(); }
         (function tick() {
           if (S.clip !== me) return;
@@ -1103,6 +1181,7 @@
     function stopClip() {
       var m = S.clip; if (!m) return; S.clip = null;
       cancelAnimationFrame(m.raf); m.srcs.forEach(function (s) { try { s.stop(); } catch (e) {} });
+      if (m.glow) m.glow.stop(3000);
       m.row.classList.remove('playing'); var b = m.row.querySelector('[data-play]'); if (b) b.textContent = '▶';
       var bar = m.row.querySelector('.wt-prog i'); if (bar) bar.style.width = '0';
     }
@@ -1240,6 +1319,7 @@
     return api().get('/walkie/tx/' + id + '/audio').then(function (a) {
       var u = unb64(a.data || ''); if (!u.length) return 0;
       var at = sound(c, 'rx', c.currentTime + 0.05) + 0.04; at = schedule(c, u, at); sound(c, 'rxEnd', at + 0.03);
+      if (KT.edgeGlow) KT.edgeGlow({ kind: 'walkie', ms: Math.round((at - c.currentTime) * 1000) + 3000 });
       return Math.max(0, at - c.currentTime);   // seconds until it finishes
     }, function (e) { toast('⚠️', 'Could not play it', errMsg(e), '#DC2626'); return 0; });
   }
@@ -1293,7 +1373,7 @@
     function opt(v, l) { return '<option value="' + v + '">' + esc(T(l)) + '</option>'; }
     var nativeNote = native() ? T('This phone listens all the time, even with the screen off, unless you turn on Do not disturb.')
       : (/iPhone|iPad/.test(navigator.userAgent) ? T('On iPhone, talks arrive as a notification: tap it to listen.') : T('In a browser you hear talks only while a KiddieTrac tab is open. The Android app listens all the time.'));
-    box.innerHTML = cardHead('📻 ' + esc(T('Walkie-talkie')), 'Do not disturb, the radio sounds and vibration. Only for you.')
+    box.innerHTML = cardHead('📻 ' + esc(T('Walkie-talkie')), 'Do not disturb, sounds, volume, alert tone and vibration. Only for you.')
       + '<div class="wt-set">'
       + '<div><label>' + esc(T('Do not disturb')) + '</label><select data-wt-dnd>' + opt('off', 'Off') + opt('60', 'For 1 hour') + opt('240', 'For 4 hours') + opt('0', 'Until I turn it off') + '</select>'
       + '<div class="wt-sub" data-wt-dndnote style="font-size:12px;color:#64748B;margin-top:3px;"></div></div>'
@@ -1302,6 +1382,12 @@
       + '<div><label>' + esc(T('Walkie vibration')) + '</label><div style="display:flex;gap:6px;"><select data-wt-vib style="flex:1;">' + opt('1', 'On') + opt('0', 'Off') + '</select>'
       + (navigator.vibrate || native() ? '<button type="button" class="btn" data-wt-vtry style="height:30px;font-size:13px;white-space:nowrap;">📳 ' + esc(T('Try')) + '</button>' : '') + '</div>'
       + (navigator.vibrate || native() ? '' : '<div class="wt-sub" style="font-size:12px;color:#64748B;margin-top:3px;">' + esc(T('This device cannot vibrate from a web page (iPhone). The Android app and Android Chrome can.')) + '</div>') + '</div>'
+      + '<div><label>' + esc(T('Speaker volume')) + '</label><div class="wt-rng"><input type="range" min="0" max="200" step="5" data-wt-spk aria-label="' + esc(T('Speaker volume')) + '" data-kttip="' + esc(T('How loud talks and walkie sounds play for you. Over 100% is a boost.')) + '"><span data-wt-spkv></span></div></div>'
+      + '<div><label>' + esc(T('Mic volume')) + '</label><div class="wt-rng"><input type="range" min="50" max="200" step="5" data-wt-mic aria-label="' + esc(T('Mic volume')) + '" data-kttip="' + esc(T('How loud you are sent to others. Over 100% makes a quiet voice louder.')) + '"><span data-wt-micv></span>'
+      + '<button type="button" class="btn" data-wt-mtry data-kttip="' + esc(T('Record 3 seconds and hear how you sound to others')) + '">🎙 ' + esc(T('Test')) + '</button></div></div>'
+      + '<div><label>' + esc(T('Alert tone')) + '</label><div style="display:flex;gap:6px;"><select data-wt-tone style="flex:1;">' + TONES.map(function (k) { return opt(k, TONE_LABEL[k]); }).join('') + '</select>'
+      + '<button type="button" class="btn" data-wt-ttry style="height:30px;font-size:13px;white-space:nowrap;" data-kttip="' + esc(T('Hear this tone')) + '">▶ ' + esc(T('Try')) + '</button></div></div>'
+      + (KT.edgeGlow ? '<div data-wt-edge></div>' : '')
       + '</div><div class="wt-note">' + esc(T('A beep when you press to talk, a roger beep when you let go, a chirp when someone starts talking to you and a soft squelch when they finish. The emergency channel always beeps and always plays.'))
       + ' ' + esc(nativeNote) + '</div>'
       + (r.enabled ? '<div class="wt-links"><a href="#walkie">📻 ' + esc(T('Open the Walkie-talkie')) + '</a></div>' : '<div class="wt-note">' + esc(T('The walkie-talkie is switched off for your agency.')) + '</div>');
@@ -1329,12 +1415,64 @@
     }
     dnd.addEventListener('change', function () { var v = dnd.value; if (v === 'x') return; save({ dnd: v !== 'off', minutes: v === 'off' ? 0 : +v }, showDnd); });
     snd.addEventListener('change', function () { save({ sounds: snd.value === '1' }); });
+    /* Speaker / mic volume + alert tone (2026-11-29): take effect while dragging, saved when let go. */
+    var spk = box.querySelector('[data-wt-spk]'), spkv = box.querySelector('[data-wt-spkv]'), mic = box.querySelector('[data-wt-mic]'), micv = box.querySelector('[data-wt-micv]'), tone = box.querySelector('[data-wt-tone]');
+    function pv(k) { var v = p[k]; return v === null || v === undefined ? 100 : +v; }
+    spk.value = String(pv('speaker_vol')); mic.value = String(pv('mic_vol'));
+    tone.value = TONES.indexOf(p.tone) >= 0 ? p.tone : 'classic';
+    function showV() { spkv.textContent = spk.value + '%'; micv.textContent = mic.value + '%'; }
+    function live(k, v) { if (S.me) { S.me.prefs = Object.assign({}, S.me.prefs || {}); S.me.prefs[k] = v; } }
+    showV();
+    spk.addEventListener('input', function () { live('speaker_vol', +spk.value); showV(); if (S.ctx) out(S.ctx); });
+    spk.addEventListener('change', function () { save({ speaker_vol: +spk.value }); var c = ctx(); if (c) sound(c, 'rx', c.currentTime + 0.05, true); });
+    mic.addEventListener('input', function () { live('mic_vol', +mic.value); showV(); });
+    mic.addEventListener('change', function () { save({ mic_vol: +mic.value }); });
+    function tryTone() { var c = ctx(); if (c) sound(c, 'rx', c.currentTime + 0.05, true, tone.value); }
+    tone.addEventListener('change', function () { live('tone', tone.value); save({ tone: tone.value }); tryTone(); });
+    box.querySelector('[data-wt-ttry]').addEventListener('click', tryTone);
+    var mtry = box.querySelector('[data-wt-mtry]'); mtry.addEventListener('click', function () { micTest(mtry); });
+    var eslot = box.querySelector('[data-wt-edge]'); if (eslot && KT.edgeGlow) eslot.parentNode.replaceChild(KT.edgeGlow.row(), eslot);
     box.querySelector('[data-wt-try]').addEventListener('click', function () {
       var c = ctx(); if (!c) return;
       if (snd.value !== '1') { toast('🔇', 'Walkie sounds are off', '', '#475569'); return; }
       var t = c.currentTime + 0.05;
       ['press', 'release', 'rx', 'rxEnd'].forEach(function (n) { t = sound(c, n, t) + 0.35; });
     });
+  }
+  /* 🎙 TEST (2026-11-29): 3 seconds of your microphone through the same leveller and Mic volume as a real talk, played
+     straight back here (nothing is sent or kept), so you can hear how loud you are to others. */
+  function micTest(btn) {
+    var c = ctx(), md = navigator.mediaDevices;
+    if (!c || !md || !md.getUserMedia) { toast('⚠️', 'This browser cannot use the microphone', '', '#DC2626'); return; }
+    if (S.talk || btn.disabled) return;
+    var label = btn.innerHTML; btn.disabled = true;
+    function back() { btn.disabled = false; btn.innerHTML = label; }
+    function go(st) {
+      var src = c.createMediaStreamSource(st), proc = c.createScriptProcessor(2048, 1, 1), ratio = c.sampleRate / RATE;
+      var tk = { buf: new Float32Array(PIECE), fill: 0, pos: 0 }, all = [], done = false;
+      btn.textContent = '● ' + T('Speak now…');
+      proc.onaudioprocess = function (e) {
+        if (done) return;
+        var inp = e.inputBuffer.getChannelData(0);
+        for (; tk.pos < inp.length; tk.pos += ratio) {
+          var i = tk.pos | 0, f = tk.pos - i;
+          tk.buf[tk.fill++] = inp[i] + ((inp[i + 1] !== undefined ? inp[i + 1] : inp[i]) - inp[i]) * f;
+          if (tk.fill === PIECE) { level(tk, PIECE); for (var j = 0; j < PIECE; j++) all.push(mulaw(tk.buf[j])); tk.fill = 0; }
+        }
+        tk.pos -= inp.length;
+        if (all.length >= RATE * 3) { done = true; setTimeout(stop, 0); }
+      };
+      src.connect(proc); proc.connect(c.destination);
+      function stop() {
+        try { proc.disconnect(); src.disconnect(); } catch (e) {}
+        if (st !== S.warm) { try { st.getTracks().forEach(function (x) { x.stop(); }); } catch (e) {} }
+        btn.textContent = '▶ ' + T('Playing it back…');
+        var end = schedule(c, new Uint8Array(all), c.currentTime + 0.1);
+        setTimeout(back, Math.max(0, (end - c.currentTime) * 1000) + 200);
+      }
+    }
+    if (liveStream(S.warm)) go(S.warm);
+    else md.getUserMedia(AUDIO).then(go, function () { back(); toast('🎙', 'Microphone blocked', 'Allow the microphone for KiddieTrac to talk.', '#DC2626'); });
   }
   /* SOUND CREDITS (CC BY needs them; CC0 credited too). Shown in My settings › About for everyone. */
   var CREDITS = [

@@ -53,6 +53,13 @@ choisir.
 Ces réglages appartiennent à cet ordinateur et à ce navigateur. Chaque téléphone garde ses
 propres choix.
 
+## Bordure arc-en-ciel pour les nouveaux messages
+
+Quand un message du chat ou du walkie-talkie arrive pendant que KiddieTrac est ouvert, des couleurs font le tour du
+bord de l’écran pendant quelques secondes (pas si vous lisez déjà une conversation). Activez-la ou désactivez-la avec
+**Bordure arc-en-ciel pour les nouveaux messages** dans **Mes réglages › Notifications › 🔊 Sons et vibration**;
+appuyez sur **🌈 Essayer** pour la voir. Touchez n’importe où pour l’arrêter.
+
 ## Recommencer
 
 **Tout réinitialiser** remet toutes les tonalités et vibrations par défaut.

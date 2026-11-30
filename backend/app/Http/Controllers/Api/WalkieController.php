@@ -105,7 +105,7 @@ final class WalkieController extends Controller
         return response()->json([
             'enabled' => $s['enabled'], 'me' => ['id' => $me, 'kind' => $who['kind'], 'name' => Walkie::firstName($me)],
             'bell' => Walkie::bellPath($me), 'bell_key' => base64_encode(Walkie::bellKey($me)), 'channels' => $channels, 'people' => $people,
-            'prefs' => ['dnd' => Walkie::dnd($me), 'dnd_until' => $p && $p->dnd ? self::local($p->dnd_until, $aid) : null, 'sounds' => Walkie::sounds($me), 'vibrate' => self::vibrate($me)],
+            'prefs' => ['dnd' => Walkie::dnd($me), 'dnd_until' => $p && $p->dnd ? self::local($p->dnd_until, $aid) : null, 'sounds' => Walkie::sounds($me), 'vibrate' => self::vibrate($me)] + Walkie::audio($me),
             'settings' => $isAdmin ? $s : ['listen' => $s['listen'], 'retention_days' => $s['retention_days'], 'emergency' => $s['emergency'], 'emergency_name' => $s['emergency_name']],
             'can_admin' => $isAdmin, 'can_channels' => $s['enabled'] && Walkie::canManage($who), 'rate' => Walkie::SAMPLE_RATE, 'max_secs' => Walkie::MAX_SECS,
             'last' => self::lastFor($p, $aid, $channels, $people),
@@ -488,7 +488,7 @@ final class WalkieController extends Controller
     }
 
     /**
-     * PUT walkie/prefs {dnd, minutes} and/or {sounds} - my own Do not disturb (minutes empty = until I turn it off) and
+     * PUT walkie/prefs {dnd, minutes} and/or {sounds} and/or {speaker_vol, mic_vol, tone} (2026-11-29) - my own Do not disturb (minutes empty = until I turn it off) and
      * Walkie sounds (the radio beeps, 2026-11-27). Each is saved only when sent. Shown in My settings › Notifications.
      */
     public function prefs(Request $request): JsonResponse
@@ -507,6 +507,20 @@ final class WalkieController extends Controller
             $set['vibrate'] = $request->boolean('vibrate');
             Audit::write(['user_id' => $me, 'agency_id' => $aid, 'action' => 'walkie.vibrate', 'entity_type' => 'user', 'entity_id' => $me,
                 'payload' => ['walkie_vibrate' => $set['vibrate']]]);
+        }
+        // Speaker volume, mic volume and alert tone (2026-11-29). Out-of-range numbers are pulled in; an unknown tone is refused.
+        $audio = [];
+        if ($request->has('speaker_vol')) $audio['speaker_vol'] = max(0, min(200, (int) round((float) $request->input('speaker_vol'))));
+        if ($request->has('mic_vol')) $audio['mic_vol'] = max(50, min(200, (int) round((float) $request->input('mic_vol'))));
+        if ($request->has('tone')) {
+            $tone = (string) $request->input('tone', '');
+            abort_unless(in_array($tone, Walkie::TONES, true), 422, 'Pick one of the alert tones.');
+            $audio['tone'] = $tone;
+        }
+        if ($audio) {
+            $set += $audio;
+            Audit::write(['user_id' => $me, 'agency_id' => $aid, 'action' => 'walkie.audio', 'entity_type' => 'user', 'entity_id' => $me,
+                'payload' => $audio]);
         }
         if ($request->has('sounds')) {
             $set['sounds'] = $request->boolean('sounds');
@@ -529,7 +543,7 @@ final class WalkieController extends Controller
         if ($last !== null) self::setLast($me, $aid, $last);
         $p = DB::table('walkie_prefs')->where('user_id', $me)->first();
 
-        return response()->json(['last' => $last, 'dnd' => Walkie::dnd($me), 'dnd_until' => $p && $p->dnd && $p->dnd_until ? self::local($p->dnd_until, $aid) : null, 'sounds' => Walkie::sounds($me), 'vibrate' => self::vibrate($me)]);
+        return response()->json(['last' => $last, 'dnd' => Walkie::dnd($me), 'dnd_until' => $p && $p->dnd && $p->dnd_until ? self::local($p->dnd_until, $aid) : null, 'sounds' => Walkie::sounds($me), 'vibrate' => self::vibrate($me)] + Walkie::audio($me));
     }
 
     /** PUT walkie/settings - agency admins: on/off, listening, retention, emergency channel. */
@@ -782,7 +796,7 @@ final class WalkieController extends Controller
     {
         $d = self::deviceUser($request);
 
-        return response()->json(['live' => self::liveFor((int) $d->user_id), 'dnd' => Walkie::dnd((int) $d->user_id), 'sounds' => Walkie::sounds((int) $d->user_id), 'vibrate' => self::vibrate((int) $d->user_id)]);
+        return response()->json(['live' => self::liveFor((int) $d->user_id), 'dnd' => Walkie::dnd((int) $d->user_id), 'sounds' => Walkie::sounds((int) $d->user_id), 'vibrate' => self::vibrate((int) $d->user_id)] + Walkie::audio((int) $d->user_id));
     }
 
     /** POST walkie/device/heard {tx, busy} (header X-KT-Walkie) */

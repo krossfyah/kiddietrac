@@ -187,6 +187,25 @@ plus tard. Le canal d’urgence joue quand même.
 
 [[open: #settings?tab=notifications&sub=walkie | Ouvrir mes paramètres du walkie]]
 
+## Volume, volume du micro et tonalité d’alerte
+
+Aussi dans **Mes réglages › Notifications › 📻 Walkie-talkie**, pour vous seulement, sur tous vos appareils :
+
+- **Volume du haut-parleur** (0-200 %) : le volume des messages et des sons du walkie-talkie pour vous. Au-delà de
+  100 %, le son est amplifié : les passages les plus forts sont adoucis au lieu de grésiller. Le canal d’urgence ne
+  joue jamais moins fort que 100 %.
+- **Volume du micro** (50-200 %) : le volume auquel les autres vous entendent. Montez-le si on vous dit que vous
+  parlez trop bas. Appuyez sur **🎙 Tester**, parlez 3 secondes et écoutez comment ils vous entendent (rien n’est
+  envoyé ni gardé).
+- **Tonalité d’alerte** : le son quand quelqu’un commence à vous parler : **Bip radio classique**, **Gazouillis
+  montant**, **Trille radio**, **Ping sonar**, **Carillon clair** ou **Impulsion urgente**. Appuyez sur **▶ Essayer**
+  pour l’entendre. Le canal d’urgence garde ses trois bips urgents. Dans l’appli Android (3.13.9 et plus), la tonalité
+  est aussi le son de la notification.
+- **Bordure arc-en-ciel pour les nouveaux messages** : des couleurs font le tour du bord de l’écran pendant qu’un
+  message arrive (rouge et blanc pour le canal d’urgence, qui l’affiche toujours). Appuyez sur **🌈 Essayer** pour la
+  voir; touchez n’importe où pour l’arrêter. Dans l’appli Android, elle encadre aussi la vue plein écran du
+  walkie-talkie. Le même réglage vaut pour les messages du chat.
+
 ## Prises de parole récentes (réécouter)
 
 **Prises de parole récentes** liste celles que vous avez faites ou reçues, les plus récentes d’abord, regroupées par
@@ -243,6 +262,9 @@ Les changements s’enregistrent aussitôt et sont inscrits au journal d’audit
 ??? Je n’entends rien sur mon ordinateur. | Gardez un onglet KiddieTrac ouvert et touchez ▶ Écouter si le navigateur a bloqué le son. L’appli Android écoute en tout temps.
 ??? Une personne n’est pas dans Personnes. | Elle est peut-être dans un autre centre : par défaut, les éducatrices joignent le personnel de leurs propres centres. Un administrateur peut changer Educators can call.
 ??? Les parents peuvent-ils nous entendre? | Non. Seul le personnel de votre agence est sur le walkie-talkie.
+??? On me dit que je parle trop bas. | Montez Volume du micro dans Mes réglages › Notifications › 📻 Walkie-talkie et appuyez sur 🎙 Tester pour vous entendre.
+??? Les messages sont trop forts ou trop faibles pour moi. | Déplacez Volume du haut-parleur dans vos paramètres du walkie-talkie. Au-delà de 100 %, le son est amplifié.
+??? Comment désactiver la bordure arc-en-ciel? | Mettez Bordure arc-en-ciel pour les nouveaux messages à Désactivé dans vos paramètres du walkie-talkie (ou Mes réglages › Notifications › 🔊 Sons et vibration). Le canal d’urgence l’affiche quand même.
 
 ## Voir aussi
 

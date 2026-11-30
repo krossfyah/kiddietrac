@@ -176,6 +176,24 @@ canal de emergencia suena igual.
 
 [[open: #settings?tab=notifications&sub=walkie | Abrir mis ajustes del walkie]]
 
+## Volumen, volumen del micrófono y tono de alerta
+
+También en **Mis ajustes › Notificaciones › 📻 Walkie-talkie**, solo para ti, en todos tus dispositivos:
+
+- **Volumen del altavoz** (0-200 %): lo fuerte que oyes las conversaciones y los sonidos del walkie-talkie. Más del
+  100 % es un refuerzo: suaviza las partes más fuertes en lugar de distorsionar. El canal de emergencia nunca suena
+  por debajo del 100 %.
+- **Volumen del micrófono** (50-200 %): lo fuerte que te oyen los demás. Súbelo si te dicen que se te oye bajo. Pulsa
+  **🎙 Probar**, habla 3 segundos y escucha cómo te oyen (no se envía ni se guarda nada).
+- **Tono de alerta**: el sonido cuando alguien empieza a hablarte: **Pitido de radio clásico**, **Trino ascendente**,
+  **Trino de radio**, **Ping de sonar**, **Campanilla brillante** o **Pulso urgente**. Pulsa **▶ Probar** para oírlo.
+  El canal de emergencia mantiene sus tres pitidos urgentes. En la app de Android (3.13.9 o posterior) el tono también
+  es el sonido de la notificación.
+- **Borde arcoíris con mensajes nuevos**: los colores recorren el borde de la pantalla mientras llega una
+  conversación (rojo y blanco para el canal de emergencia, que siempre lo muestra). Pulsa **🌈 Probar** para verlo;
+  toca en cualquier lugar para quitarlo. En la app de Android también enmarca la vista de pantalla completa del
+  walkie-talkie. El mismo ajuste sirve para los mensajes del chat.
+
 ## Charlas recientes (volver a escuchar)
 
 **Charlas recientes** lista las charlas que dio o recibió, las más nuevas primero, agrupadas por día (**Hoy**,
@@ -231,6 +249,9 @@ se guardan al hacerlos y quedan en el registro de auditoría:
 ??? No oigo nada en mi computadora. | Mantenga una pestaña de KiddieTrac abierta y toque ▶ Escuchar si el navegador bloqueó el sonido. La app de Android escucha todo el tiempo.
 ??? Alguien no aparece en Personas. | Puede estar en otro centro: por defecto los educadores llegan al personal de sus propios centros. Un administrador puede cambiar Educators can call.
 ??? ¿Los padres pueden oírnos? | No. Solo el personal de su agencia está en el walkie-talkie.
+??? Me dicen que se me oye muy bajo. | Sube Volumen del micrófono en Mis ajustes › Notificaciones › 📻 Walkie-talkie y pulsa 🎙 Probar para oírte.
+??? Las conversaciones me suenan muy fuertes o muy bajas. | Mueve Volumen del altavoz en tu configuración del walkie-talkie. Más del 100 % es un refuerzo.
+??? ¿Cómo quito el borde arcoíris? | Pon Borde arcoíris con mensajes nuevos en Desactivado en tu configuración del walkie-talkie (o Mis ajustes › Notificaciones › 🔊 Sonidos y vibración). El canal de emergencia lo sigue mostrando.
 
 ## Relacionado
 

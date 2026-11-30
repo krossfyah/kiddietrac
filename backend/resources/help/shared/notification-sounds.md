@@ -48,6 +48,12 @@ notification sound. Browsers do not let a website choose that sound.
 
 These computer settings belong to that computer and browser. Each phone keeps its own choices.
 
+## Rainbow edge on new messages
+
+When a chat message or a walkie talk comes in while KiddieTrac is open, colours chase round the edge of the screen
+for a few seconds (not while you are already reading a conversation). Turn it on or off with **Rainbow edge on new
+messages** under **My settings › Notifications › 🔊 Sounds & vibration**; press **🌈 Try** to see it. A tap anywhere ends it.
+
 ## Starting again
 
 **Reset all to defaults** puts every tone and vibration back.

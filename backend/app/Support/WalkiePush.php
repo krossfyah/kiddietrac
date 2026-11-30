@@ -51,7 +51,10 @@ final class WalkiePush
             $walkie = DB::table('walkie_devices')->whereIn('user_id', $ok)->where('platform', 'android')->whereNotNull('push_token')
                 ->get(['user_id', 'push_token', 'secret_hash']);
             $wTokens = [];
-            $prefs = $talk ? DB::table('walkie_prefs')->whereIn('user_id', $ok)->get(['user_id', 'sounds', 'vibrate'])->keyBy('user_id') : collect();
+            $prefs = $talk ? DB::table('walkie_prefs')->whereIn('user_id', $ok)->get(['user_id', 'sounds', 'vibrate', 'speaker_vol', 'tone'])->keyBy('user_id') : collect();
+            // "Rainbow edge on new messages" turned off (ui-prefs edge_glow {on:false}; the app's full-screen walkie view, 2026-11-29)
+            $edgeOff = $talk ? rescue(fn () => DB::table('user_ui_prefs')->whereIn('user_id', $ok)->where('pref_key', 'edge_glow')->get(['user_id', 'value'])
+                ->filter(fn ($r) => (json_decode((string) $r->value, true)['on'] ?? true) === false)->pluck('user_id')->map(fn ($v) => (int) $v)->flip()->all(), [], false) : [];
             foreach ($walkie as $d) {
                 $wTokens[(string) $d->push_token] = true;
                 // NOT "from": FCM reserves that data key and rejects the whole message (400 "Invalid data payload key:
@@ -62,7 +65,11 @@ final class WalkiePush
                     $p = $prefs[(int) $d->user_id] ?? null;
                     $lk = Walkie::sealFor($dk, (string) json_encode(['t' => $talk((int) $d->user_id),
                         'snd' => $p === null || $p->sounds === null ? true : (bool) $p->sounds,
-                        'vib' => $p === null || $p->vibrate === null ? true : (bool) $p->vibrate], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+                        'vib' => $p === null || $p->vibrate === null ? true : (bool) $p->vibrate,
+                        // speaker volume %, alert tone, rainbow edge (2026-11-29; apps before 3.13.9 ignore them)
+                        'vol' => $p === null || $p->speaker_vol === null ? 100 : max(0, min(200, (int) $p->speaker_vol)),
+                        'tone' => $p !== null && in_array($p->tone, Walkie::TONES, true) ? (string) $p->tone : 'classic',
+                        'edge' => ! isset($edgeOff[(int) $d->user_id])], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
                     if ($lk !== '') $data['lk'] = $lk;
                 }
                 $msgs[] = ['user' => (int) $d->user_id, 'kind' => 'walkie', 'message' => ['token' => (string) $d->push_token,

@@ -170,6 +170,21 @@ channel still plays.
 
 [[open: #settings?tab=notifications&sub=walkie | Open my walkie settings]]
 
+## Volume, mic volume and alert tone
+
+Also in **My settings › Notifications › 📻 Walkie-talkie**, just for you, on every device:
+
+- **Speaker volume** (0-200 %): how loud talks and the walkie sounds play for you. Over 100 % is a boost: it rounds
+  off the loudest parts instead of crackling. The emergency channel never plays quieter than 100 %.
+- **Mic volume** (50-200 %): how loud you are sent to others. Raise it if people say you are quiet. Press **🎙 Test**,
+  speak for 3 seconds and hear how you sound to them (nothing is sent or kept).
+- **Alert tone**: the sound when someone starts talking to you: **Classic radio beep**, **Rising chirp**, **Radio
+  trill**, **Sonar ping**, **Bright chime** or **Urgent pulse**. Press **▶ Try** to hear it. The emergency channel
+  keeps its own three urgent beeps. In the Android app (3.13.9 and later) the tone is also the notification's sound.
+- **Rainbow edge on new messages**: colours chase round the edge of the screen while a talk comes in (red and white
+  for the emergency channel, which always shows it). Press **🌈 Try** to see it; a tap anywhere ends it. In the
+  Android app it also frames the full-screen walkie view. The same switch covers chat messages.
+
 ## Recent talks (listen again)
 
 **Recent talks** lists the talks you gave or were sent, newest first, grouped by day (**Today**, **Yesterday**, then
@@ -222,6 +237,9 @@ audit log:
 ??? I don't hear talks on my computer. | Keep a KiddieTrac tab open, and tap ▶ Listen if the browser blocked sound. The Android app listens all the time.
 ??? Someone is not in People. | They may be at another centre: by default educators reach staff at their own centres. An admin can change Educators can call.
 ??? Can parents hear us? | No. Only your agency's staff are on the walkie-talkie.
+??? People say I am too quiet. | Raise Mic volume in My settings › Notifications › 📻 Walkie-talkie and press 🎙 Test to hear yourself.
+??? Talks are too loud or too quiet for me. | Move Speaker volume in your walkie settings. Over 100 % is a boost.
+??? How do I turn off the rainbow edge? | Set Rainbow edge on new messages to Off in your walkie settings (or My settings › Notifications › 🔊 Sounds & vibration). The emergency channel still shows it.
 
 ## Related
 
