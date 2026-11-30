@@ -622,6 +622,15 @@
     if (card) { clearTimeout(card.hideT); if (!card.talking && card.el) card.el.remove(); }
     S.card = null; if (had) emit('kt:walkie-live', { on: false });
   }
+  /* LOCKED OR SIGNED OUT: LET GO (2026-11-30, Anthony: "i was timedout/signed out but the walkie-talkie still showed
+     up"). session-timeout.js signals kt:session-lock; the mic is released (a held talk ends, why=locked) and the
+     incoming-talk card goes. Talks still arrive and play while the phone is only locked, like a radio. */
+  w.addEventListener('kt:session-lock', function (e) {
+    if (((e && e.detail) || {}).state === 'unlocked') return;
+    S.btns.forEach(function (b) { try { if (b._ptt && b._ptt.held()) b._ptt.release('locked'); } catch (x) {} });
+    if (S.card) { S.card.talking = false; if (S.card.el) S.card.el.remove(); hideCard(); }
+    var m = d.getElementById('kt-wt-meter'); if (m) m.hidden = true;
+  });
   /* Hooks for the top-bar 📻 quick popover (kt-walkie-quick.js, 2026-11-28): window events, never a fetch of their own.
      kt:walkie-me (the /walkie/me answer), kt:walkie-inbox {unplayed, latest}, kt:walkie-live {on, from, label}. */
   function emit(name, detail) { try { w.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) {} }

@@ -4,6 +4,20 @@
         {
             "type": "improved",
             "date": "2026-11-30",
+            "icon": "🔒",
+            "title": "Nothing shows over the lock",
+            "body": "When KiddieTrac locks after you have been away, or signs you out, nothing else stays on screen - the walkie-talkie panel and other pop-ups close or hide until you unlock.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-11-30",
             "icon": "📻",
             "title": "Walkie: first words at full volume",
             "body": "The first words of a walkie-talkie message now come through, as loud as the rest. On Android the phone could mute the microphone for up to a second after the talk beep, and the start was quiet.",

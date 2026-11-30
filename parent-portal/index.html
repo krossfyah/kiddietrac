@@ -270,6 +270,13 @@ document.documentElement.appendChild(d);}}catch(e){}})();</script>
   <!-- FINGERPRINT LOCK FROM THE FIRST FRAME, here too (2026-09-29): after an idle sign-out the app lands
        on this page, which showed the login form before kt-biometric.js (deferred, last) put the lock up.
        Same conditions as the dashboard's cover; kt-biometric drops it when the lock is up or not needed. -->
+  <!-- NOTHING OVER THE LOCK (2026-11-30, Anthony: "i was timedout/signed out but the walkie-talkie still showed up").
+       While a fingerprint/PIN lock is up, the app is signing out, or the parse-time navy cover is on, every other
+       layer is hidden, whatever its z-index and however late it opens (the walkie panel sat one layer above the
+       in-place lock; ~40 popups share or beat that layer). Only the lock, the sign-out fade, the launch scene, an
+       emergency alert and the required-update screen show. visibility, not display: unlocking restores the screen
+       exactly, scroll and all. -->
+  <style id="kt-lock-guard">html.kt-bio-pending body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required),html.kt-bio-pending body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required) *,html.kt-signing-out body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required),html.kt-signing-out body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required) *,html.kt-locked body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required),html.kt-locked body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required) *,html:has(>body>#kt-bio-lock) body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required),html:has(>body>#kt-bio-lock) body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required) *,html:has(>body>#kt-pin-lock) body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required),html:has(>body>#kt-pin-lock) body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required) *{visibility:hidden!important}</style>
   <style>html.kt-bio-pending::before{content:'';position:fixed;inset:0;z-index:2147481999;background:radial-gradient(120% 55% at 50% 0%,rgba(19,183,204,.18) 0%,rgba(19,183,204,0) 55%),linear-gradient(168deg,#0a1f44 0%,#0c2857 46%,#0a1f44 100%);}</style>
   <script>try{(function(){var L=localStorage,S=sessionStorage,d=document.documentElement;if(L.getItem('kt_biometric_enabled')!=='1'||!L.getItem('kt_bio_token'))return;if(S.getItem('kt_token')||S.getItem('kt_bio_session')==='1')return;if(L.getItem('kt_signed_out')==='1')return;if(Date.now()-(parseInt(L.getItem('kt_bio_unlocked_at')||'0',10)||0)<20000)return;if(!(window.__KT_NATIVE||window.__KT_PHONE))return;d.classList.add('kt-bio-pending');setTimeout(function(){d.classList.remove('kt-bio-pending');},20000);})();}catch(e){}</script>
   <!-- Bold navy mobile/APK login (layered over the redesign above). -->
@@ -914,7 +921,7 @@ try{var C=window.Capacitor;if(C&&C.Plugins&&C.Plugins.SplashScreen)C.Plugins.Spl
     })();
   </script>
   <script src="/js/login-v7.js?v=20261015rc" defer></script>
-  <script src="/js/session-timeout.js?v=20261102id" defer></script>
+  <script src="/js/session-timeout.js?v=202611302029lg" defer></script>
   <script src="/js/branding-loader.js?v=20261127rpu" defer></script>
   <script src="/js/api-helpers-v10.js" defer></script>
   <script src="/js/mobile-helper-v11.js" defer></script>

@@ -259,6 +259,13 @@
        make kt-biometric show its lock hold, paint its navy ground now; the real lock (one
        layer above) replaces it, and kt-biometric removes this the moment it decides.
        Failsafe: never longer than 20s. -->
+  <!-- NOTHING OVER THE LOCK (2026-11-30, Anthony: "i was timedout/signed out but the walkie-talkie still showed up").
+       While a fingerprint/PIN lock is up, the app is signing out, or the parse-time navy cover is on, every other
+       layer is hidden, whatever its z-index and however late it opens (the walkie panel sat one layer above the
+       in-place lock; ~40 popups share or beat that layer). Only the lock, the sign-out fade, the launch scene, an
+       emergency alert and the required-update screen show. visibility, not display: unlocking restores the screen
+       exactly, scroll and all. -->
+  <style id="kt-lock-guard">html.kt-bio-pending body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required),html.kt-bio-pending body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required) *,html.kt-signing-out body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required),html.kt-signing-out body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required) *,html.kt-locked body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required),html.kt-locked body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required) *,html:has(>body>#kt-bio-lock) body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required),html:has(>body>#kt-bio-lock) body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required) *,html:has(>body>#kt-pin-lock) body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required),html:has(>body>#kt-pin-lock) body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required) *{visibility:hidden!important}</style>
   <style>html.kt-bio-pending::before{content:'';position:fixed;inset:0;z-index:2147481999;background:radial-gradient(120% 55% at 50% 0%,rgba(19,183,204,.18) 0%,rgba(19,183,204,0) 55%),linear-gradient(168deg,#0a1f44 0%,#0c2857 46%,#0a1f44 100%);}</style>
   <script>try{(function(){var L=localStorage,S=sessionStorage,d=document.documentElement;if(L.getItem('kt_biometric_enabled')!=='1'||!L.getItem('kt_bio_token'))return;if((S.getItem('kt_token')&&S.getItem('kt_locked')!=='1')||S.getItem('kt_bio_session')==='1')return;if(L.getItem('kt_signed_out')==='1')return;if(Date.now()-(parseInt(L.getItem('kt_bio_unlocked_at')||'0',10)||0)<20000)return;if(!(window.__KT_NATIVE||window.__KT_PHONE))return;d.classList.add('kt-bio-pending');setTimeout(function(){d.classList.remove('kt-bio-pending');},20000);})();}catch(e){}</script>
   <!-- Clear a STALE kt_view_as: only a platform_admin can "view as" another role.
@@ -879,7 +886,7 @@ function showReloadGate(){
 
   <div id="modalRoot"></div>
 
-  <script src="/js/ktb-1-0050072935ac.js?v=0050072935ac" defer data-kt-bundle="35"></script>
+  <script src="/js/ktb-1-012ac7641a66.js?v=012ac7641a66" defer data-kt-bundle="35"></script>
   <!-- Sign-out fade (window.KT_out): before app.js and the session timeout use it. -->
   <script src="/js/kt-signout-fade.js?v=20261023-082945-idlelock"></script>
   <!-- A drag that merely ENDS on a backdrop must not close a dialog mid-edit. -->
@@ -999,7 +1006,7 @@ function showReloadGate(){
     <script src="/js/fix-screen-v22p69.js?v=20261027p" defer></script>
   <script src="/js/ktb-7-6ce323dd18c1.js?v=6ce323dd18c1" defer data-kt-bundle="2"></script>
   <script src="/js/screen-quickbooks.js?v=20261009wd" defer></script>
-  <script src="/js/ktb-8-8a6532bd890e.js?v=8a6532bd890e" defer data-kt-bundle="27"></script>
+  <script src="/js/ktb-8-0e09415246c5.js?v=0e09415246c5" defer data-kt-bundle="27"></script>
   <!-- My day: the Outlook-style right panel (calendar, meetings, tasks, today) for admins/directors on desktop (2026-11-25). -->
      <!-- 🌈 rainbow edge on new messages: walkie + chat (2026-11-29) -->
      <!-- 📻 walkie-talkie: listener + #walkie screen (2026-11-27) -->

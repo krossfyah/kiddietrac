@@ -258,6 +258,13 @@
        make kt-biometric show its lock hold, paint its navy ground now; the real lock (one
        layer above) replaces it, and kt-biometric removes this the moment it decides.
        Failsafe: never longer than 20s. -->
+  <!-- NOTHING OVER THE LOCK (2026-11-30, Anthony: "i was timedout/signed out but the walkie-talkie still showed up").
+       While a fingerprint/PIN lock is up, the app is signing out, or the parse-time navy cover is on, every other
+       layer is hidden, whatever its z-index and however late it opens (the walkie panel sat one layer above the
+       in-place lock; ~40 popups share or beat that layer). Only the lock, the sign-out fade, the launch scene, an
+       emergency alert and the required-update screen show. visibility, not display: unlocking restores the screen
+       exactly, scroll and all. -->
+  <style id="kt-lock-guard">html.kt-bio-pending body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required),html.kt-bio-pending body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required) *,html.kt-signing-out body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required),html.kt-signing-out body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required) *,html.kt-locked body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required),html.kt-locked body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required) *,html:has(>body>#kt-bio-lock) body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required),html:has(>body>#kt-bio-lock) body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required) *,html:has(>body>#kt-pin-lock) body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required),html:has(>body>#kt-pin-lock) body>:not(#kt-bio-lock):not(#kt-pin-lock):not(#kt-out-fade):not(#kt-launch):not(#kt-portal-fade):not(#kt-urgent):not(#kt-update-required) *{visibility:hidden!important}</style>
   <style>html.kt-bio-pending::before{content:'';position:fixed;inset:0;z-index:2147481999;background:radial-gradient(120% 55% at 50% 0%,rgba(19,183,204,.18) 0%,rgba(19,183,204,0) 55%),linear-gradient(168deg,#0a1f44 0%,#0c2857 46%,#0a1f44 100%);}</style>
   <script>try{(function(){var L=localStorage,S=sessionStorage,d=document.documentElement;if(L.getItem('kt_biometric_enabled')!=='1'||!L.getItem('kt_bio_token'))return;if((S.getItem('kt_token')&&S.getItem('kt_locked')!=='1')||S.getItem('kt_bio_session')==='1')return;if(L.getItem('kt_signed_out')==='1')return;if(Date.now()-(parseInt(L.getItem('kt_bio_unlocked_at')||'0',10)||0)<20000)return;if(!(window.__KT_NATIVE||window.__KT_PHONE))return;d.classList.add('kt-bio-pending');setTimeout(function(){d.classList.remove('kt-bio-pending');},20000);})();}catch(e){}</script>
   <!-- Clear a STALE kt_view_as: only a platform_admin can "view as" another role.
@@ -895,7 +902,7 @@ function showReloadGate(){
   <script src="/js/kt-update-check.js?v=20261105t223" defer></script>
   <script src="/js/kt-modal-safety.js?v=20261020ctr3" defer></script>
   <script src="/js/kt-parent-chrome.js?v=20261128wtq" defer></script>
-  <script src="/js/session-timeout.js?v=20261113aud2" defer></script>
+  <script src="/js/session-timeout.js?v=202611302029lg" defer></script>
   <script src="/js/kt-illustrations.js?v=20261105del" defer></script>
   <script src="/js/kt-settings-tabs.js?v=20261010st1" defer></script>
   <script src="/js/app-v2-shell.js?v=20261130pshv1" defer></script>
@@ -1186,8 +1193,8 @@ function showReloadGate(){
   <!-- My day: the Outlook-style right panel (calendar, meetings, tasks, today) for admins/directors on desktop (2026-11-25). -->
   <script src="/js/kt-right-panel.js?v=20261128wtq" defer></script>
   <script src="/js/kt-edge-glow.js?v=20261129pt2" defer></script>   <!-- 🌈 rainbow edge on new messages: walkie + chat (2026-11-29) -->
-  <script src="/js/kt-walkie.js?v=20261130why" defer></script>   <!-- 📻 walkie-talkie: listener + #walkie screen (2026-11-27) -->
-  <script src="/js/kt-walkie-quick.js?v=20261130why" defer></script>   <!-- 📻 top-bar walkie quick popover (2026-11-28) -->
+  <script src="/js/kt-walkie.js?v=202611302029lg" defer></script>   <!-- 📻 walkie-talkie: listener + #walkie screen (2026-11-27) -->
+  <script src="/js/kt-walkie-quick.js?v=202611302029lg" defer></script>   <!-- 📻 top-bar walkie quick popover (2026-11-28) -->
   <script src="/js/kt-reminders.js?v=20261126rem4" defer></script>
   <script src="/js/kt-nps-prompt.js?v=20261128gp6" defer></script>
   <script src="/js/kt-referral-credits.js?v=20261126rc2" defer></script>

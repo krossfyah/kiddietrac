@@ -438,6 +438,11 @@
     remember(k);
     if (C && !Q.talking && all()[k] && (!C.sel || C.sel.key !== k)) { C.sel = all()[k]; paintCard(); }
   });
+  // Locked or signed out (session-timeout.js): the quick panel closes (kt-walkie.js releases the mic first).
+  w.addEventListener('kt:session-lock', function (e) {
+    if (((e && e.detail) || {}).state === 'unlocked') return;
+    Q.talking = false; if (Q.pop) Q.pop.close();
+  });
   var liveOff = null;
   w.addEventListener('kt:walkie-live', function (e) {
     var x = e.detail || {};

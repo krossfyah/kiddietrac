@@ -448,10 +448,12 @@
       sessionStorage.removeItem('kt_bio_session');
       sessionStorage.removeItem('kt_pin_session');
     } catch (e) {}
+    sessionSignal('locked');
     var opts = {
       inPlace: true,
       done: function () {
         locked = false;
+        sessionSignal('unlocked');
         try {
           sessionStorage.removeItem('kt_locked');
           if (reason === 'absolute') { sessionStorage.setItem('kt_login_at', String(Date.now())); persist(P_LOGIN, Date.now()); }
@@ -460,14 +462,26 @@
       },
       out: function () {
         locked = false;
+        try { document.documentElement.classList.add('kt-signing-out'); } catch (e) {}
         try { sessionStorage.removeItem('kt_locked'); localStorage.setItem('kt_signed_out', '1'); } catch (e) {}
         forceLogoutNow(reason, true);
       },
     };
     try {
       if (bio) { K.biometric.showLock(opts); } else { K.pin.showLock(true, opts); }
-    } catch (e) { locked = false; return false; }
+    } catch (e) { locked = false; sessionSignal('unlocked'); return false; }
     return true;
+  }
+
+  /* SESSION SIGNAL (2026-11-30): one event when the session locks, unlocks or ends, so anything live (the walkie's
+     mic, its card and quick panel) lets go instead of carrying on over the lock. html.kt-locked / kt-signing-out
+     drive the page's lock guard (style#kt-lock-guard), which hides every other layer meanwhile. */
+  function sessionSignal(state) {
+    try {
+      var c = document.documentElement.classList;
+      if (state === 'locked') { c.add('kt-locked'); } else if (state === 'unlocked') { c.remove('kt-locked'); }
+      window.dispatchEvent(new CustomEvent('kt:session-lock', { detail: { state: state } }));
+    } catch (e) {}
   }
 
   function forceLogout(reason) {
@@ -483,6 +497,8 @@
     if (window.KT_out && !forceLogout._fading && !(_pp.endsWith('index.html') || _pp === '/' || _pp === '')) {
       forceLogout._fading = true;
       window.__ktSigningOut = true;
+      try { document.documentElement.classList.add('kt-signing-out'); } catch (e) {}
+      sessionSignal('ended');
       hideWarningModal();
       window.KT_out.cover(function () { forceLogoutNow(reason); });
       return;
@@ -504,7 +520,8 @@
     var _p = window.location.pathname || '';
     var _leaving = !(_p.endsWith('index.html') || _p === '/' || _p === '');
     // Only when a navigation follows: on the login page itself nothing would lift it.
-    if (_leaving) { try { document.documentElement.classList.add('kt-bio-pending'); } catch (e) {} }
+    if (_leaving) { try { document.documentElement.classList.add('kt-bio-pending', 'kt-signing-out'); } catch (e) {} }
+    sessionSignal('ended');
     window.__ktSigningOut = true;
     /* A tab-only session (kt_no_persist) leaves the browser owner's shared sign-in alone (app.js ownsSharedSession,
        2026-11-13). Read before this tab's token goes. */
