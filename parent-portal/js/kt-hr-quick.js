@@ -177,7 +177,7 @@
   }
 
   /* ── My HR: jump to a section once it has drawn ───────────────────────────────────────────── */
-  var SECTION = { onboarding: /^your onboarding/i, courses: /^your courses/i, reviews: /^your reviews/i, documents: /^my documents/i, shifts: /^shifts to accept/i,
+  var SECTION = { onboarding: /^your onboarding/i, courses: /^your courses/i, reviews: /^your reviews/i, documents: /^my documents/i, library: /^company documents/i, shifts: /^shifts to accept/i,
     punchfix: /^fix my clock-in/i, hstasks: /^my h&s tasks/i, duties: /^my h&s duties/i, availability: /^my shifts and availability/i, directory: /^team directory/i };
   function toSection(key) {
     var rx = SECTION[key];

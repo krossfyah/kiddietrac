@@ -528,6 +528,7 @@
     });
     host.querySelectorAll('[data-pk]').forEach(function (b) { b.addEventListener('click', function () { menu(b, probationMenu(pr[+b.getAttribute('data-pk')], reload)); }); });
     var st = host.querySelector('[data-act="settings"]'); if (st) st.addEventListener('click', function () { openSettings(reload); });
+    var lg = host.querySelector('.hrr-grid'); if (lg && window.KTHrLibrary && window.KTHrLibrary.dashCard) window.KTHrLibrary.dashCard(lg);   // company documents (screen-hr-library.js)
   }
 
   async function openSettings(done) {

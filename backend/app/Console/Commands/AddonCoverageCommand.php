@@ -68,6 +68,7 @@ final class AddonCoverageCommand extends Command
         'hr:overtime-warn' => ['hr', 'app/Console/Commands/HrOvertimeWarnCommand.php'],
         'hr:shift-notices' => ['hr', 'app/Console/Commands/HrShiftNoticesCommand.php'],
         'hr:file-tasks' => ['hr', 'app/Console/Commands/HrFileTasksCommand.php'],
+        'hr:library-reviews' => ['hr', 'app/Console/Commands/HrLibraryReviewsCommand.php'],
         'hr:safety-remind' => ['hr', 'app/Console/Commands/HrSafetyRemindCommand.php'],
         'payroll:tables-check' => ['hr', 'app/Console/Commands/PayrollTablesCheckCommand.php'],
         'timeoff:remind-approvers' => ['timesheets', 'app/Console/Commands/TimeOffRemindApprovers.php'],

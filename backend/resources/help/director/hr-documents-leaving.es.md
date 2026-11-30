@@ -7,18 +7,9 @@ Guarde en un solo lugar el manual y los formularios de la empresa, los papeles d
 
 [[open: #hr-documents | Abrir Documentos y cartas]]
 
-## Compartir un documento de la empresa
+## Documentos de la empresa
 
-1. Abra **Recursos humanos > Documentos y cartas**. Primero se abre la pestaña **Documentos de la empresa**.
-2. Pulse **Nueva carpeta**, escriba el **Nombre de la carpeta**, elija **Quién puede verlo** (**Solo administradores de la agencia**, **Todo el personal** o **Personas elegidas**) y pulse **Guardar**.
-3. En la carpeta, pulse **Subir**.
-4. Elija los archivos, el **Tipo** y, si quiere, una fecha **Vence el (opcional)** o **Seguimiento el (opcional)**.
-5. Marque **Pedir al personal que lo lea y lo acepte** si todos deben confirmar que lo leyeron.
-6. Pulse **Subir**. El documento aparece en la carpeta con las columnas **Abierto** y **Aceptado**.
-
-[[show: #hr-documents @ Company documents > New folder | Muéstreme]]
-
-El menú **⋮** de un documento ofrece **Vista previa**, **Descargar**, **Quién lo ha leído**, **Editar detalles** y **Quitar**. Una carpeta nueva solo la ven los administradores de la agencia hasta que cambie su **Configuración de la carpeta**. Un documento que se debe aceptar espera en **Mis RR. HH.** de cada persona hasta que pulse **Leer y aceptar**.
+Los documentos de la empresa (el manual, las políticas, los procedimientos y los formularios) son una biblioteca controlada con carpetas, versiones, aprobación, fechas de revisión y confirmación de lectura. Vea [RR. HH.: documentos de la empresa (biblioteca controlada)](hr-company-documents).
 
 ## Agregar documentos al expediente de una persona
 
@@ -72,11 +63,9 @@ La pestaña **Bajas** lista a todos los que se han ido. **Descargar todos sus da
 
 ## Preguntas frecuentes y problemas
 
-??? El personal no ve un documento de la empresa. | Revise la Configuración de la carpeta: una carpeta nueva es solo para administradores de la agencia hasta que elija Todo el personal o Personas elegidas.
 ??? Un saldo dice "Not paid out". | Solo se calculan los tipos de tiempo libre marcados como pagados al salir en Tiempo libre > Tipos de permiso (por defecto, vacaciones y la bolsa de horas extra). Los demás quedan igual.
 ??? Veo Paquete de salida pero no Iniciar la salida. | Iniciar y completar una salida es solo para administradores de la agencia.
 ??? Cambiaron los datos bancarios de alguien y recibió un correo. | KiddieTrac le escribe a la persona cada vez que cambian sus datos bancarios o de transferencia, mostrando como máximo los últimos 3 dígitos, para que le avise si no fue ella.
-??? ¿Puedo quitar la carpeta? | Sí, desde Configuración de la carpeta, cuando esté vacía.
 
 ## Pantallas relacionadas
 

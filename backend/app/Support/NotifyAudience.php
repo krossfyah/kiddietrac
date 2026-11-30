@@ -80,6 +80,7 @@ final class NotifyAudience
         'hr' => 'staff',   // KiddieTrac HR phase 2: onboarding, courses, reviews, applicants (2026-11-28)
         'shift' => 'staff',   // KiddieTrac HR phase 4: your shifts added / changed / cancelled, open shifts (2026-11-27)
         'walkie_channel' => 'staff',   // someone added you to a custom walkie-talkie channel (2026-11-28, WalkieController::notifyAdded)
+        'hr_document' => 'staff', 'hr_document_read' => 'staff',   // HR company document library: approvals / reviews, and "please read" (2026-11-29)
         'hr_injury' => 'staff',   // KiddieTrac HR: a staff injury or near miss was reported, to the centre's managers (2026-11-27)
         // family: their own children and account
         'checkin' => 'family', 'checkin_reminder' => 'family', 'pickup_alarm' => 'family', 'moment' => 'family', 'photo' => 'family',
@@ -129,6 +130,7 @@ final class NotifyAudience
         'staff_shifts' => 'staff',   // HrShiftNotices + HrOpenShifts: my shifts (2026-11-27)
         'staff_walkie' => 'staff',   // "Walkie-talkie channels": added to a custom channel (2026-11-28)
         'staff_injuries' => 'staff',   // HrInjuries::notifyReported: a staff injury / near miss reported (2026-11-27)
+        'staff_documents' => 'staff',   // HrLibrary: company documents to approve, returned / published, reviews due (2026-11-29)
         'staff_submissions' => 'staff',   // StaffSubmissionsFeed: what the team submitted, in the admin bell (2026-11-26)
     ];
 

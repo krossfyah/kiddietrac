@@ -351,6 +351,8 @@ Schedule::command('hr:talent-remind')->dailyAt('07:40')->timezone('America/Toron
 Schedule::command('hr:overtime-warn')->hourlyAt(25)->withoutOverlapping(30)->onOneServer();
 // KiddieTrac HR Phase 4, batch 4 (2026-11-27): dated pay/role changes apply on their day; document expiry + follow-up reminders (from 07:00 agency time, test agencies send nothing).
 Schedule::command('hr:file-tasks')->hourlyAt(35)->withoutOverlapping(30)->onOneServer();
+// HR company document library (2026-11-29): review reminders to each document's owner (14 days before, on the day, weekly while overdue). Test agencies send nothing.
+Schedule::command('hr:library-reviews')->dailyAt('07:50')->timezone('America/Toronto')->withoutOverlapping(20)->onOneServer();
 // KiddieTrac HR Phase 4, batch 7 (2026-11-27): risk assessment + safety data sheet reviews, H&S duty certificates (bell + phone, once per step; test agencies send nothing).
 Schedule::command('hr:safety-remind')->dailyAt('07:45')->timezone('America/Toronto')->withoutOverlapping(20)->onOneServer();
 Schedule::command('payroll:tables-check')->dailyAt('08:10')->timezone('America/Toronto')->withoutOverlapping(10)->onOneServer();   // Payroll P1: next year's CRA / RQ tables loaded? (December only)

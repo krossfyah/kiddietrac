@@ -34,7 +34,7 @@ use Illuminate\Support\Facades\Schema;
  */
 final class HrTodo
 {
-    public const SECTIONS = ['onboarding', 'courses', 'reviews', 'documents', 'shifts', 'punchfix', 'hstasks', 'duties', 'availability', 'directory'];
+    public const SECTIONS = ['onboarding', 'courses', 'reviews', 'documents', 'library', 'shifts', 'punchfix', 'hstasks', 'duties', 'availability', 'directory'];
 
     public static function items(Request $request, int $aid, int $me): array
     {
@@ -75,6 +75,15 @@ final class HrTodo
                     elseif (empty($doc['read_at'])) $add('doc_read', '📂', 'Document to read', $title, null, ['section' => 'documents']);
                 }
             }
+        }
+
+        // The company document library (2026-11-29, HrLibraryController::mine): documents to read and acknowledge, versions waiting for
+        // my approval, reviews due on documents I own.
+        if ($l = self::read(fn () => app(\App\Http\Controllers\Api\HrLibraryController::class)->mine($request))) {
+            foreach ((array) ($l['to_read'] ?? []) as $x) $add('library_read', '📂', 'Document to read and acknowledge', (string) $x['title'], $x['due_on'] ?? null, ['section' => 'library']);
+            foreach ((array) ($l['to_approve'] ?? []) as $x) $add('library_approve', '📂', 'Document to approve', (string) $x['title'], null, ['hash' => 'hr-documents']);
+            foreach ((array) ($l['reviews'] ?? []) as $x) $add('library_review', '📂', ! empty($x['overdue']) ? 'Document review overdue' : 'Document review due', (string) $x['title'],
+                $x['review_on'] ?? null, ! empty($x['manage']) ? ['hash' => 'hr-documents'] : ['section' => 'library']);
         }
 
         // Forms to sign: HR letters, tax forms (TD1) and other one-off forms. A staff daily chart (reusable) is not a to-do.

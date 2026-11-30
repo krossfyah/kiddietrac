@@ -3,7 +3,7 @@ title: HR: documents, pay history and leaving
 category: Staff Management
 order: 67
 roles: agency_admin, platform_admin, centre_director
-screens: hr-people?tab=leavers, hr-documents
+screens: hr-people?tab=leavers
 ---
 # HR: documents, pay history and leaving
 
@@ -11,18 +11,9 @@ Keep the company handbook and forms, each person's papers, their pay and role ch
 
 [[open: #hr-documents | Open Documents & letters]]
 
-## Sharing a company document
+## Company documents
 
-1. Open **Human Resources > Documents & letters**. The **Company documents** tab opens first.
-2. Press **New folder**, enter the **Folder name**, choose **Who can see it** (**Agency admins only**, **Everyone on staff** or **Chosen people**) and press **Save**.
-3. In the folder, press **Upload**.
-4. Choose the files, the **Type**, and if you like an **Expires on (optional)** or **Follow up on (optional)** date.
-5. Tick **Ask staff to read and accept it** if everyone must confirm they read it.
-6. Press **Upload**. The document shows in the folder with **Opened** and **Accepted** columns.
-
-[[show: #hr-documents @ Company documents > New folder | Show me]]
-
-Open a document's **⋮** menu for **Preview**, **Download**, **Who has read it**, **Edit details** or **Remove**. A new folder is seen by agency admins only until you change **Folder settings**. A document that must be accepted waits in each person's **My HR** until they press **Read and accept**.
+Company documents (the handbook, policies, procedures and forms) are a controlled library with folders, versions, approval, review dates and read and acknowledge. See [HR: company documents (controlled library)](hr-company-documents).
 
 ## Adding documents to a person's file
 
@@ -70,17 +61,15 @@ The **Leavers** tab lists everyone who has left. **Download all their data** giv
 
 | Role | Can do |
 |---|---|
-| Agency admin | Company folders and documents, every person's documents and history, leaving, undo, rehire, data downloads. |
+| Agency admin | Every person's documents and history, leaving, undo, rehire, data downloads. |
 | Centre director | Documents and pay and role history of people at their own centres (pay only when allowed to see pay); reads the leaving pack and the ROE sheet. |
 | Staff | See documents shared with them and company documents in **My HR**. |
 
 ## FAQs and when something goes wrong
 
-??? Staff can't see a company document. | Check the folder's Folder settings: a new folder is for agency admins only until you choose Everyone on staff or Chosen people.
 ??? A balance says "Not paid out". | Only leave types marked Paid out when someone leaves in Time off > Leave types are valued (by default vacation and the Overtime bank). Others stay as they are.
 ??? I see Leaving pack but not Start leaving. | Starting and completing a leaving is for agency admins.
 ??? Someone's bank details changed and they got an email. | KiddieTrac emails the person whenever their bank or e-Transfer details change, showing at most the last 3 digits, so they can tell you if it wasn't them.
-??? Can I remove the folder? | Yes, from Folder settings, once it is empty.
 
 ## Related screens
 

@@ -2,6 +2,20 @@
     "updated": "2026-11-30",
     "entries": [
         {
+            "type": "new",
+            "date": "2026-11-30",
+            "icon": "📂",
+            "title": "Company documents library",
+            "body": "Human Resources > Documents & letters > Company documents is now a controlled library: folders, every version kept, approval before staff see a new version, an owner and review date on each document, and read and acknowledge with who has and has not read it. Staff find what they may see, and anything to read, in My HR > Company documents.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ]
+        },
+        {
             "type": "improved",
             "date": "2026-11-30",
             "icon": "🔒",

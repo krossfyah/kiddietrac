@@ -38,6 +38,9 @@ final class HrFileController extends Controller
 
     private const NOTE_TYPES = ['sick_note', 'leave_note'];
 
+    /** 2026-11-29: company folders and their documents moved into the library (App\Support\HrLibrary::migrateLegacy). */
+    private const MOVED = 'Company documents now live in the document library (HR > Documents & letters > Company documents).';
+
     // ── access ────────────────────────────────────────────────────────────────────────
 
     /** @return int[] staff and former staff this caller manages */
@@ -337,6 +340,7 @@ final class HrFileController extends Controller
     /** POST /hr/doc-folders — a new folder starts admins-only unless chosen otherwise. */
     public function createFolder(Request $request): JsonResponse
     {
+        abort(422, self::MOVED);   // the company document library (HrLibraryController, 2026-11-29) replaced these folders
         $aid = $this->hrAgency($request);
         $this->hrNeedAdmin($request);
         $row = $this->folderRow($request, $aid);
@@ -349,6 +353,7 @@ final class HrFileController extends Controller
     /** PUT /hr/doc-folders/{id} */
     public function updateFolder(Request $request, int $id): JsonResponse
     {
+        abort(422, self::MOVED);
         $aid = $this->hrAgency($request);
         $this->hrNeedAdmin($request);
         abort_unless(DB::table('hr_doc_folders')->where('id', $id)->where('agency_id', $aid)->whereNull('archived_at')->exists(), 404, 'That folder was not found.');
@@ -362,6 +367,7 @@ final class HrFileController extends Controller
     /** POST /hr/doc-folders/{id}/archive — only an empty folder. */
     public function archiveFolder(Request $request, int $id): JsonResponse
     {
+        abort(422, self::MOVED);
         $aid = $this->hrAgency($request);
         $this->hrNeedAdmin($request);
         abort_unless(DB::table('hr_doc_folders')->where('id', $id)->where('agency_id', $aid)->whereNull('archived_at')->exists(), 404, 'That folder was not found.');
@@ -375,6 +381,7 @@ final class HrFileController extends Controller
     /** POST /hr/doc-folders/{id}/documents — bulk upload into a company folder. */
     public function uploadCompany(Request $request, int $id): JsonResponse
     {
+        abort(422, self::MOVED);
         $aid = $this->hrAgency($request);
         $this->hrNeedAdmin($request);
         abort_unless(DB::table('hr_doc_folders')->where('id', $id)->where('agency_id', $aid)->whereNull('archived_at')->exists(), 404, 'That folder was not found.');

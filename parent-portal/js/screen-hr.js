@@ -132,6 +132,7 @@
     if (S.tab === 'types') return drawTypes(main);
     if (S.tab === 'settings') return drawSettings(main);
     if (window.KTHrSafety && window.KTHrSafety.has(S.tab)) return window.KTHrSafety.draw(S.tab, b);
+    if (window.KTHrLibrary && window.KTHrLibrary.has(S.tab)) return window.KTHrLibrary.draw(S.tab, b);   // the company document library (screen-hr-library.js, 2026-11-29)
     if (window.KTHrFile && window.KTHrFile.has(S.tab)) return window.KTHrFile.draw(S.tab, b);
     if (window.KTHrReports && window.KTHrReports.has(S.tab)) return window.KTHrReports.draw(S.tab, b);
     if (window.KTHrPeople && window.KTHrPeople.has(S.tab)) return window.KTHrPeople.draw(S.tab, b);   // HR Phase 4 batch 6 (screen-hr-people.js)

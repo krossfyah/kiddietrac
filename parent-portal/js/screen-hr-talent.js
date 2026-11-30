@@ -1010,7 +1010,8 @@
     b.querySelectorAll('[data-mr]').forEach(function (x) { x.addEventListener('click', function () { openReview(+x.getAttribute('data-mr'), reload); }); });
     var mg = b.querySelector('[data-mg]'); if (mg) mg.addEventListener('click', function () { openGoalsAndNotes(d.me, true, reload); });
     if (window.KTHrSafety) window.KTHrSafety.mine(b);   // Phase 3: the person's own injury reports (screen-hr-safety.js)
-    if (window.KTHrFile) window.KTHrFile.mine(b);       // Phase 4 batch 4: my documents + company documents (screen-hr-file.js)
+    if (window.KTHrFile) window.KTHrFile.mine(b);       // Phase 4 batch 4: my documents (screen-hr-file.js)
+    if (window.KTHrLibrary) window.KTHrLibrary.mine(b); // company documents: to read + acknowledge, the published ones I may see (screen-hr-library.js)
     if (window.KTHrPeople) window.KTHrPeople.mine(b);   // Phase 4 batch 6: cover while away, team directory, kudos (screen-hr-people.js)
     if (window.KTHrHs) window.KTHrHs.mine(b);           // Phase 4 batch 7: my H&S duties, H&S tasks, safety data sheets, safe work procedures (screen-hr-hs.js)
     if (window.KTHrRota) window.KTHrRota.mine(b);       // Phase 4 batch 8: shifts to accept, fix my clock-in (screen-hr-rota.js)
@@ -1038,6 +1039,7 @@
     ['✅', 'Shifts to accept', null, /^shifts to accept/i],
     ['🕒', 'Fix my clock-in', null, /^fix my clock-in/i],
     ['📂', 'My documents', null, /^my documents/i],
+    ['📚', 'Company documents', null, /^company documents/i],
     ['🧾', 'Claims', null, /claims/i],
     ['⏱️', 'Overtime', null, /^overtime/i],
     ['🎓', 'Courses', null, /^your courses/i],

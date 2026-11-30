@@ -52,7 +52,8 @@ final class HrDocs
         $ext = strtolower($f->getClientOriginalExtension() ?: ($f->extension() ?: 'bin'));
         $ext = preg_replace('/[^a-z0-9]/', '', $ext) ?: 'bin';
         $name = (string) Str::uuid() . '.' . $ext;
-        Storage::disk('public')->putFileAs(self::FOLDER . '/' . $agencyId, $f, $name);
+        // 2026-11-29: putFileAs returns false (no exception) when the folder is not writable; a row must never point at a missing file.
+        abort_if(Storage::disk('public')->putFileAs(self::FOLDER . '/' . $agencyId, $f, $name) === false, 503, 'The file could not be saved. Please try again in a moment.');
         $orig = mb_substr(preg_replace('/[^\pL\pN ._()-]+/u', '', (string) $f->getClientOriginalName()) ?: ('document.' . $ext), 0, 170);
 
         return ['file_path' => '/storage/' . self::FOLDER . '/' . $agencyId . '/' . $name, 'file_name' => $orig,

@@ -58,6 +58,7 @@ final class Notify
         'drill_recorded' => 'safety', 'drill_scheduled' => 'safety', 'drill_missed' => 'safety', 'fire_plan' => 'safety', 'running_late' => 'safety',
         'checkin' => 'checkin', 'checkin_reminder' => 'checkin', 'pickup_alarm' => 'checkin', 'attendance' => 'checkin', 'transfer' => 'checkin',
         'clock' => 'staff', 'clock_reminder' => 'staff', 'break_overrun' => 'staff', 'time_off' => 'staff', 'time_off_reminder' => 'staff',
+        'hr_document' => 'staff', 'hr_document_read' => 'staff',   // HR company document library (2026-11-29)
         'schedule' => 'staff', 'shift' => 'staff', 'walkie_channel' => 'staff', 'award' => 'staff', 'educator_reward' => 'staff', 'bio_reminder' => 'staff',
         'portal_tip' => 'staff', 'staff_notify_setup' => 'staff', 'records_reminder' => 'staff', 'records_escalated' => 'staff', 'task_assigned' => 'staff', 'compliance' => 'staff',
         'report_card_request' => 'staff', 'report_card_reminder' => 'staff', 'report_card' => 'forms',

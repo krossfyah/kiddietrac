@@ -75,6 +75,9 @@ final class StaffNotifyPrefs
         // KiddieTrac HR (2026-11-27, HrInjuries::notifyReported): a staff injury or near miss was reported at your centres.
         'staff_injuries' => ['Staff injuries', 'When a staff member reports a workplace injury or a near miss at your centres (KiddieTrac HR). Health details are never in the notice.',
             ['hr_injury'], ['push', 'email'], self::MGMT],
+        // HR company document library (2026-11-29, App\Support\HrLibrary): approvals, returns, reviews due. "Please read" requests (hr_document_read) always reach you.
+        'staff_documents' => ['Company documents', 'Company documents waiting for your approval, a version you sent coming back or being published, and reviews due on documents you own (KiddieTrac HR). Documents you are asked to read always reach you.',
+            ['hr_document'], ['push', 'email'], ['agency_admin', 'centre_director', 'educator', 'home_visitor', 'platform_admin']],
         // Feed only (StaffSubmissionsFeed, 2026-11-26): no bell type of its own; the switch hides these items from the bell.
         'staff_submissions' => ['Staff submissions', 'In the bell: drills, hazards, medication doses, field trips, report cards sent for approval, shared notes, signed forms, policies acknowledged, certificates uploaded and HR tasks your team completes.',
             [], ['push'], self::MGMT],

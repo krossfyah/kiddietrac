@@ -47,7 +47,7 @@ final class FileRefs
     private const SEED_COLUMNS = ['photos.url', 'photos.thumbnail_url', 'menu_items.image_url', 'documents.file_url', 'documents.signature_url',
         'managed_form_signoffs.filled_file_url', 'managed_form_signoffs.countersigned_file_url', 'managed_form_signoffs.countersign_reviewed_url',
         'signed_documents.signature_data', 'immunizations.proof_document_url', 'users.photo_url', 'managed_forms.file_url', 'videos.url',
-        'videos.thumbnail_url', 'children.photo_url', 'hr_documents.file_path', 'lesson_plans.plan_data', 'lesson_plans.image_url',
+        'videos.thumbnail_url', 'children.photo_url', 'hr_documents.file_path', 'hr_library_versions.file_path', 'lesson_plans.plan_data', 'lesson_plans.image_url',
         'hr_chemicals.sds_path', 'tasks.evidence_path', 'inspection_checklist_items.evidence_url', 'menu_templates.items', 'hr_risk_assessments.items'];
 
     public const COLUMNS_CACHE = 'kt.filerefs.columns';

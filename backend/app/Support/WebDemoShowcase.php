@@ -1341,15 +1341,42 @@ final class WebDemoShowcase
                 'file_mime' => 'application/pdf', 'file_size' => 900, 'uploaded_by_id' => $by, 'created_at' => $now, 'updated_at' => $now]);
         };
         $d = fn (int $days) => $this->today->copy()->addDays($days)->toDateString();
-        // Company documents: the handbook for everyone (read + accept), payroll forms for admins only.
-        $hb = $this->add('hr_doc_folders', ['agency_id' => $agencyId, 'name' => 'Staff handbook', 'visibility' => 'everyone', 'created_by_id' => $by, 'created_at' => $now, 'updated_at' => $now]);
-        $pf = $this->add('hr_doc_folders', ['agency_id' => $agencyId, 'name' => 'Payroll forms', 'visibility' => 'admins', 'created_by_id' => $by, 'created_at' => $now, 'updated_at' => $now]);
-        $h1 = $doc(['folder_id' => $hb, 'doc_type' => 'handbook', 'title' => 'Starlight staff handbook 2026', 'requires_accept' => 1, 'follow_up_on' => $d(7), 'follow_up_note' => 'Annual handbook review with the directors']);
-        $doc(['folder_id' => $hb, 'doc_type' => 'policy', 'title' => 'Sleep room and safe sleep procedure', 'requires_accept' => 1]);
-        $doc(['folder_id' => $pf, 'doc_type' => 'tax', 'title' => 'TD1 personal tax credits form (blank)']);
-        foreach (['Sofia' => [true, true], 'Lucas' => [true, false], 'Marcus' => [true, true]] as $who => [$read, $acc]) {
-            if (empty($byName[$who])) continue;
-            $this->add('hr_document_receipts', ['document_id' => $h1, 'user_id' => $byName[$who], 'read_at' => $read ? $this->at(-4, 10, 5) : null, 'accepted_at' => $acc ? $this->at(-4, 10, 9) : null]);
+        // Company documents (the library, App\Support\HrLibrary, 2026-11-29): a staff handbook folder for everyone (the handbook
+        // published and asked of three people: two acknowledged, one opened it only), payroll forms for managers only.
+        if (\Illuminate\Support\Facades\Schema::hasTable('hr_library_docs')) {
+            // Rows the one-off move from the old folders made are not in this ledger: clear them so the demo never doubles up.
+            $mig = DB::table('hr_library_docs')->where('agency_id', $agencyId)->whereNotNull('legacy_document_id')->pluck('id')->all();
+            if ($mig) {
+                DB::table('hr_library_acks')->whereIn('document_id', $mig)->delete();
+                DB::table('hr_library_versions')->whereIn('document_id', $mig)->delete();
+                DB::table('hr_library_alerts')->whereIn('document_id', $mig)->delete();
+                DB::table('hr_library_docs')->whereIn('id', $mig)->delete();
+            }
+            DB::table('hr_library_folders')->where('agency_id', $agencyId)->whereNotNull('legacy_folder_id')
+                ->whereNotExists(fn ($x) => $x->from('hr_library_docs as ld')->whereColumn('ld.folder_id', 'hr_library_folders.id'))->delete();
+            $hb = $this->add('hr_library_folders', ['agency_id' => $agencyId, 'name' => 'Staff handbook', 'access_mode' => 'all', 'created_by_id' => $by, 'created_at' => $now, 'updated_at' => $now]);
+            $pf = $this->add('hr_library_folders', ['agency_id' => $agencyId, 'name' => 'Payroll forms', 'access_mode' => 'managers', 'created_by_id' => $by, 'created_at' => $now, 'updated_at' => $now]);
+            $lib = function (int $folder, string $title, string $cat, ?string $review, string $tags) use ($agencyId, $by, $now, $pdf): array {
+                $slug = strtolower(preg_replace('/[^A-Za-z0-9]+/', '-', $title));
+                $id = $this->add('hr_library_docs', ['agency_id' => $agencyId, 'doc_no' => \App\Support\HrLibrary::nextNo($agencyId), 'folder_id' => $folder, 'title' => $title,
+                    'category' => $cat, 'tags' => $tags, 'owner_user_id' => $by ?: null, 'review_on' => $review, 'review_every_months' => 12, 'status' => 'published', 'access_mode' => 'inherit',
+                    'created_by_id' => $by ?: null, 'created_at' => $now, 'updated_at' => $now]);
+                $vid = $this->add('hr_library_versions', ['document_id' => $id, 'agency_id' => $agencyId, 'version_no' => 1, 'file_path' => $pdf($slug, $title),
+                    'file_name' => $title . '.pdf', 'file_mime' => 'application/pdf', 'file_size' => 900, 'change_note' => 'First version', 'status' => 'published',
+                    'uploaded_by_id' => $by ?: null, 'submitted_at' => $now, 'submitted_by_id' => $by ?: null, 'approved_at' => $now, 'approved_by_id' => $by ?: null,
+                    'published_at' => $now, 'created_at' => $now, 'updated_at' => $now]);
+                DB::table('hr_library_docs')->where('id', $id)->update(['published_version_id' => $vid, 'latest_version_id' => $vid]);
+
+                return [$id, $vid];
+            };
+            [$h1, $h1v] = $lib($hb, 'Starlight staff handbook 2026', 'Handbook', $d(7), 'handbook, conduct');
+            $lib($hb, 'Sleep room and safe sleep procedure', 'Procedure', $d(120), 'sleep, safety');
+            $lib($pf, 'TD1 personal tax credits form (blank)', 'Form', null, 'tax, payroll');
+            foreach (['Sofia' => [true, true], 'Lucas' => [true, false], 'Marcus' => [true, true]] as $who => [$read, $acc]) {
+                if (empty($byName[$who])) continue;
+                $this->add('hr_library_acks', ['agency_id' => $agencyId, 'document_id' => $h1, 'version_id' => $h1v, 'user_id' => $byName[$who], 'requested_by_id' => $by ?: null,
+                    'requested_at' => $this->at(-5, 9, 0), 'read_at' => $read ? $this->at(-4, 10, 5) : null, 'acknowledged_at' => $acc ? $this->at(-4, 10, 9) : null]);
+            }
         }
         // On people's files.
         if (! empty($byName['Marcus'])) {

@@ -7,18 +7,9 @@ Gardez au même endroit le guide de l'employé et les formulaires de l'entrepris
 
 [[open: #hr-documents | Ouvrir Documents et lettres]]
 
-## Partager un document de l'entreprise
+## Documents de l'entreprise
 
-1. Ouvrez **Ressources humaines > Documents et lettres**. L'onglet **Documents de l'entreprise** s'ouvre en premier.
-2. Appuyez sur **Nouveau dossier**, entrez le **Nom du dossier**, choisissez **Qui peut le voir** (**Administrateurs de l’agence seulement**, **Tout le personnel** ou **Personnes choisies**) et appuyez sur **Enregistrer**.
-3. Dans le dossier, appuyez sur **Téléverser**.
-4. Choisissez les fichiers, le **Type** et, si vous voulez, une date **Expire le (facultatif)** ou **Suivi le (facultatif)**.
-5. Cochez **Demander au personnel de le lire et de l’accepter** si tout le monde doit confirmer l'avoir lu.
-6. Appuyez sur **Téléverser**. Le document paraît dans le dossier avec les colonnes **Ouvert** et **Accepté**.
-
-[[show: #hr-documents @ Company documents > New folder | Montrez-moi]]
-
-Le menu **⋮** d'un document offre **Aperçu**, **Télécharger**, **Qui l’a lu**, **Modifier les détails** et **Supprimer**. Un nouveau dossier n'est visible que par les administrateurs de l'agence tant que vous ne changez pas ses **Paramètres du dossier**. Un document à accepter attend dans **Mes RH** de chaque personne jusqu'à ce qu'elle appuie sur **Lire et accepter**.
+Les documents de l'entreprise (le manuel, les politiques, les procédures et les formulaires) forment une bibliothèque contrôlée avec dossiers, versions, approbation, dates de révision et confirmation de lecture. Voir [RH : documents de l’entreprise (bibliothèque contrôlée)](hr-company-documents).
 
 ## Ajouter des documents au dossier d'une personne
 
@@ -72,11 +63,9 @@ L'onglet **Départs** liste toutes les personnes qui ont quitté. **Télécharge
 
 ## Questions fréquentes et dépannage
 
-??? Le personnel ne voit pas un document de l'entreprise. | Vérifiez les Paramètres du dossier : un nouveau dossier est réservé aux administrateurs de l'agence tant que vous ne choisissez pas Tout le personnel ou Personnes choisies.
 ??? Un solde indique « Not paid out ». | Seuls les types de congé marqués comme payés au départ dans Congés > Types de congé sont calculés (par défaut, les vacances et la banque d'heures supplémentaires). Les autres restent tels quels.
 ??? Je vois Dossier de départ mais pas Commencer le départ. | Commencer et terminer un départ est réservé aux administrateurs de l'agence.
 ??? Les coordonnées bancaires d'une personne ont changé et elle a reçu un courriel. | KiddieTrac envoie un courriel à la personne chaque fois que ses coordonnées bancaires ou de virement Interac changent, avec au plus les 3 derniers chiffres, pour qu'elle vous avise si ce n'était pas elle.
-??? Puis-je supprimer le dossier? | Oui, dans Paramètres du dossier, une fois qu'il est vide.
 
 ## Écrans liés
 

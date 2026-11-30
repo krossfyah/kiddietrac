@@ -2808,6 +2808,34 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
         Route::get ('/hr/people/{id}/roe',               [\App\Http\Controllers\Api\HrFileController::class, 'roe'])->whereNumber('id');
         Route::get ('/hr/people/{id}/export',            [\App\Http\Controllers\Api\HrFileController::class, 'export'])->whereNumber('id')->middleware('throttle:10,1,hrexport');
     });
+    // HR company document library (2026-11-29, App\Support\HrLibrary): folders, versions, approval, reviews, read & acknowledge,
+    // access per folder / document. Any staff role reaches HrLibraryController; it decides (managers / access / owner), failing closed.
+    Route::middleware('role:educator,home_visitor,centre_director,agency_admin,platform_admin')->group(function () {
+        $L = \App\Http\Controllers\Api\HrLibraryController::class;
+        Route::get ('/hr/library',                          [$L, 'index']);
+        Route::get ('/hr/library/mine',                     [$L, 'mine']);
+        Route::post('/hr/library',                          [$L, 'store'])->middleware('throttle:30,1,hrlibup');
+        Route::post('/hr/library/folders',                  [$L, 'createFolder']);
+        Route::put ('/hr/library/folders/{id}',             [$L, 'updateFolder'])->whereNumber('id');
+        Route::post('/hr/library/folders/{id}/move',        [$L, 'moveFolder'])->whereNumber('id');
+        Route::post('/hr/library/folders/{id}/delete',      [$L, 'deleteFolder'])->whereNumber('id');
+        Route::get ('/hr/library/versions/{id}/open',       [$L, 'open'])->whereNumber('id')->middleware('throttle:120,1,hrlibopen');
+        Route::post('/hr/library/versions/{id}/restore',    [$L, 'restore'])->whereNumber('id');
+        Route::post('/hr/library/versions/{id}/submit',     [$L, 'submit'])->whereNumber('id');
+        Route::post('/hr/library/versions/{id}/approve',    [$L, 'approve'])->whereNumber('id');
+        Route::post('/hr/library/versions/{id}/return',     [$L, 'returnVersion'])->whereNumber('id');
+        Route::get ('/hr/library/{id}',                     [$L, 'show'])->whereNumber('id');
+        Route::put ('/hr/library/{id}',                     [$L, 'update'])->whereNumber('id');
+        Route::post('/hr/library/{id}/versions',            [$L, 'upload'])->whereNumber('id')->middleware('throttle:30,1,hrlibup');
+        Route::post('/hr/library/{id}/archive',             [$L, 'archive'])->whereNumber('id');
+        Route::post('/hr/library/{id}/unarchive',           [$L, 'unarchive'])->whereNumber('id');
+        Route::post('/hr/library/{id}/move',                [$L, 'move'])->whereNumber('id');
+        Route::post('/hr/library/{id}/reviewed',            [$L, 'reviewed'])->whereNumber('id');
+        Route::post('/hr/library/{id}/send',                [$L, 'send'])->whereNumber('id')->middleware('throttle:20,1,hrlibsend');
+        Route::get ('/hr/library/{id}/acks',                [$L, 'acks'])->whereNumber('id');
+        Route::post('/hr/library/{id}/remind',              [$L, 'remind'])->whereNumber('id')->middleware('throttle:20,1,hrlibsend');
+        Route::post('/hr/library/{id}/acknowledge',         [$L, 'acknowledge'])->whereNumber('id');
+    });
     Route::middleware('role:centre_director,agency_admin,platform_admin')->group(function () {
         Route::get   ('/hr/setup',                          [\App\Http\Controllers\Api\HrController::class, 'setup']);
         // HR Phase 4, batch 5 (2026-11-27): Dashboard (setup checklist, probation, missing info, sign-ins), the Reports pack, probation (App\Support\HrReports).

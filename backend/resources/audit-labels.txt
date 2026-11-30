@@ -1441,6 +1441,24 @@ post hr/doc-folders | Created a company document folder
 put hr/doc-folders/{id} | Updated a company document folder
 post hr/doc-folders/{id}/archive | Removed a company document folder
 post hr/doc-folders/{id}/documents | Uploaded company HR documents
+post hr/library | Added a company document (first version, a draft)
+put hr/library/{id} | Updated a company document's details or who can see it
+post hr/library/{id}/versions | Uploaded a new version of a company document
+post hr/library/versions/{id}/restore | Restored an earlier version of a company document as a new version
+post hr/library/versions/{id}/submit | Sent a company document for approval
+post hr/library/versions/{id}/approve | Approved and published a company document
+post hr/library/versions/{id}/return | Returned a company document with a reason
+post hr/library/{id}/archive | Archived a company document
+post hr/library/{id}/unarchive | Restored an archived company document
+post hr/library/{id}/move | Moved a company document to another folder
+post hr/library/{id}/reviewed | Marked a company document reviewed
+post hr/library/{id}/send | Asked staff to read and acknowledge a company document
+post hr/library/{id}/remind | Reminded staff to read a company document
+post hr/library/{id}/acknowledge | Acknowledged reading a company document
+post hr/library/folders | Created a company document folder
+put hr/library/folders/{id} | Renamed a company document folder or changed who can see it
+post hr/library/folders/{id}/move | Moved a company document folder
+post hr/library/folders/{id}/delete | Deleted an empty company document folder
 post hr/people/{id}/changes | Made or scheduled a pay or role change
 post hr/pay-changes/{id}/cancel | Cancelled a scheduled pay or role change
 post hr/people/{id}/leaving | Saved an employee's leaving details
