@@ -3,7 +3,7 @@ title: HR: absence report, lateness, absence score and leave clashes
 category: Staff Management
 order: 68
 roles: agency_admin, platform_admin, centre_director
-screens: timesheets?tab=absence, hr-timesheets?tab=absence, hr-absence
+screens: timesheets?tab=absence
 ---
 # HR: absence report, lateness, absence score and leave clashes
 
