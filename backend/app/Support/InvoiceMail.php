@@ -38,6 +38,9 @@ final class InvoiceMail
             'receipt' => ['PAYMENT RECEIVED', '#4ADE80', 'Payment receipt'],
             'refund' => ['REFUND', '#5EEAD4', 'Refund'],
             'failed' => ['NOT PAID', '#F87171', 'Payment unsuccessful'],
+            // hdr1201: payslip emails wear the same header (PayslipNotices) - the period in the pill, never the pay.
+            'payslip' => ['PAYSLIP READY', '#4ADE80', 'Payslip'],
+            'payslip_updated' => ['PAYSLIP UPDATED', '#FBBF24', 'Payslip'],
             default => ['NEW INVOICE', '#5EEAD4', 'Invoice'],
         };
         return ['chip' => $chip, 'chip_col' => $col, 'doc_title' => $doc, 'number' => $number, 'amount' => $amount,

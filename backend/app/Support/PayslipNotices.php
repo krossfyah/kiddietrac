@@ -84,8 +84,22 @@ final class PayslipNotices
         $cut = $since ?: self::since();
         if (! $cut && ! $docIds) return $out;
 
-        $q = DB::table('payroll_documents')->where('kind', 'payslip')->where('status', '!=', 'void')->whereNotNull('user_id');
-        if ($docIds) $q->whereIn('id', $docIds); else $q->where('created_at', '>=', $cut);
+        /* FROM A SOURCE SYSTEM (rel1201, 2026-12-01, Anthony: "kiddietrac to send out the payroll emails and no more emails
+           from ilearn on payroll"). An iLearn payslip is emailed when iLearn's staff press Send there (released_at, stamped by
+           IntegrationController::upsertPayroll) - not the moment the pay period first syncs, which can be a draft - and also
+           when the payee has no account here: then to the payee address iLearn sends (the one it emailed itself), with
+           iLearn's own PDF (its password is the payee's date of birth, which only iLearn holds). Ours, unchanged: on arrival,
+           to the account. */
+        $rel = \Illuminate\Support\Facades\Schema::hasColumn('payroll_documents', 'released_at');
+        $q = DB::table('payroll_documents')->where('kind', 'payslip')->where('status', '!=', 'void')
+            ->where(fn ($w) => $w->whereNotNull('user_id')->orWhere(fn ($x) => $x->whereNotNull('external_source')
+                ->whereNotNull('payee_email')->where('payee_email', '!=', '')));
+        if ($docIds) {
+            $q->whereIn('id', $docIds);
+        } else {
+            $q->where(fn ($w) => $w->where(fn ($n) => $n->whereNull('external_source')->where('created_at', '>=', $cut))
+                ->orWhere(fn ($e) => $rel ? $e->whereNotNull('external_source')->whereNotNull('released_at') : $e->whereRaw('1 = 0')));
+        }
         if ($agencyId) $q->where('agency_id', $agencyId);
         $docs = $q->orderBy('id')->limit(500)->get();
 
@@ -154,8 +168,9 @@ final class PayslipNotices
     public static function send(object $doc, array $cfg, string $kind = 'new', string $key = 'new', ?string $to = null, bool $test = false): string
     {
         $aid = (int) $doc->agency_id;
-        $user = DB::table('users')->where('id', $doc->user_id)->first(['id', 'first_name', 'last_name', 'email']);
-        $recipient = $to ?: (string) ($user->email ?? '');
+        $user = $doc->user_id ? DB::table('users')->where('id', $doc->user_id)->first(['id', 'first_name', 'last_name', 'email']) : null;
+        // No account here (rel1201): the payee address the source system sent - the one it emailed this payslip to itself.
+        $recipient = $to ?: (string) ($doc->user_id ? ($user->email ?? '') : ($doc->payee_email ?? ''));
         $who = trim(($user->first_name ?? '') . ' ' . ($user->last_name ?? '')) ?: (string) $doc->payee_name;
         $period = self::period($doc);
         $record = function (string $status, ?string $reason = null) use ($doc, $kind, $key, $recipient, $test) {
@@ -178,7 +193,19 @@ final class PayslipNotices
         // The payslip itself, through the same method every portal screen uses (iLearn's own PDF when it sent one).
         $pdf = null;
         // Payroll engine payslips (P2): the notice says who and when, never what - no amounts and no attachment.
-        if ($cfg['email_attach_pdf'] && ($doc->source ?? '') !== 'engine') {
+        if ($cfg['email_attach_pdf'] && ! $doc->user_id && ! empty($doc->pdf_url)) {
+            /* rel1201: no account - the source system's own PDF, locked with the payee's date of birth as its hint says.
+               Not there right now: nothing sent and nothing recorded, so the next pass tries again. */
+            try {
+                $res = \Illuminate\Support\Facades\Http::timeout(20)->withOptions(['curl' => [CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4]])
+                    ->get((string) $doc->pdf_url);
+                $bytes = $res->successful() ? (string) $res->body() : '';
+                if (str_starts_with($bytes, '%PDF')) $pdf = $bytes;
+            } catch (Throwable $e) {
+                report($e);
+            }
+            if ($pdf === null && ! $test) return 'waiting';
+        } elseif ($cfg['email_attach_pdf'] && ($doc->source ?? '') !== 'engine') {
             try {
                 $req = Request::create('/', 'GET');
                 $u = \App\Models\User::find((int) $doc->user_id);
@@ -267,6 +294,8 @@ final class PayslipNotices
         }
         if ($engine) {
             [$link, $where, $button] = ['https://app.kiddietrac.com/dashboard.html#my-hr', 'My HR &rarr; My payslips', 'Open my payslip'];
+        } elseif (empty($doc->user_id)) {
+            [$link, $where, $button] = [null, null, null];   // rel1201: no account here - nothing to sign in to
         } else {
             $role = Payroll::primaryRole((int) $doc->user_id);
             [$link, $where, $button] = ['https://app.kiddietrac.com/dashboard.html#' . ($role === 'home_visitor' ? 'my-pay' : 'my-hours'), 'My pay &rarr; Payslips', 'View in the app'];
@@ -280,8 +309,10 @@ final class PayslipNotices
         $body = '<p style="margin:0 0 8px;">Hi ' . ($first !== '' ? e($first) : 'there') . ',</p>'
             . '<p style="margin:0;">' . $lead . '</p>'
             . ($note !== '' ? '<p style="margin:12px 0 0;">' . nl2br(e($note)) . '</p>' : '')
-            . '<p style="margin:12px 0 14px;">For your privacy the amounts are not in this email. Open the PDF, or sign in, to see your pay, every deduction and your year to date.</p>'
-            . InvoiceMail::payButton($aid, $link, $button);
+            . ($link !== null
+                ? '<p style="margin:12px 0 14px;">For your privacy the amounts are not in this email. Open the PDF, or sign in, to see your pay, every deduction and your year to date.</p>'
+                    . InvoiceMail::payButton($aid, $link, $button)
+                : '<p style="margin:12px 0 14px;">For your privacy the amounts are not in this email. Open the PDF to see your pay and every deduction.</p>');
         if ($attached) {
             $hint = trim((string) ($doc->pdf_password_hint ?? '')) ?: Payroll\PayslipLock::forDoc($doc)['hint'];
             $body .= EmailTemplate::calloutBox('<strong>The PDF is password protected.</strong> ' . e($hint)
@@ -291,14 +322,22 @@ final class PayslipNotices
             $body .= '<p style="margin:12px 0 0;font-size:13px;color:#92400E;">The PDF could not be attached &mdash; open the app to view or download it.</p>';
         }
         // The footer says this inbox is not read, so "reply to the office" sent questions nowhere.
-        $body .= '<p class="kt-muted" style="font-size:12.5px;color:#64748B;margin:16px 0 0;">Your payslips are always in the app under <strong>' . $where
-            . '</strong>. Questions about your pay? Contact the office.</p>';
+        $body .= '<p class="kt-muted" style="font-size:12.5px;color:#64748B;margin:16px 0 0;">'
+            . ($where !== null ? 'Your payslips are always in the app under <strong>' . $where . '</strong>. ' : '')
+            . 'Questions about your pay? Contact the office.</p>';
 
         $html = EmailTemplate::wrap($aid, $body, [
             'eyebrow' => 'PAYSLIP',
             'title' => $kind === 'updated' ? 'Payslip updated' : 'Payslip ready',
             'subtitle' => $agencyName,
             'preheader' => ($kind === 'updated' ? 'An updated payslip' : 'Your payslip') . ' for ' . $period . ' is ready.',
+            /* THE INVOICE HEADER (hdr1201, 2026-12-01, Anthony: "the payslip email needs to use the header like we have it
+               for the invoice email"). The agency's logo and name on the gradient band, the chip, "Payslip", and the pay
+               period in the pill - the amounts stay out of the email, as the body says. */
+            'invoice_hero' => array_merge(InvoiceMail::hero($kind === 'updated' ? 'payslip_updated' : 'payslip', '', $period,
+                $payDay ? (($engine || ! empty($doc->paid_at)) ? 'pay date ' : 'issued ') . $payDay->format('M j, Y')
+                    : ($attached ? 'password-protected PDF attached' : 'pay period'),
+                null), ['label' => 'PAYROLL']),
         ]);
         $subject = ($kind === 'updated' ? 'Updated payslip' : 'Your payslip') . ' for ' . $period . ' — ' . $agencyName;
 

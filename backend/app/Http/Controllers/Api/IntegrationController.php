@@ -1379,6 +1379,8 @@ class IntegrationController extends Controller
             'pdf_url'           => 'nullable|url|max:500',
             // The FORMAT of the password, never the password itself.
             'pdf_password_hint' => 'nullable|string|max:200',
+            // rel1201: the source pressed Send - KiddieTrac emails this payslip now (PayslipNotices).
+            'released'          => 'nullable|boolean',
         ]);
         $source = $this->source($request);
         $key = $source . ':' . $data['kind'] . ':' . $data['external_id'];
@@ -1537,6 +1539,12 @@ class IntegrationController extends Controller
         ];
 
         $existing = DB::table('payroll_documents')->where('external_key', $key)->first(['id', 'agency_id', 'user_id', 'staff_group', 'role_label']);
+        /* RELEASED (rel1201). Stamped once, here, in our own clock, the first time the source says it was sent - never
+           moved or cleared by a later push, so a payslip is emailed once. */
+        if (! empty($data['released']) && \Illuminate\Support\Facades\Schema::hasColumn('payroll_documents', 'released_at')) {
+            $was = $existing ? DB::table('payroll_documents')->where('id', $existing->id)->value('released_at') : null;
+            if (! $was) $row['released_at'] = now();
+        }
         if ($existing) {
             // Never let a re-push move a document between agencies.
             abort_unless((int) $existing->agency_id === $agencyId, 422, 'That document belongs to another agency.');
