@@ -52,41 +52,16 @@ class AppServiceProvider extends ServiceProvider
                 return false;
             }
             try {
-                if (str_contains((string) $token->name, '; wv)')) {
-                    return true;                                    // the Android app
-                }
-                $uid = (int) $token->tokenable_id;
-                /* Which session rule applies: parents (30 min idle, 12 h at most), and
-                   since 2026-10-21 Resellers (30 min idle). Staff and platform admins: none. */
-                $rule = \Illuminate\Support\Facades\Cache::remember('kt-session-rule:' . $uid, 300, function () use ($uid) {
-                    $roles = DB::table('role_assignments')->where('user_id', $uid)->where('active', 1)
-                        ->pluck('role')->unique()->values()->all();
-                    if ($roles === ['guardian']) {
-                        return 'parent';
-                    }
-                    return in_array('reseller_admin', $roles, true) && ! in_array('platform_admin', $roles, true) ? 'reseller' : 'none';
-                });
-                if ($rule === 'none') {
-                    return true;
-                }
-                $reason = null;
-                if ($rule === 'parent' && $token->created_at && $token->created_at->lt(now()->subHours(12))) {
-                    $reason = 'absolute';
-                } elseif (($token->last_used_at ?? $token->created_at) && ($token->last_used_at ?? $token->created_at)->lt(now()->subMinutes(30))) {
-                    $reason = 'idle';
-                }
+                /* ONE RULE FOR EVERY SIGN-IN, decided here (2026-12-01, App\Support\SessionRule): educators and home
+                   visitors 9 hours from sign-in; everyone else 30 minutes without use and 12 hours at most;
+                   integration tokens none. Idle is measured from real use the device reports, not from polling.
+                   The phone apps keep their fingerprint/PIN lock for idle; the sign-in limit applies to them too
+                   (until now the Android app was exempt from everything and staff from all of it). */
+                $reason = \App\Support\SessionRule::expiredReason($token);
                 if ($reason === null) {
                     return true;
                 }
-                $token->delete();
-                \App\Support\Audit::write([
-                    'user_id' => $uid,
-                    'agency_id' => DB::table('role_assignments')->where('user_id', $uid)->where('active', 1)->value('agency_id'),
-                    'action' => 'session.expired',
-                    'payload' => json_encode(['reason' => $reason, 'signed_in' => (string) $token->created_at,
-                        'last_used' => (string) $token->last_used_at, 'device' => mb_substr((string) $token->name, 0, 100)]),
-                    'user_agent' => mb_substr((string) request()->userAgent(), 0, 255),
-                ]);
+                \App\Support\SessionRule::end($token, $reason);
 
                 return false;
             } catch (\Throwable $e) {

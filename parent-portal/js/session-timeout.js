@@ -24,9 +24,16 @@
 (function (window) {
   'use strict';
 
-  /* What floor staff get, and the least they may ever get. */
-  var FLOOR_SESSION_MS = 16 * 60 * 60 * 1000;   // 16h
-  var FLOOR_MIN_MS = 12 * 60 * 60 * 1000;       // never below a 12h shift
+  /* THE SERVER DECIDES (2026-12-01, App\Support\SessionRule; Anthony: the server, so timeouts "actually occur
+     consistently"). Educators and home visitors: signed out 9 hours after signing in, no idle limit. Everyone else:
+     30 minutes without use, 12 hours at most. Integration: none. This file only SHOWS it: it asks GET /auth/session
+     for the seconds left (never a clock time - a phone's clock may be wrong), reports real taps and keys
+     (POST /auth/heartbeat, once a minute at most) so polling never counts as use, and never stretches a sign-in. The
+     old 16-hour floor-staff session and its 12-hour minimum are replaced by Anthony's 9 hours from sign-in. Per-device
+     overrides (kt_session_*_ms) no longer apply: the server's limit would end the sign-in anyway. */
+  var FLOOR_ABS_MS = 9 * 60 * 60 * 1000;
+  var NO_LIMIT = 1e15;
+  var SRV = null;            // { kind, idleMs, absAt, serverIdle, at } from GET /auth/session
 
   var DEFAULTS = {
     idleMs: 30 * 60 * 1000,
@@ -123,26 +130,14 @@
   }
 
   function getConfig() {
-    /* Floor staff use the app as an all-day tool — a 30-minute idle logout mid-shift is
-       wrong for them (a phone in a pocket through nap time should not sign anyone out).
-       Keep them in through the day; the absolute cap still ends the session overnight.
-       Admins and directors keep the tighter compliance idle. A per-device override
-       always wins.
-
-       FLOOR_MIN_MS is a floor, not a default: whatever else changes here, somebody
-       working a shift is guaranteed a session longer than the shift. (Anthony asked for
-       at least 12 hours, 2026-09-08.) */
-    var floorStaff = isFloorStaff();
-    var idleDefault = floorStaff ? FLOOR_SESSION_MS : DEFAULTS.idleMs;
-    var absDefault = floorStaff ? FLOOR_SESSION_MS : DEFAULTS.absoluteMs;
-    var idle = readOverride('kt_session_idle_ms', idleDefault);
-    var abs = readOverride('kt_session_abs_ms', absDefault);
-    if (floorStaff) {
-      // A per-device override must not be able to cut a shift short either.
-      if (idle < FLOOR_MIN_MS) { idle = FLOOR_MIN_MS; }
-      if (abs < FLOOR_MIN_MS) { abs = FLOOR_MIN_MS; }
-    }
+    /* The limits are the server's (GET /auth/session, App\Support\SessionRule); until it has answered, the same rule
+       is guessed from the roles on this device: floor staff 9 h from sign-in and no idle limit, everyone else
+       30 min idle / 12 h. */
+    var kind = SRV ? SRV.kind : (isFloorStaff() ? 'floor' : 'standard');
+    var idle = kind === 'standard' ? ((SRV && SRV.idleMs) || DEFAULTS.idleMs) : NO_LIMIT;
+    var abs = kind === 'floor' ? FLOOR_ABS_MS : (kind === 'none' ? NO_LIMIT : DEFAULTS.absoluteMs);
     return {
+      kind: kind,
       idleMs: idle,
       absoluteMs: abs,
       warnMs: DEFAULTS.warnMs,
@@ -162,7 +157,48 @@
     var now = Date.now();
     try { sessionStorage.setItem('kt_last_activity', String(now)); } catch (e) {}
     persist(P_ACT, now);
-    hideWarningModal();
+    if (warnMode !== 'absolute') hideWarningModal();   // "Stay signed in" cannot stretch the sign-in limit
+    beat(now);
+  }
+
+  function bearer() { try { return sessionStorage.getItem('kt_token') || localStorage.getItem('kt_token') || ''; } catch (e) { return ''; } }
+  function apiBase() { return (window.KT && window.KT.API_BASE) || 'https://api.kiddietrac.com/api/v1'; }
+  /* A person is here: tell the server, at most once a minute, so its idle clock follows people, not polls. */
+  var lastBeat = 0;
+  function beat(now) {
+    if (now - lastBeat < 60000) return;
+    var t = bearer(); if (!t) return;
+    lastBeat = now;
+    try {
+      fetch(apiBase() + '/auth/heartbeat', { method: 'POST', keepalive: true,
+        headers: { 'Authorization': 'Bearer ' + t, 'Accept': 'application/json' } }).catch(function () {});
+    } catch (e) {}
+  }
+  /* What the server says is left. Idle across tabs and devices: the server's idle clock includes activity in another
+     tab on the same sign-in, so a quiet tab moves its own clock up instead of signing everyone out. */
+  var syncing = false;
+  function syncServer(then) {
+    var t = bearer(); if (!t || syncing) return;
+    syncing = true;
+    fetch(apiBase() + '/auth/session', { headers: { 'Authorization': 'Bearer ' + t, 'Accept': 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.kind) return;
+        var now = Date.now();
+        SRV = { kind: j.kind, idleMs: j.idle_limit ? j.idle_limit * 1000 : null,
+          absAt: j.absolute_left != null ? now + j.absolute_left * 1000 : null, serverIdle: !!j.server_idle, at: now };
+        if (j.server_idle && j.idle_left != null && j.idle_limit) {
+          var srvLast = now - (j.idle_limit - j.idle_left) * 1000;
+          if (srvLast > lastActivity()) { try { sessionStorage.setItem('kt_last_activity', String(srvLast)); } catch (e) {} persist(P_ACT, srvLast); }
+        }
+      })
+      .catch(function () {})
+      .then(function () { syncing = false; if (then) { try { tick(); } catch (e) {} } });
+  }
+  function absAt() {
+    if (SRV && SRV.absAt) return SRV.absAt;
+    var cfg = getConfig();
+    return cfg.absoluteMs >= NO_LIMIT ? Infinity : loginAt() + cfg.absoluteMs;
   }
 
   /* ONLY A PERSON COUNTS (2026-11-07, same report). Activity used to include `focus` and `scroll`, which code fires on
@@ -174,7 +210,7 @@
          mouse that has not moved (a popup opening over a parked cursor). */
   function onActivity(e) {
     if (locked) return;                      // touching the lock screen is not activity
-    if (warningEl) return;                   // the warning needs an explicit choice (its buttons call touchActivity)
+    if (warningEl && warnMode === 'idle') return;   // the idle warning needs an explicit choice (its buttons call touchActivity)
     if (e && e.isTrusted === false) return;
     if (e && e.type === 'mousemove') {
       var x = e.screenX, y = e.screenY;
@@ -191,6 +227,8 @@
 
   var warningEl = null;
   var countdownTimer = null;
+  var warnMode = null;          // 'idle' | 'absolute'
+  var absNoticeSeen = false;    // the sign-in-limit heads-up, once (OK dismisses it)
 
   /* STAY SIGNED IN, IN THE MIDDLE (2026-10-31, Anthony: "the stay signed in prompt on mobile should be in the middle of
      the screen with a dimmed background"). On a phone kt-modal-guard hung it from the top (top 12px, the house rule for
@@ -219,8 +257,11 @@
     if (warningEl.style.zIndex !== z) warningEl.style.zIndex = z;
   }
 
-  function showWarningModal(secondsRemaining) {
+  function showWarningModal(secondsRemaining, mode) {
+    mode = mode || 'idle';
+    if (warningEl && warnMode !== mode) { hideWarningModal(); }
     if (warningEl) { placeWarning(); updateCountdown(secondsRemaining); return; }
+    warnMode = mode;
     lastFocus = document.activeElement;
     var overlay = document.createElement('div');
     overlay.id = 'kt-session-warning';
@@ -270,7 +311,16 @@
 
     var stay = document.getElementById('kt-session-extend');
     var out = document.getElementById('kt-session-out');
-    stay.addEventListener('click', function () { touchActivity(); });
+    if (mode === 'absolute') {
+      /* The sign-in limit cannot be extended: say so, and let them finish what they are doing. */
+      var hrs = getConfig().kind === 'floor' ? 9 : 12;
+      document.getElementById('kt-session-title').textContent = 'Your sign-in is ending';
+      document.getElementById('kt-session-msg').innerHTML = '<b>You signed in ' + hrs + ' hours ago.</b>For your security you\u2019ll be signed out when the timer runs out. Save what you\u2019re working on, then sign in again.';
+      stay.textContent = 'OK';
+      stay.addEventListener('click', function () { absNoticeSeen = true; hideWarningModal(); });
+    } else {
+      stay.addEventListener('click', function () { touchActivity(); });
+    }
     out.addEventListener('click', function () { forceLogout('signed out'); });
     // Taps on the dim are ignored on purpose; keys stay inside the card (Tab cycles, Esc does nothing).
     overlay.addEventListener('keydown', function (e) {
@@ -286,9 +336,9 @@
     updateCountdown(secondsRemaining);
     countdownTimer = setInterval(function () {
       placeWarning();
-      var msLeft = lastActivity() + getConfig().idleMs - Date.now();
+      var msLeft = (mode === 'absolute' ? absAt() : lastActivity() + getConfig().idleMs) - Date.now();
       if (msLeft <= 0) {
-        forceLogout('idle');
+        forceLogout(mode);
         return;
       }
       updateCountdown(Math.ceil(msLeft / 1000));
@@ -366,6 +416,7 @@
     if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
     if (warningEl && warningEl.parentNode) warningEl.parentNode.removeChild(warningEl);
     warningEl = null;
+    warnMode = null;
     try { if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true }); } catch (e) {}
     lastFocus = null;
   }
@@ -401,8 +452,9 @@
      unlock that is meant to let them straight back in. */
   function revokeOnServer(reason) {
     try {
-      if (!isParentOnly()) { return; }
-      if (localStorage.getItem('kt_biometric_enabled') === '1' || localStorage.getItem('kt_pin_enabled') === '1') { return; }
+      // Everyone now (was parents only). The sign-in limit always ends the sign-in; an idle lock keeps the token
+      // for the fingerprint / PIN unlock that holds it.
+      if (reason !== 'absolute' && (localStorage.getItem('kt_biometric_enabled') === '1' || localStorage.getItem('kt_pin_enabled') === '1')) { return; }
       var t = sessionStorage.getItem('kt_token') || localStorage.getItem('kt_token');
       if (!t) { return; }
       var base = (window.KT && window.KT.API_BASE) || 'https://api.kiddietrac.com/api/v1';
@@ -487,7 +539,7 @@
   function forceLogout(reason) {
     if (locked) return;
     if (reason === 'idle' || reason === 'absolute') {
-      if (lockInPlace(reason)) return;
+      if (reason === 'idle' && lockInPlace(reason)) return;
       forceLogoutNow(reason, true);                       // no unlock here: straight to sign-in
       return;
     }
@@ -588,11 +640,16 @@
     var cfg = getConfig();
     var now = Date.now();
     var idleFor = now - lastActivity();
-    var sessionAge = now - loginAt();
+    var toAbs = absAt() - now;
 
-    if (sessionAge >= cfg.absoluteMs) {
+    if (toAbs <= 0) {
       forceLogout('absolute');
       return;
+    }
+    // Near the idle limit: check with the server first - the person may be busy in another tab on this sign-in.
+    if (idleFor >= cfg.idleMs - cfg.warnMs && SRV && SRV.serverIdle && now - SRV.at > 20000 && !syncing) {
+      syncServer(true);
+      if (idleFor < cfg.idleMs) return;
     }
     if (idleFor >= cfg.idleMs) {
       forceLogout('idle');
@@ -600,8 +657,10 @@
     }
     var timeToIdleLogout = cfg.idleMs - idleFor;
     if (timeToIdleLogout <= cfg.warnMs) {
-      showWarningModal(Math.ceil(timeToIdleLogout / 1000));
-    } else {
+      showWarningModal(Math.ceil(timeToIdleLogout / 1000), 'idle');
+    } else if (toAbs <= cfg.warnMs && !absNoticeSeen) {
+      showWarningModal(Math.ceil(toAbs / 1000), 'absolute');
+    } else if (warnMode === 'idle') {
       hideWarningModal();
     }
   }
@@ -620,13 +679,15 @@
       loginAt();
     }
     bindActivity();
+    syncServer(true);
     setInterval(tick, getConfig().checkIntervalMs);
+    setInterval(function () { syncServer(false); }, 5 * 60 * 1000);
     /* CHECK ON THE WAY BACK IN (2026-09-29). The clock only ran every 30 seconds, so an
        app resumed after a long idle showed its old screen, refreshed it, and only then
        discovered the session had expired. Resuming is the moment to decide, before
        anything repaints. The native web view reliably reports appStateChange; browsers
        report visibilitychange and pageshow. */
-    var onBack = function () { try { tick(); } catch (e) {} };
+    var onBack = function () { try { tick(); } catch (e) {} syncServer(true); };
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { onBack(); } });
     window.addEventListener('pageshow', onBack);
     try {
@@ -648,6 +709,8 @@
         // A fresh sign-in starts a fresh saved pair (tied to its token id on first use).
         localStorage.removeItem(P_ID); localStorage.removeItem(P_LOGIN); localStorage.removeItem(P_ACT);
       } catch (e) {}
+      SRV = null; absNoticeSeen = false; lastBeat = 0;
+      setTimeout(function () { syncServer(true); }, 1500);   // the new sign-in's limits, once its token is stored
     },
     forceLogout: forceLogout,
     previewWarning: function (sec) { showWarningModal(sec || 120); },

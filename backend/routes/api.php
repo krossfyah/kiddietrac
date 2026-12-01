@@ -679,6 +679,9 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::delete('/marketing-site/translations/{id}', [\App\Http\Controllers\Api\MarketingTranslationController::class, 'destroy'])->where('id','[0-9]+');
         });
         Route::get('/auth/me', [AuthController::class, 'me']);
+        // The server decides when a sign-in ends (2026-12-01, App\Support\SessionRule); the device shows it.
+        Route::get('/auth/session', [\App\Http\Controllers\Api\SessionController::class, 'show'])->middleware('throttle:60,1,r-auth-session');
+        Route::post('/auth/heartbeat', [\App\Http\Controllers\Api\SessionController::class, 'heartbeat'])->middleware('throttle:30,1,r-auth-heartbeat');
         // Visible reference IDs, ILH-C-0042 (2026-10-14, App\Support\RefCode).
         Route::get('/refs/lookup', [\App\Http\Controllers\Api\RefController::class, 'lookup'])->middleware('throttle:60,1,r-refs-lookup');
         Route::get('/refs/mine', [\App\Http\Controllers\Api\RefController::class, 'mine']);

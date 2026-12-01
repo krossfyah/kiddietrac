@@ -280,6 +280,7 @@ post auth/reset/check | Opened a password reset link
 post auth/reset/resend | Asked for a new password reset link
 post auth/login | Signed in
 post auth/logout | Signed out
+post auth/heartbeat | Was using KiddieTrac (keeps the sign-in from timing out; not logged)
 patch auth/me | Updated their profile
 post auth/me/auto-signoff-notice/ack | Acknowledged an automatic sign-off notice
 post auth/me/avatar | Changed their profile photo
