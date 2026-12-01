@@ -189,7 +189,9 @@
       if (!ticked && !uCount() && (total > 0 || uTotal > 0) && !btn._ktZeroOk) {
         btn._ktZeroOk = true;
         btn.textContent = total ? 'Nobody ticked — tap again to save as ' + total + ' not seen' : 'Nobody ticked — tap again to save';
-        setTimeout(function () { btn._ktZeroOk = false; if (!btn.disabled) refresh(); }, 5000);
+        // The headcount may be saved or closed within the 5 s (ticket #409, 2026-12-01: Amna ticked both children and saved in
+        // 3 s; this then redrew a sheet that was gone - "Cannot set properties of null"). Only a button still on screen.
+        setTimeout(function () { btn._ktZeroOk = false; if (!btn.disabled && btn.isConnected) refresh(); }, 5000);
         return;
       }
       btn._ktZeroOk = false;
