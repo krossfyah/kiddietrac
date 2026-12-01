@@ -86,6 +86,18 @@ final class FamilyNoticeMail
             $apps = self::p($links ? implode(' &nbsp;·&nbsp; ', $links) : 'Search for <strong>' . self::e($product) . '</strong> in the App Store or Google Play, or use it in your web browser at <a href="' . self::e($appUrl) . '" style="color:#1F6FB2;">' . self::e(preg_replace('#^https?://#', '', $appUrl)) . '</a>.');
         }
 
+        /* PHOTOS (wbk1201c, 2026-12-01, Anthony: "welcome back email should have some nice images small or big"). From
+           KiddieTrac's own website photo set, hosted with the other email images (public/email/welcome-back-*.jpg):
+           a wide "back together" photo under the greeting, and two small ones beside the app section. Fixed width
+           attributes for Outlook, alt text for blocked images, rounded corners. */
+        $img = 'https://api.kiddietrac.com/email/welcome-back-';
+        $hero = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:2px 0 16px;"><tr><td>'
+            . '<img src="' . $img . 'hero.jpg" width="520" alt="Two children walking hand in hand" style="display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:14px;"></td></tr></table>';
+        $pair = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:4px 0 14px;"><tr>'
+            . '<td width="50%" valign="top" style="padding-right:6px;"><img src="' . $img . 'art.jpg" width="250" alt="Painting at the art table" style="display:block;width:100%;max-width:250px;height:auto;border:0;border-radius:12px;"></td>'
+            . '<td width="50%" valign="top" style="padding-left:6px;"><img src="' . $img . 'story.jpg" width="250" alt="Story time with a picture book" style="display:block;width:100%;max-width:250px;height:auto;border:0;border-radius:12px;"></td>'
+            . '</tr></table>';
+
         $reach = array_filter([
             ! empty($agency->contact_email) ? '<a href="mailto:' . self::e($agency->contact_email) . '" style="color:#1F6FB2;">' . self::e($agency->contact_email) . '</a>' : null,
             ! empty($agency->contact_phone) ? self::e($agency->contact_phone) : null,
@@ -95,6 +107,7 @@ final class FamilyNoticeMail
             . self::p('Welcome back to <strong>' . self::e($org) . '</strong>! Your family\'s account is open again, and we are so happy to have '
                 . '<strong>' . self::e($kidList) . '</strong> back with us.'
                 . ($dayLine !== '' ? ' We look forward to seeing you on <strong>' . self::e($dayLine) . '</strong>.' : ''))
+            . $hero
             . EmailTemplate::calloutBox('<strong>Everything is where you left it.</strong> Your messages, photos, daily updates, forms, invoices and records '
                 . 'are all still in ' . self::e($product) . '.', 'success')
 
@@ -116,6 +129,7 @@ final class FamilyNoticeMail
                 : self::button($agencyId, 'Open ' . $product, $appUrl))
 
             . $h('Get the app')
+            . $pair
             . self::p('Stay connected from your phone: daily updates and photos, messages with your educators, attendance, absences, invoices and payments, all in one place.', 'margin-bottom:6px;')
             . $apps
             . self::p('Prefer a computer? Sign in at <a href="' . self::e($appUrl) . '" style="color:#1F6FB2;">' . self::e(preg_replace('#^https?://#', '', $appUrl)) . '</a> with your email and your new password.', 'font-size:13.5px;color:#475569;margin-top:10px;')

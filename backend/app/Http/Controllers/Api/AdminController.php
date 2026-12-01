@@ -5131,6 +5131,16 @@ final class AdminController extends Controller
 
         /* WELCOME BACK (wbk1201, 2026-12-01, Anthony): the family's welcome-back email (hidden copy to the agency admins and
            the centre's directors) and the bell for both - App\Support\FamilyRestoredNotice. Never stops the restore. */
+        /* RE-CONFIRM EVERYTHING (rrc1201, 2026-12-01, Anthony: "restoring an account should force user to reset their password
+           and update their account details including adding parent and child photo (no exceptions)"). Before the email, so
+           the set-password link it carries is what clears the forced change. */
+        $reconfirm = ['users' => 0, 'children_photos' => 0, 'skipped' => 0];
+        try {
+            $reconfirm = \App\Support\RestoreReconfirm::require(array_map('intval', $userIds), $familyId, (int) $this->familyAgencyId($familyId));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('restore reconfirm failed', ['family' => $familyId, 'error' => $e->getMessage()]);
+        }
+
         $welcome = ['emails' => 0, 'copies' => 0, 'bells' => 0];
         $sendWelcome = ! array_key_exists('send_welcome', $why) || $why['send_welcome'] === null || (bool) $why['send_welcome'];
         try {
@@ -5150,6 +5160,7 @@ final class AdminController extends Controller
             'first_day_back' => $why['first_day_back'] ?? null,
             'welcome_email' => $sendWelcome ? ($welcome['emails'] . ' sent to the family, ' . $welcome['copies'] . ' hidden cop' . ($welcome['copies'] === 1 ? 'y' : 'ies') . ' to admins/directors') : 'Not sent (chosen in the popup)',
             'bell_notices' => $welcome['bells'],
+            'must_reconfirm' => $reconfirm['users'] . ' guardian(s): new password, details, current photos of themselves and ' . $reconfirm['children_photos'] . ' child(ren)',
             'was_departed_on' => $departure,
             'departure_reason_was' => $family->departure_reason ?? null,
             'children_restored' => $restored['children'] ?? 0,
