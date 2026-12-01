@@ -1308,14 +1308,21 @@
       const body = rows.map(r => {
         sub += payMins(r);   // minutes, rounded once below (hours must agree, 2026-11-27)
         const docs = r.documents || [];
-        const paidNet = Number(r.paid_net || 0);
         return `<tr><td style="${td('left')}">${escapeHtml(r.user_name)}</td>`
           + `<td style="${td('left')}"><span style="font-size:11.5px;font-weight:700;color:#475569;background:#F1F5F9;border-radius:999px;padding:2px 9px;">${escapeHtml(r.role || 'Staff')}</span></td>`
           + `<td style="${td('left')}">${escapeHtml(r.centre_name || '')}</td>`
           + `<td style="${td('right')}">${r.punch_count}</td>`
           + `<td style="${td('right', 'font-weight:600;')}">${r.total_hours}</td>`
+          /* VIEW PAYSLIP OPENS THE PAYSLIP (2026-12-01, Anthony: the ⋮ item read "1 payslip · $1583.00" and opened a
+             popup of amounts). The ⋮ (kt-row-actions builds it from these labelled buttons) now offers "View payslip",
+             which opens the newest payslip itself, and the popup (resend, Interac, mark paid, older payslips) as its own
+             item. No amount is written on a menu item. */
           + `<td style="${td('right')}">${docs.length
-              ? `<button type="button" data-pr-docs="u${r.user_id}" data-n="${escapeHtml(r.user_name || '')}" style="border:0;background:none;cursor:pointer;color:#1F6080;font-weight:700;font-size:12.5px;padding:2px 4px;text-decoration:underline;">${docs.length} payslip${docs.length > 1 ? 's' : ''} &middot; $${paidNet.toFixed(2)}</button>`
+              ? (() => {
+                  const latest = docs.slice().sort((a, b) => String(b.period_end || '').localeCompare(String(a.period_end || '')) || (b.id - a.id))[0];
+                  return `<button type="button" data-doc-act="pdf" data-doc="${latest.id}">${docs.length > 1 ? 'View latest payslip' : 'View payslip'}</button>`
+                    + `<button type="button" data-pr-docs="u${r.user_id}" data-n="${escapeHtml(r.user_name || '')}">${docs.length > 1 ? 'All payslips (' + docs.length + ')' : 'Resend, Interac, mark paid'}</button>`;
+                })()
               : '<span style="color:#94A3B8;">&mdash;</span>'}</td></tr>`
           + docRows('u' + r.user_id, docs, r.user_id);
       }).join('');
