@@ -110,6 +110,10 @@ class PayrollRunController extends Controller
         return response()->json(['enabled' => $s['enabled'], 'settings' => $s + ['acknowledged_by_name' => $by], 'acknowledged' => (bool) $s['acknowledged_at'],
             'ack_text' => PayrollEmployer::ACK_TEXT, 'remitters' => PayrollEmployer::REMITTERS, 'can_edit' => $this->hrIsAdmin($request),
             'payroll_feature' => Features::on($aid, 'payroll'),
+            // Pay from another payroll system (iLearn) synced into payroll_documents: shown as read-only Pay runs while
+            // KiddieTrac Payroll is off (2026-12-01, screen-hr-tax.js drawSynced).
+            'synced_runs' => ! $s['enabled'] && DB::table('payroll_documents')->where('agency_id', $aid)
+                ->whereNotNull('external_source')->where('status', '!=', 'void')->exists(),
             'tables' => ['this_year' => ['year' => $y, 'loaded' => TaxTables::hasYear('CA', $y)], 'next_year' => ['year' => $y + 1, 'loaded' => TaxTables::hasYear('CA', $y + 1)]],
             'pay_frequency' => PayrollTax::agencyPeriods($aid)]);
     }

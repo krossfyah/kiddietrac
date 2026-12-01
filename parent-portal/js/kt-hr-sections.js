@@ -49,7 +49,8 @@
         { k: 'absence', label: 'Absence & lateness' }] },
     { id: 'payroll', hash: 'payroll', alt: 'hr-payroll', icon: '💼', label: 'Payroll', sub: 'Pay runs and hours, and expense and mileage claims.',
       // Payroll Engine P2 (2026-11-27): pay: true = shown only while the agency's payroll engine is on (screen-hr-tax.js).
-      tabs: [{ k: 'payroll', label: 'Payroll', screen: 'payroll' }, { k: 'payruns', label: 'Pay runs', pay: true }, { k: 'remit', label: 'Remittances', pay: true },
+      // sync: true = Pay runs from another payroll system (iLearn), read-only, only while KiddieTrac Payroll is off.
+      tabs: [{ k: 'payroll', label: 'Payroll', screen: 'payroll' }, { k: 'synced', label: 'Pay runs', sync: true }, { k: 'payruns', label: 'Pay runs', pay: true }, { k: 'remit', label: 'Remittances', pay: true },
         { k: 'ytd', label: 'Opening balances', pay: true, admin: true }, { k: 'yearend', label: 'Year end', pay: true }, { k: 'claims', label: 'Claims & mileage' }] },
     { id: 'hiring', hash: 'hr-hiring', icon: '🧲', label: 'Hiring & onboarding', sub: 'Job posts, applicants and onboarding checklists.',
       tabs: [{ k: 'hiring', label: 'Hiring' }, { k: 'onboarding', label: 'Onboarding' }] },
@@ -104,7 +105,7 @@
 
   /* PAYROLL ENGINE TABS (P2, 2026-11-27): asked once per page load; HR settings' Save tells this through setPay(). When the
      answer arrives as "on" while a Payroll page is open, it is drawn again so its tab row has the new tabs. */
-  var PAY = null, payAsked = false;
+  var PAY = null, payAsked = false, SYNC = false;
   /* WHO MAY ASK (2026-11-29, audit sweep): GET /hr/payroll/engine is directors and admins only (HrAccess::hrNeedManager)
      inside an HR agency, but this asked on every page load for every signed-in person, so each parent and educator left a
      "Couldn't load HR payroll engine (not allowed)" row in the audit log. Only the roles whose screens carry the Payroll
@@ -123,18 +124,19 @@
   function payOn() {
     if (PAY === null && !payAsked && KT.Api && KT.Api.get && canAskPay()) {
       payAsked = true;
-      KT.Api.get('/hr/payroll/engine').then(function (r) { setPay(!!(r && r.enabled)); }, function () { PAY = false; });
+      KT.Api.get('/hr/payroll/engine').then(function (r) { var s0 = SYNC; SYNC = !!(r && r.synced_runs); setPay(!!(r && r.enabled), SYNC !== s0); }, function () { PAY = false; });
     }
     return PAY === true;
   }
-  function setPay(v) {
+  function setPay(v, force) {
     var was = PAY === true; PAY = !!v;
-    if (was === PAY) return;
+    if (PAY) SYNC = false;   // KiddieTrac Payroll on: its own pay runs replace the synced ones
+    if (was === PAY && !force) return;
     /* The tab row on screen was built before the answer: a same-hash navigate does not redraw it (2026-11-27 browser
        check), so rebuild the row in place, or draw the pay tab itself when the address already names one. */
     if (!ACTIVE || !ACTIVE.sec || baseOf(location.hash) !== ACTIVE.hash) return;
     var k = tabParam();
-    if (PAY && k && ACTIVE.sec.tabs.some(function (t) { return t.k === k && t.pay; })) {
+    if ((PAY || SYNC) && k && ACTIVE.sec.tabs.some(function (t) { return t.k === k && (t.pay || t.sync); })) {
       var main = document.getElementById('appMain');
       if (main) { drawHr(main, ACTIVE.sec, k, ACTIVE.role); }
       return;
@@ -146,6 +148,7 @@
   function tabOk(t, role) {
     if (t.admin && !isAdmin(role)) return false;
     if (t.pay && !payOn()) return false;
+    if (t.sync && (payOn() || !SYNC)) return false;
     if (t.hr && !hrOn()) return false;   // a pre-HR screen that joins this row only with HR
     // Every screen named here is registered for admins and directors alike (screen files load on demand).
     return t.screen ? !off(t.screen) : hrOn();

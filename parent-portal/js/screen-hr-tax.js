@@ -813,8 +813,91 @@
     });
   }
 
+  /* PAY RUNS FROM iLEARN (2026-12-01, Anthony: "kiddietrac should have the contractor payruns from ilearn synced"). iLearn
+     runs iLearn's payroll; every pay period (providers, employees, contractors) syncs into payroll_documents
+     (KiddieTracPayrollSync -> POST /integration/payroll). With KiddieTrac Payroll off, Payroll > "Pay runs" shows that
+     synced pay grouped into runs by pay period, read-only: iLearn stays the payroll and still files the T4/T4A. Pay
+     deleted in iLearn arrives as void and is left out. Rows: GET /payroll-documents (already scoped: directors see their
+     centres). */
+  var SY = { year: null, page: 1, open: null };
+  var SY_PER = 12;
+  function plural(n, w) { return n + ' ' + (n === 1 ? w : w.replace(/y$/, 'ie') + 's'); }
+  function syncRuns(docs) {
+    var by = {};
+    docs.forEach(function (d) {
+      var key = (d.period_start || '') + '|' + (d.period_end || '');
+      var r = by[key] || (by[key] = { key: key, start: d.period_start, end: d.period_end, docs: [], gross: 0, net: 0, unpaid: 0, roles: {}, people: {} });
+      r.docs.push(d); r.gross += +d.gross || 0; r.net += +(d.net == null ? d.gross : d.net) || 0;
+      if (d.status !== 'paid') r.unpaid++;
+      r.people[d.user_id || d.payee_name] = 1;
+      var role = d.role_label || 'Other'; r.roles[role] = (r.roles[role] || 0) + 1;
+    });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return String(b.start).localeCompare(String(a.start)) || String(b.end).localeCompare(String(a.end)); });
+  }
+  function syncPill(r) { return r.unpaid ? pill('#FEF3C7', '#92400E', r.unpaid + ' not paid yet') : pill('#ECFDF5', '#047857', 'Paid'); }
+  function docPill(d) { return d.status === 'paid' ? pill('#ECFDF5', '#047857', 'Paid') : pill('#FEF3C7', '#92400E', 'Not paid yet'); }
+  async function drawSynced(host) {
+    css2();
+    host.innerHTML = '<div class="hr-sub" style="padding:12px 2px;">Loading…</div>';
+    var r;
+    try { r = await Api.get('/payroll-documents'); } catch (e) { host.innerHTML = '<div class="hr-note">' + esc(errMsg(e)) + '</div>'; return; }
+    if (!host.isConnected) return;
+    var runs = syncRuns((r.data || []).filter(function (d) { return d.source !== 'kiddietrac' && d.status !== 'void'; }));
+    if (SY.open) { var o = runs.filter(function (x) { return x.key === SY.open; })[0]; if (o) return drawSyncedRun(host, o); SY.open = null; }
+    var years = []; runs.forEach(function (x) { var y = String(x.end || x.start || '').slice(0, 4); if (y && years.indexOf(y) === -1) years.push(y); });
+    if (!SY.year || years.indexOf(SY.year) === -1) SY.year = years[0] || null;
+    var list = runs.filter(function (x) { return String(x.end || x.start || '').slice(0, 4) === SY.year; });
+    var pages = Math.max(1, Math.ceil(list.length / SY_PER)); if (SY.page > pages) SY.page = pages;
+    var shown = list.slice((SY.page - 1) * SY_PER, SY.page * SY_PER);
+    var tot = list.reduce(function (a, x) { a.g += x.gross; a.n += x.net; return a; }, { g: 0, n: 0 });
+    var rows = shown.map(function (x) {
+      var who = Object.keys(x.roles).sort().map(function (k) { return plural(x.roles[k], k.toLowerCase()); }).join(' · ');
+      return '<tr data-run="' + esc(x.key) + '" style="cursor:pointer;">' + td(period(x.start, x.end)) + td(String(Object.keys(x.people).length), true)
+        + td('<span class="hr-sub" data-no-i18n>' + esc(who) + '</span>', false, true) + td(syncPill(x), false, true)
+        + td(money(x.gross), true) + td(money(x.net), true) + td(kebabBtn(x.key), true, true) + '</tr>';
+    });
+    host.innerHTML = '<div class="kt-card" style="padding:12px 14px;" data-kt-nogrid>'
+      + '<div class="hr-bar" style="margin:0 0 6px;flex-wrap:wrap;gap:6px;"><b style="font-size:14px;">Pay runs from iLearn</b>'
+      + (years.length > 1 ? '<select class="hr-i" data-sy-year style="width:auto;">' + years.map(function (y) { return '<option' + (y === SY.year ? ' selected' : '') + '>' + esc(y) + '</option>'; }).join('') + '</select>' : (SY.year ? '<span class="hr-sub">' + esc(SY.year) + '</span>' : ''))
+      + '<span style="flex:1"></span>' + (list.length ? '<span class="hr-sub">' + plural(list.length, 'run') + ' · gross ' + money(tot.g) + ' · net ' + money(tot.n) + '</span>' : '') + '</div>'
+      + '<div class="hr-sub" style="margin:0 0 8px;">Synced from iLearn, where the payroll is run (providers, employees and contractors). To change a pay period, change it in iLearn. iLearn files the T4 and T4A slips.</div>'
+      + (rows.length ? table(['Period', { t: 'People', r: 1 }, 'Who', 'Status', { t: 'Gross', r: 1 }, { t: 'Net', r: 1 }, ''], rows) : '<div class="hr-sub" style="padding:10px 0;">No synced pay yet.</div>')
+      + '<div data-sy-pager style="margin-top:8px;"></div></div>';
+    var ys = host.querySelector('[data-sy-year]'); if (ys) ys.addEventListener('change', function () { SY.year = ys.value; SY.page = 1; drawSynced(host); });
+    var pn = host.querySelector('[data-sy-pager]');
+    if (pages > 1 && window.KT && KT.pagerBar) KT.pagerBar(pn, SY.page, pages, function (p) { SY.page = p; drawSynced(host); });
+    function find(key) { return list.filter(function (x) { return x.key === key; })[0]; }
+    host.querySelectorAll('tr[data-run]').forEach(function (tr) {
+      tr.addEventListener('click', function (e) { if (e.target.closest('[data-keb]')) return; var x = find(tr.getAttribute('data-run')); if (x) { SY.open = x.key; drawSyncedRun(host, x); } });
+    });
+    host.querySelectorAll('[data-keb]').forEach(function (b) {
+      b.addEventListener('click', function (e) { e.stopPropagation(); var x = find(b.getAttribute('data-keb')); if (!x) return; menu(b, [['Open', function () { SY.open = x.key; drawSyncedRun(host, x); }]]); });
+    });
+  }
+  function drawSyncedRun(host, x) {
+    var docs = x.docs.slice().sort(function (a, b) { return String(a.role_label || '').localeCompare(String(b.role_label || '')) || String(a.payee_name || '').localeCompare(String(b.payee_name || '')); });
+    var rows = docs.map(function (d) {
+      return '<tr data-doc="' + d.id + '" style="cursor:pointer;">' + td('<b data-no-i18n>' + esc(d.payee_name || '') + '</b>' + (d.centre_name ? '<div class="hr-sub" data-no-i18n>' + esc(d.centre_name) + '</div>' : ''), false, true)
+        + td(d.role_label || '') + td(docPill(d), false, true) + td(money(d.gross), true) + td(money(d.net == null ? d.gross : d.net), true) + td(kebabBtn('d' + d.id), true, true) + '</tr>';
+    });
+    host.innerHTML = '<div class="kt-card" style="padding:12px 14px;" data-kt-nogrid>'
+      + '<div class="hr-bar" style="margin:0 0 6px;flex-wrap:wrap;gap:6px;"><button type="button" class="hr-b" data-sy-back>‹ All pay runs</button><b style="font-size:14px;">' + esc(period(x.start, x.end)) + '</b>'
+      + '<span style="flex:1"></span><span class="hr-sub">' + plural(docs.length, 'payslip') + ' · gross ' + money(x.gross) + ' · net ' + money(x.net) + '</span></div>'
+      + '<div class="hr-sub" style="margin:0 0 8px;">Synced from iLearn. Read-only here.</div>'
+      + table(['Person', 'Role', 'Status', { t: 'Gross', r: 1 }, { t: 'Net', r: 1 }, ''], rows) + '</div>';
+    host.querySelector('[data-sy-back]').addEventListener('click', function () { SY.open = null; drawSynced(host); });
+    function view(d) { openPdf('/payroll-documents/' + d.id + '/pdf', 'Payslip · ' + (d.payee_name || ''), 'payslip-' + String(d.period_end || '').slice(0, 10)); }
+    function byId(id) { return docs.filter(function (d) { return String(d.id) === String(id); })[0]; }
+    host.querySelectorAll('tr[data-doc]').forEach(function (tr) {
+      tr.addEventListener('click', function (e) { if (e.target.closest('[data-keb]')) return; var d = byId(tr.getAttribute('data-doc')); if (d) view(d); });
+    });
+    host.querySelectorAll('[data-keb]').forEach(function (b) {
+      b.addEventListener('click', function (e) { e.stopPropagation(); var d = byId(b.getAttribute('data-keb').slice(1)); if (!d) return; menu(b, [['View payslip', function () { view(d); }]]); });
+    });
+  }
+
   var PAY_ON = null;
-  var P2_TABS = { payruns: drawRuns, remit: drawRemit, ytd: drawYtd, yearend: function (host) { return drawYearEnd(host); } };
+  var P2_TABS = { synced: drawSynced, payruns: drawRuns, remit: drawRemit, ytd: drawYtd, yearend: function (host) { return drawYearEnd(host); } };
   function has(k) { return !!P2_TABS[k]; }
   function draw(k, host) { var m = /[?&]run=(\d+)/.exec(location.hash || ''); return k === 'payruns' ? drawRuns(host, m ? +m[1] : null) : P2_TABS[k](host); }
 
