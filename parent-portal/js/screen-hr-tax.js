@@ -818,7 +818,7 @@
      (KiddieTracPayrollSync -> POST /integration/payroll). With KiddieTrac Payroll off, Payroll > "Pay runs" shows that
      synced pay grouped into runs by pay period, read-only: iLearn stays the payroll and still files the T4/T4A. Pay
      deleted in iLearn arrives as void and is left out. Rows: GET /payroll-documents (already scoped: directors see their
-     centres). */
+     centres; GET /provider/payroll-documents). */
   var SY = { year: null, page: 1, open: null };
   var SY_PER = 12;
   function plural(n, w) { return n + ' ' + (n === 1 ? w : w.replace(/y$/, 'ie') + 's'); }
@@ -840,7 +840,7 @@
     css2();
     host.innerHTML = '<div class="hr-sub" style="padding:12px 2px;">Loading…</div>';
     var r;
-    try { r = await Api.get('/payroll-documents'); } catch (e) { host.innerHTML = '<div class="hr-note">' + esc(errMsg(e)) + '</div>'; return; }
+    try { r = await Api.get('/provider/payroll-documents'); } catch (e) { host.innerHTML = '<div class="hr-note">' + esc(errMsg(e)) + '</div>'; return; }
     if (!host.isConnected) return;
     var runs = syncRuns((r.data || []).filter(function (d) { return d.source !== 'kiddietrac' && d.status !== 'void'; }));
     if (SY.open) { var o = runs.filter(function (x) { return x.key === SY.open; })[0]; if (o) return drawSyncedRun(host, o); SY.open = null; }
