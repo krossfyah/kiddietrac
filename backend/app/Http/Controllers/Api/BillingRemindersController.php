@@ -181,6 +181,7 @@ final class BillingRemindersController extends Controller
             'cc_directors'        => ['nullable', 'boolean'],
             'cc_staff'            => ['nullable', 'array', 'max:50'],
             'cc_staff.*'          => ['integer'],
+            'receipt_copy_to'     => ['nullable', 'string', 'max:300'],   // rcg1201
         ]);
 
         $current = $this->read($agencyId);
@@ -205,6 +206,15 @@ final class BillingRemindersController extends Controller
                     $current['cc_staff'] = $ids ? DB::table('role_assignments')->where('agency_id', $agencyId)->where('active', 1)
                         ->whereIn('user_id', $ids)->where('role', '!=', 'guardian')->distinct()->pluck('user_id')->map(fn ($v) => (int) $v)->values()->all() : [];
                     $current['cc_staff'] = array_values(array_unique(array_merge($current['cc_staff'], $keep)));
+                }
+            } elseif ($k === 'receipt_copy_to') {
+                if ($request->has($k)) {
+                    $list = array_values(array_unique(array_filter(array_map(fn ($x) => mb_strtolower(trim($x)),
+                        preg_split('/[\s,;]+/', (string) $request->input($k)) ?: []))));
+                    $bad = array_values(array_filter($list, fn ($x) => ! filter_var($x, FILTER_VALIDATE_EMAIL)));
+                    if ($bad) throw \Illuminate\Validation\ValidationException::withMessages([$k => 'Not an email address: ' . implode(', ', $bad)]);
+                    if (count($list) > 5) throw \Illuminate\Validation\ValidationException::withMessages([$k => 'Up to 5 addresses.']);
+                    $current[$k] = implode(', ', $list);
                 }
             } elseif (array_key_exists($k, $data) && $data[$k] !== null) {
                 $current[$k] = is_int($def) ? (int) $data[$k] : $data[$k];

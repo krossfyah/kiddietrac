@@ -64,13 +64,24 @@ final class TemplatedEmails
             . self::row('Paid with', e($d['how']))
             . self::row('Date', $d['date'])
             . self::row('Reference', $d['reference']);
-        if (! empty($d['invoice_number'])) {
+        /* rcg1201: a payment over several invoices lists each one - what went on it, and paid in full or still owing. */
+        $lines = ! empty($d['lines']) && is_array($d['lines']) ? $d['lines'] : null;
+        $owing = $lines ? array_values(array_filter($lines, fn ($l) => (float) $l['balance'] > 0.004)) : [];
+        if ($lines) {
+            foreach ($lines as $l) {
+                $rows .= self::row('Invoice ' . (string) $l['number'], '$' . number_format((float) $l['applied'], 2) . ' &middot; '
+                    . ((float) $l['balance'] > 0.004 ? '<strong>$' . number_format((float) $l['balance'], 2) . ' still owing</strong>' : 'paid in full'));
+            }
+        } elseif (! empty($d['invoice_number'])) {
             $rows .= self::row('Invoice', e((string) $d['invoice_number']));
         }
-        if ($balance !== null) {
+        if (! empty($d['credit']) && (float) $d['credit'] > 0.004) {
+            $rows .= self::row('Credit on account', '<strong>$' . number_format((float) $d['credit'], 2) . '</strong> &middot; taken off your next invoice');
+        }
+        if ($balance !== null && ($lines === null || $lines)) {
             $rows .= self::row('Still outstanding', $balance > 0.005
                 ? '<strong>' . $d['balance_text'] . '</strong>'
-                : 'Nothing — this invoice is paid in full');
+                : ($lines && count($lines) > 1 ? 'Nothing — these invoices are paid in full' : 'Nothing — this invoice is paid in full'));
         }
         $rows .= '</table>';
 
@@ -80,7 +91,8 @@ final class TemplatedEmails
             . (! empty($d['attach_note']) ? self::p($d['attach_note']) : '')
             . ($balance !== null && $balance > 0.005
                 ? self::p('<span style="color:#92400E;">This was a part payment, so '
-                    . $d['balance_text'] . ' is still outstanding on this invoice.</span>')
+                    . $d['balance_text'] . ' is still outstanding on '
+                    . ($lines ? (count($owing) === 1 ? 'invoice ' . e((string) $owing[0]['number']) : 'these invoices') : 'this invoice') . '.</span>')
                 : '')
             . self::p($T('outro') ?? 'You can see all your invoices and payments any time in your portal.')
             . self::button($T('button_label') ?? 'View your billing')
@@ -93,7 +105,7 @@ final class TemplatedEmails
             'subtitle' => $d['amount'] . ' · ' . $d['how'],
             'preheader' => 'Your payment of ' . $d['amount'] . ' has gone through.',
             // The invoice header, same as the invoice emails (2026-10-31, App\Support\InvoiceMail).
-            'invoice_hero' => InvoiceMail::hero('receipt', (string) ($d['invoice_number'] ?? ''), (string) $d['amount'],
+            'invoice_hero' => InvoiceMail::hero('receipt', (string) ($d['hero_number'] ?? $d['invoice_number'] ?? ''), (string) $d['amount'],
                 ($balance !== null && $balance > 0.005) ? 'received · ' . strip_tags((string) ($d['balance_text'] ?? '')) . ' still owing'
                     : (! empty($d['paid_in_full']) ? 'received · invoice paid in full' : 'received · thank you'),
                 isset($d['centre_id']) && $d['centre_id'] ? (int) $d['centre_id'] : null),

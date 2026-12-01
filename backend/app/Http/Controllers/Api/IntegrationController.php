@@ -1064,6 +1064,13 @@ class IntegrationController extends Controller
             'payments.*.refunded'     => 'nullable|numeric',
             /* The partner's staff said this payment is not for one of our invoices (2026-11-03): no reminder hold. */
             'payments.*.not_for_invoice' => 'nullable|boolean',
+            /* lft1201: staff picked these invoices knowing the amount differs - fill them in due order, then the next open
+               invoice, then credit on account (ExternalPaymentSync). Not listed here, validate() dropped it and every
+               such payment was refused as "does not equal" (Lina, 2026-12-01). */
+            'payments.*.leftover'        => 'nullable|boolean',
+            /* rcg1201: the whole payment, when the partner spread it over several of its own invoices (each push carries
+               only that invoice's share) - PartnerReceipts waits for every share, then sends one receipt. */
+            'payments.*.paid_total'      => 'nullable|numeric',
             /* The partner made this invoice only to hold an e-Transfer (its approval needs one). */
             'auto_created'        => 'nullable|boolean',
         ]);
@@ -1220,13 +1227,30 @@ class IntegrationController extends Controller
                     DB::table('external_invoices')->where('id', $id)->update(['applied_to_invoice_id' => null]);
                 }
                 if (\Illuminate\Support\Facades\Schema::hasTable('external_payment_receipts')) {
+                    /* ONE RECEIPT PER PARTNER PAYMENT (rcg1201, 2026-12-01). A payment split over three invoices made three
+                       rows here and sent three receipts; now the rows of one partner payment go together, with any credit
+                       on account it left, and a payment that went to credit alone still gets its receipt. */
                     $paymentSync['receipts'] = [];
-                    $claimedNow = [];
+                    $groups = [];
                     foreach ($paymentSync['new_payment_ids'] ?? [] as $newPid) {
+                        $k = (string) (DB::table('payments')->where('id', $newPid)->value('external_id') ?: ('row-' . $newPid));
+                        $groups[$k][] = (int) $newPid;
+                    }
+                    foreach ((array) ($paymentSync['credits'] ?? []) as $cpid => $camt) {
+                        if ((float) $camt > 0.004 && ! isset($groups['payment-' . $cpid])) $groups['payment-' . $cpid] = [];
+                    }
+                    $byPid = [];
+                    foreach ((array) ($data['payments'] ?? []) as $pp) {
+                        if (! empty($pp['id'])) $byPid[(string) $pp['id']] = $pp;
+                    }
+                    foreach ($groups as $k => $ids) {
+                        $cpid = str_starts_with($k, 'payment-') ? substr($k, 8) : '';
                         try {
-                            $paymentSync['receipts'][] = \App\Support\ExternalPaymentSync::receipt((int) $newPid, false, $claimedNow);
+                            $paymentSync['receipts'][] = \App\Support\ExternalPaymentSync::receiptGroup($source, $k, $ids,
+                                (float) ($paymentSync['credits'][$cpid] ?? 0), (int) $id, $byPid[$cpid] ?? null,
+                                (string) ($data['source_label'] ?? ucfirst($source)));
                         } catch (\Throwable $e) {
-                            \Illuminate\Support\Facades\Log::warning('external payment receipt failed', ['payment' => $newPid, 'error' => $e->getMessage()]);
+                            \Illuminate\Support\Facades\Log::warning('external payment receipt failed', ['payment' => $k, 'error' => $e->getMessage()]);
                         }
                     }
                 }
@@ -1245,6 +1269,8 @@ class IntegrationController extends Controller
             try {
                 $prev = $existing && $existing->payments ? (json_decode((string) $existing->payments, true) ?: []) : [];
                 $appliedIds = array_map(fn ($a) => (string) $a['payment'], (array) ($paymentSync['applied'] ?? []));
+                // rcg1201: a payment that went wholly to credit on account is handled, not unlinked.
+                foreach ((array) ($paymentSync['credits'] ?? []) as $cpid => $camt) if ((float) $camt > 0.004) $appliedIds[] = (string) $cpid;
                 $list = \App\Support\PartnerPaymentHold::annotate((array) ($data['payments'] ?? []), $appliedIds,
                     ! empty($data['auto_created']), $status !== 'void', is_array($prev) ? $prev : []);
                 DB::table('external_invoices')->where('id', $id)->update(['payments' => json_encode($list)]);
@@ -1273,8 +1299,9 @@ class IntegrationController extends Controller
                 $prevP = $existing && $existing->payments ? (json_decode((string) $existing->payments, true) ?: []) : [];
                 $paymentSync['partner_receipts'] = \App\Support\PartnerReceipts::forPush($source, (int) $id,
                     (array) ($data['payments'] ?? []), is_array($prevP) ? $prevP : [],
-                    array_map(fn ($a) => (string) $a['payment'], (array) ($paymentSync['applied'] ?? [])),
-                    (string) ($data['source_label'] ?? ucfirst($source)));
+                    array_merge(array_map(fn ($a) => (string) $a['payment'], (array) ($paymentSync['applied'] ?? [])),
+                        array_map('strval', array_keys(array_filter((array) ($paymentSync['credits'] ?? []), fn ($v) => (float) $v > 0.004)))),
+                    (string) ($data['source_label'] ?? ucfirst($source)), ! empty($data['auto_created']));
             } catch (\Throwable $e) {
                 \Illuminate\Support\Facades\Log::warning('partner receipts failed', ['external_id' => $data['external_id'], 'error' => $e->getMessage()]);
             }

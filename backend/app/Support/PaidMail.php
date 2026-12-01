@@ -180,6 +180,7 @@ final class PaidMail
             if ($number !== '') $rows[] = ['Invoice', e($number)];
             $why = trim((string) $reason);
             $am = \App\Services\AgencyMailer::forAgency($aid);
+            $copies = InvoiceReminders::receiptCopies($aid, array_map(fn ($g) => (string) $g['email'], $people));   // rcg1201
             foreach ($people as $g) {
                 $to = (string) $g['email'];
                 if ($to === '' || InvoiceReminders::bounced($to)) continue;
@@ -198,9 +199,12 @@ final class PaidMail
                         ! empty($inv->centre_id) ? (int) $inv->centre_id : null),
                 ]);
                 $subject = ($back ? 'Refund of ' . $money : 'Refund approved: ' . $money) . ($number !== '' ? ' — invoice ' . $number : '');
-                $am->html($html, function ($m) use ($to, $g, $subject) {
+                $bcc = $copies;
+                $copies = [];
+                $am->html($html, function ($m) use ($to, $g, $subject, $bcc) {
                     MailScope::billing($m);
                     $m->to($to, $g['name'] ?: null)->subject($subject);
+                    foreach ($bcc as $c) $m->bcc($c);
                 });
             }
         } catch (Throwable $e) {
@@ -245,6 +249,13 @@ final class PaidMail
 
         $number = (string) ($f['number'] ?? '');
         $receiptPdf = PaymentReceipt::pdf($paymentId);
+        /* SEVERAL INVOICES, ONE RECEIPT (rcg1201): ExternalPaymentSync::receiptGroup / PartnerReceipts hand a payment
+           with `lines` - each invoice it paid, the amount on it and what is still owing - and any credit on account. */
+        $lines = isset($p->lines) && is_array($p->lines) ? array_values($p->lines) : null;
+        $credit = round((float) ($p->credit ?? 0), 2);
+        /* THE AGENCY'S COPY (rcg1201, Anthony: receipts "bcc info@ilearnhcc.com"). Billing setup > Who gets a copy >
+           "Send a copy of every payment receipt to": a hidden copy of the first email of each receipt. */
+        $copies = $testTo === null ? InvoiceReminders::receiptCopies($agencyId, array_map(fn ($g) => (string) $g['email'], $people)) : [];
         $out = [];
         foreach ($people as $g) {
             $to = $testTo ?? (string) $g['email'];
@@ -253,21 +264,33 @@ final class PaidMail
                 if (InvoiceReminders::bounced($to)) continue;
                 if (! $virtual && DB::table('payment_paid_mails')->where('payment_id', $paymentId)->where('email', $to)->exists()) continue;
             }
-            $share = $native && $g['pct'] !== null && (float) $g['pct'] < 99.99;
-            $balance = (float) ($g['balance'] ?? ($inv->balance_due ?? 0));
-            $settled = $share ? $balance <= 0.004 : ($native ? InvoiceDocument::isSettled((int) $inv->id)
-                : ((float) ($inv->balance_due ?? 1) <= 0.004 && (float) ($inv->amount_paid ?? 0) > 0.004));
+            $share = $lines === null && $native && $g['pct'] !== null && (float) $g['pct'] < 99.99;
+            $balance = $lines !== null ? round(array_sum(array_column($lines, 'balance')), 2) : (float) ($g['balance'] ?? ($inv->balance_due ?? 0));
+            $settled = $lines !== null ? ($lines && $balance <= 0.004)
+                : ($share ? $balance <= 0.004 : ($native ? InvoiceDocument::isSettled((int) $inv->id)
+                : ((float) ($inv->balance_due ?? 1) <= 0.004 && (float) ($inv->amount_paid ?? 0) > 0.004)));
 
             $attach = [];
             if ($receiptPdf) $attach[] = ['data' => $receiptPdf, 'name' => 'Receipt ' . $f['receipt_no'] . '.pdf'];
-            if ($settled) {
-                $paidOn = $p->paid_at ? substr((string) $p->paid_at, 0, 10) : null;
+            $paidOn = $p->paid_at ? substr((string) $p->paid_at, 0, 10) : null;
+            if ($lines !== null) {
+                // Each invoice this payment finished, marked PAID; a part-paid one is not attached (it is not paid).
+                foreach ($lines as $ln) {
+                    if ((float) $ln['balance'] > 0.004) continue;
+                    $li = DB::table($ln['kind'] === 'native' ? 'invoices' : 'external_invoices')->where('id', (int) $ln['invoice_id'])->first();
+                    $pdf = $li ? self::paidInvoicePdf($li, $ln['kind'], null, $paidOn) : null;
+                    if ($pdf) $attach[] = ['data' => $pdf, 'name' => 'Invoice ' . self::fileSafe((string) $ln['number']) . ' - PAID.pdf'];
+                }
+            } elseif ($settled) {
                 $pdf = self::paidInvoicePdf($inv, $kind, $share ? (int) $g['guardian_id'] : null, $paidOn);
                 if ($pdf) $attach[] = ['data' => $pdf, 'name' => 'Invoice ' . self::fileSafe($number) . ' - PAID.pdf'];
             }
 
             $note = ($receiptPdf ? 'Your receipt is attached as a PDF' : 'Your receipt is in the app under Billing')
-                . ($settled ? ($attach && count($attach) > 1 ? ', along with your invoice marked <strong>PAID</strong>.' : '. Your invoice is now paid in full.') : '.')
+                . ($lines !== null
+                    ? (count($attach) > 2 ? ', along with each invoice it paid in full, marked <strong>PAID</strong>.'
+                        : (count($attach) === 2 ? ', along with the invoice it paid in full, marked <strong>PAID</strong>.' : '.'))
+                    : ($settled ? ($attach && count($attach) > 1 ? ', along with your invoice marked <strong>PAID</strong>.' : '. Your invoice is now paid in full.') : '.'))
                 . ' Keep them for your records.';
             $mail = TemplatedEmails::paymentReceipt($agencyId, [
                 'name' => (string) ($g['first_name'] ?: 'there'),
@@ -283,13 +306,21 @@ final class PaidMail
                 'centre_id' => $inv->centre_id ?? null,
                 'attach_note' => $note,
                 'paid_in_full' => $settled,
+                'lines' => $lines,
+                'credit' => $credit,
+                'hero_number' => $lines !== null && count($lines) > 1 ? $lines[0]['number'] . ' + ' . (count($lines) - 1) . ' more' : null,
             ]);
-            $subject = ($testTo !== null ? '[TEST] ' : '') . ($settled ? 'Paid in full — receipt for invoice ' . $number : $mail['subject']);
+            $subject = ($testTo !== null ? '[TEST] ' : '') . ($settled
+                ? 'Paid in full — receipt for ' . ($lines !== null && count($lines) > 1 ? 'invoices ' : 'invoice ') . $number
+                : $mail['subject']);
 
-            if ($buildOnly) { $out[] = ['to' => $to, 'subject' => $subject, 'html' => $mail['html'], 'attach' => $attach]; continue; }
-            $send = function ($m) use ($to, $g, $subject, $attach, $testTo) {
+            $bcc = $copies;
+            $copies = [];   // the office's copy rides on the first email only
+            if ($buildOnly) { $out[] = ['to' => $to, 'subject' => $subject, 'html' => $mail['html'], 'attach' => $attach, 'bcc' => $bcc]; continue; }
+            $send = function ($m) use ($to, $g, $subject, $attach, $testTo, $bcc) {
                 if ($testTo !== null) MailScope::platform($m); else MailScope::billing($m);
                 $m->to($to, $testTo !== null ? null : ($g['name'] ?: null))->subject($subject);
+                foreach ($bcc as $c) $m->bcc($c);
                 foreach ($attach as $a) $m->attachData($a['data'], $a['name'], ['mime' => 'application/pdf']);
             };
             if ($testTo !== null) {

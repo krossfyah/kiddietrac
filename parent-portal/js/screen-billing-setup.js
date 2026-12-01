@@ -449,6 +449,13 @@
         ccBody.querySelectorAll('input').forEach(function (x) { x.disabled = !on; });
       }
       ins.cc_enabled.addEventListener('change', ccShow); ccShow();
+      /* RECEIPT COPY (rcg1201): its own address list, on whether or not reminders are copied. */
+      var rcW = Dom.el('div', { style: 'margin-top:14px;max-width:520px;' });
+      rcW.appendChild(label('Send a copy of every payment receipt to (optional)'));
+      var rcIn = Dom.el('input', { type: 'text', value: r.receipt_copy_to || '', placeholder: 'e.g. office@yourcentre.com', autocomplete: 'off', style: inputStyle() });
+      ins.receipt_copy_to = rcIn; rcW.appendChild(rcIn);
+      rcW.appendChild(Dom.el('div', { style: 'font-size:12px;color:#64748B;margin-top:4px;' }, 'Receipts and refund notices, as a hidden copy (BCC). Separate several addresses with commas.'));
+      c3.appendChild(rcW);
       wrap.appendChild(c3);
 
       var c4 = card('Delivery', '');
@@ -484,6 +491,7 @@
           send_time: ins.send_time.value || '09:00',
           channel_email: ins.channel_email.checked,
           custom_message: ins.custom_message.value || '',
+          receipt_copy_to: ins.receipt_copy_to.value || '',
         };
         saveBtn.disabled = true; msg.style.color = '#1F6080'; msg.textContent = 'Saving…';
         Api.post('/admin/billing-reminders', payload).then(function () {

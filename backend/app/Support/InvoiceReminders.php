@@ -48,6 +48,9 @@ final class InvoiceReminders
         'cc_directors'        => true,      // blind copy to the invoice's centre directors
         'cc_staff'            => [],        // + chosen staff (user ids in this agency)
         'cc_admin'            => false,     // + the agency's billing contact address (older setting)
+        /* RECEIPT COPY (rcg1201, 2026-12-01, Anthony: receipts "bcc info@ilearnhcc.com"). Comma-separated addresses that
+           get a hidden copy of every payment receipt and refund notice (PaidMail). Empty = nobody (never a default). */
+        'receipt_copy_to'     => '',
         'custom_message'      => '',
     ];
 
@@ -64,6 +67,21 @@ final class InvoiceReminders
         $c['overdue_max'] = max(0, min(365, (int) $c['overdue_max']));
         $c['cc_staff'] = array_values(array_unique(array_map('intval', is_array($c['cc_staff']) ? $c['cc_staff'] : [])));
         return $c;
+    }
+
+    /** rcg1201: the addresses that get a hidden copy of each receipt - valid, at most 5, never one of the family's own. */
+    public static function receiptCopies(int $agencyId, array $familyEmails = []): array
+    {
+        $raw = (string) (self::cfg($agencyId)['receipt_copy_to'] ?? '');
+        $fam = array_map(fn ($x) => mb_strtolower(trim((string) $x)), $familyEmails);
+        $out = [];
+        foreach (preg_split('/[\s,;]+/', $raw) ?: [] as $x) {
+            $x = mb_strtolower(trim($x));
+            if ($x === '' || ! filter_var($x, FILTER_VALIDATE_EMAIL) || in_array($x, $fam, true) || in_array($x, $out, true)) continue;
+            $out[] = $x;
+        }
+
+        return array_slice($out, 0, 5);
     }
 
     public static function days($csv): array

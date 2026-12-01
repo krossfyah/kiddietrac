@@ -320,6 +320,100 @@ final class ExternalPaymentSync
     }
 
     /**
+     * ONE RECEIPT FOR ONE PARTNER PAYMENT (rcg1201, 2026-12-01). Lina paid $64 by e-Transfer for three invoices; it
+     * became three rows here and receipt() sent one email per row. Now the rows of one partner payment ($extKey =
+     * "payment-<partner id>") are receipted together: one email (and one PDF) listing every invoice it paid, what went on
+     * each, what is still owing on each (a part payment says so), and any credit on account it left. A payment that went
+     * to credit alone ($ids empty, $credit > 0) gets the same receipt with no invoice lines, against $externalInvoiceId.
+     *
+     * Once per partner payment, ever: the same claim as receipt() (external_payment_receipts, $extKey). The office alert,
+     * the "paid in full" bell notice and receipt_sent_at stay per row; payment_paid_mails gets a row for each payment id
+     * and address so PaidMail::afterPayment never sends a second receipt for any of them.
+     *
+     * @param  list<int>  $ids  payment rows of this one partner payment created by this push
+     * @param  array|null $pp   the push's own record of the payment (method, date, reference) - for the credit-only case
+     */
+    public static function receiptGroup(string $source, string $extKey, array $ids, float $credit, int $externalInvoiceId, ?array $pp, string $label): array
+    {
+        $credit = round(max(0.0, $credit), 2);
+        $rows = $ids ? DB::table('payments')->whereIn('id', $ids)->orderBy('id')->get() : collect();
+        $fresh = $rows->filter(fn ($p) => $p->external_source && $p->invoice_id && ! $p->receipt_sent_at && (string) $p->status === 'succeeded')->values();
+        if ($fresh->isEmpty() && $credit <= 0.004) {
+            return ['payment' => $extKey, 'send' => false, 'why' => 'not a fresh mirrored payment'];
+        }
+        $lines = [];
+        $familyId = null;
+        $agencyId = null;
+        foreach ($fresh as $p) {
+            $inv = DB::table('invoices')->where('id', $p->invoice_id)->first();
+            if (! $inv || ! $inv->family_id || strtolower((string) $inv->status) === 'void') continue;
+            $familyId = (int) $inv->family_id;
+            $lines[] = ['kind' => 'native', 'invoice_id' => (int) $inv->id, 'number' => (string) $inv->invoice_number,
+                'applied' => round((float) $p->amount, 2), 'balance' => round((float) $inv->balance_due, 2), 'row' => $inv];
+        }
+        $ext = DB::table('external_invoices')->where('id', $externalInvoiceId)->first();
+        if (! $familyId && $ext && $ext->family_id) $familyId = (int) $ext->family_id;
+        if (! $familyId || (! $lines && $credit <= 0.004)) {
+            return ['payment' => $extKey, 'send' => false, 'why' => 'not a family invoice'];
+        }
+        $won = DB::table('external_payment_receipts')->insertOrIgnore([
+            'external_source' => $source, 'external_id' => $extKey,
+            'payment_id' => $fresh->isNotEmpty() ? (int) $fresh[0]->id : null, 'outcome' => 'sent', 'created_at' => now(),
+        ]) > 0;
+        if (! $won) {
+            $c = DB::table('external_payment_receipts')->where('external_source', $source)->where('external_id', $extKey)->value('outcome');
+            return ['payment' => $extKey, 'send' => false, 'why' => 'already ' . ($c ?: 'claimed') . ' for ' . $extKey];
+        }
+
+        foreach ($lines as $ln) {
+            if (strtolower((string) $ln['row']->status) === 'paid') {
+                try {
+                    PaidMail::paidInFullNotice($ln['row'], (int) $ln['invoice_id'], null);
+                } catch (Throwable $e) {
+                    \Illuminate\Support\Facades\Log::warning('external payment notice failed', ['payment' => $extKey, 'error' => $e->getMessage()]);
+                }
+            }
+        }
+        $first = $fresh->first();
+        $pid = str_starts_with($extKey, 'payment-') ? substr($extKey, 8) : $extKey;
+        $ref = $first ? $first->reference_number : (trim((string) ($pp['reference'] ?? '')) ?: null);
+        $group = (object) [
+            'id' => 0,
+            'virtual' => true,
+            'lines' => array_map(fn ($l) => array_diff_key($l, ['row' => 1]), $lines),
+            'credit' => $credit,
+            'receipt_no' => $first ? 'R-' . str_pad((string) $first->id, 6, '0', STR_PAD_LEFT)
+                : 'R-' . strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $label) ?: 'P', 0, 2)) . '-' . substr($pid, -8),
+            'invoice_id' => $lines ? (int) $lines[0]['invoice_id'] : null,
+            'external_invoice_id' => $lines ? null : $externalInvoiceId,
+            'family_id' => $familyId,
+            'amount' => round(array_sum(array_column($lines, 'applied')) + $credit, 2),
+            'method' => $first ? (string) $first->method : self::method((string) ($pp['method'] ?? '')),
+            'status' => 'succeeded',
+            'reference_number' => $ref,
+            'paid_at' => $first ? ($first->paid_at ?: $first->created_at) : (! empty($pp['date']) ? substr((string) $pp['date'], 0, 10) . ' 12:00:00' : now()),
+            'created_at' => $first ? $first->created_at : now(),
+            'payer_guardian_id' => $first->payer_guardian_id ?? null,
+        ];
+        $sent = [];
+        try {
+            $sent = PaidMail::send($group, null);
+        } catch (Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('external payment receipt failed', ['payment' => $extKey, 'error' => $e->getMessage()]);
+        }
+        foreach ($fresh as $p) {
+            foreach ($sent as $s) {
+                DB::table('payment_paid_mails')->insertOrIgnore(['payment_id' => (int) $p->id, 'email' => $s['to'],
+                    'settled' => 0, 'attachments' => count($s['attachments'] ?? []), 'created_at' => now()]);
+            }
+            PaymentAlerts::received((int) $p->id);   // the office, once per payment row (unchanged)
+            DB::table('payments')->where('id', $p->id)->update(['receipt_sent_at' => now()]);
+        }
+
+        return ['payment' => $extKey, 'send' => (bool) $sent, 'why' => $sent ? 'sent (' . count($lines) . ' invoice(s)' . ($credit > 0.004 ? ' + credit' : '') . ')' : 'nobody to send to'];
+    }
+
+    /**
      * amount_paid / balance_due / status from the payment rows - the same sum InvoiceController::recordPayment uses.
      * Writes nothing else: no notification, no email, no charge.
      */

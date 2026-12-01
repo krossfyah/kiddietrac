@@ -91,7 +91,16 @@ final class PaymentReceipt
             $balanceText = '$' . number_format((float) $sh['balance'], 2) . ' (your share)';
         }
 
+        /* rcg1201: one receipt for a payment over several invoices - each invoice it paid, and any credit on account. */
+        $lines = isset($p->lines) && is_array($p->lines) ? array_values($p->lines) : null;
+        if ($lines !== null) {
+            $fees = 0.0;
+            $balanceText = '$' . number_format(array_sum(array_column($lines, 'balance')), 2);
+        }
+
         return [
+            'lines' => $lines,
+            'credit' => round((float) ($p->credit ?? 0), 2),
             'agency' => (string) ($agency->name ?? 'Your childcare provider'),
             'agency_address' => trim($address),
             'agency_email' => (string) ($agency->brand_support_email ?? ''),
@@ -108,7 +117,8 @@ final class PaymentReceipt
             'agency_id' => $agencyId,
             'family' => ($splitPayer ? $splitPayer . ' · ' : '') . (string) (DB::table('families')->where('id', $p->family_id)->value('family_name') ?: 'Account')
                 . (($fr = \App\Support\RefCode::families([(int) $p->family_id])[(int) $p->family_id] ?? null) ? ' · ' . $fr : ''),
-            'number' => $splitNo ?: (string) ($inv->invoice_number ?? $inv->number ?? ('#' . ($inv->id ?? ''))),
+            'number' => $lines !== null ? implode(', ', array_column($lines, 'number'))
+                : ($splitNo ?: (string) ($inv->invoice_number ?? $inv->number ?? ('#' . ($inv->id ?? '')))),
             'receipt_no' => (string) ($p->receipt_no ?? ('R-' . str_pad((string) $paymentId, 6, '0', STR_PAD_LEFT))),
             'amount' => '$' . number_format((float) $p->amount, 2),
             'amount_raw' => (float) $p->amount,
@@ -322,6 +332,21 @@ final class PaymentReceipt
         $sub = $f['amount_raw'] - $f['fees'];
         $paidAt = $f['when'];
 
+        /* What was paid for: one invoice, or (rcg1201) each invoice the payment went on - the amount, then paid in full
+           or what is still owing - and any credit on account. */
+        if ($f['lines'] !== null) {
+            $what = '';
+            foreach ($f['lines'] as $ln) {
+                $what .= $line((string) $ln['number'], number_format((float) $ln['applied'], 2))
+                    . $line((float) $ln['balance'] > 0.004 ? '  Still owing' : '  Paid in full',
+                        (float) $ln['balance'] > 0.004 ? number_format((float) $ln['balance'], 2) : '', '9px');
+            }
+            if ($f['credit'] > 0.004) $what .= $line('Credit on account', number_format($f['credit'], 2));
+        } else {
+            $what = $line($f['number'], number_format($sub, 2))
+                . ($f['fees'] > 0.005 ? $line('Service fee', number_format($f['fees'], 2)) : '');
+        }
+
         /* The serrated edge, as a row of small triangles. A CSS zigzag would rely on
            gradient support dompdf only partly has; these are glyphs in the bundled
            DejaVu font and render the same everywhere. */
@@ -364,8 +389,7 @@ final class PaymentReceipt
             . $rule
 
             // ── what was paid for ──
-            . $line($f['number'], number_format($sub, 2))
-            . ($f['fees'] > 0.005 ? $line('Service fee', number_format($f['fees'], 2)) : '')
+            . $what
 
             . $rule
             . $line('Total', number_format($f['amount_raw'], 2), '16px', true)

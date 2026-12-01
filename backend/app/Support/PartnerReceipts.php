@@ -36,7 +36,7 @@ final class PartnerReceipts
      * @param  list<string>               $appliedIds partner payment ids this push mirrored onto our own invoices
      * @return list<array{payment:string, sent:bool, why:string}>
      */
-    public static function forPush(string $source, int $externalInvoiceId, array $payments, array $prev, array $appliedIds, string $label): array
+    public static function forPush(string $source, int $externalInvoiceId, array $payments, array $prev, array $appliedIds, string $label, bool $autoCreated = false): array
     {
         $out = [];
         $inv = DB::table('external_invoices')->where('id', $externalInvoiceId)->first();
@@ -55,14 +55,40 @@ final class PartnerReceipts
             if ($pid === '' || $amount <= 0.004 || in_array($pid, $appliedIds, true)) continue;
             if (! $date || $date < $cut) { $out[] = ['payment' => $pid, 'sent' => false, 'why' => 'older than ' . self::RECENT_DAYS . ' days']; continue; }
 
+            /* NOT YET (rcg1201, 2026-12-01). A payment on a receipt shell that names OUR invoices is receipted by
+               ExternalPaymentSync once it is applied to them. Not applied (yet) - the amounts did not fit, a number was
+               mistyped - it is held for a person (PartnerPaymentHold), and no receipt goes out against the shell: Lina got
+               "Paid in full — invoice iL-INV-1779383993996", a number that means nothing to her. Not claimed, so the
+               receipt follows when it is applied, or here if staff say it is not for one of our invoices. */
+            if ($autoCreated && ! empty($p['applies_to']) && empty($p['not_for_invoice'])) {
+                $out[] = ['payment' => $pid, 'sent' => false, 'why' => 'held: names ' . implode(', ', (array) $p['applies_to']) . ', not applied yet'];
+                continue;
+            }
+
             $virtual = self::virtual($inv, $p, $label);
+            /* ONE PAYMENT, SEVERAL OF THE PARTNER'S INVOICES (rcg1201). Each push carries only its own invoice's share;
+               paid_total is the whole payment. Until every share has arrived nothing is sent (and nothing claimed) - the
+               push that completes it sends one receipt listing each invoice and what is still owing on it. */
+            $whole = round((float) ($p['paid_total'] ?? 0), 2);
+            $parts = [];
+            if ($whole > $amount + 0.01) {
+                $parts = self::sharesOf($source, (int) $inv->agency_id, (int) $inv->family_id, $pid);
+                if (round(array_sum(array_column($parts, 'applied')), 2) + 0.01 < $whole) {
+                    $out[] = ['payment' => $pid, 'sent' => false, 'why' => 'waiting for the rest of the $' . number_format($whole, 2) . ' payment'];
+                    continue;
+                }
+                $virtual->amount = round(array_sum(array_column($parts, 'applied')), 2);
+                $virtual->lines = array_map(fn ($x) => array_diff_key($x, ['row' => 1]), $parts);
+            }
             if (self::claim($source, 'payment-' . $pid)) {
                 try {
                     $sent = PaidMail::send($virtual, null);
-                    $inv2 = DB::table('external_invoices')->where('id', $externalInvoiceId)->first();
-                    if ($inv2 && strtolower((string) $inv2->status) === 'paid') {
-                        PaidMail::paidInFullNotice((object) ['family_id' => $inv2->family_id, 'invoice_number' => $inv2->number,
-                            'total' => $inv2->total], (int) $inv2->id, null);
+                    $done = $parts ? array_column($parts, 'row') : [DB::table('external_invoices')->where('id', $externalInvoiceId)->first()];
+                    foreach ($done as $inv2) {
+                        if ($inv2 && strtolower((string) $inv2->status) === 'paid') {
+                            PaidMail::paidInFullNotice((object) ['family_id' => $inv2->family_id, 'invoice_number' => $inv2->number,
+                                'total' => $inv2->total], (int) $inv2->id, null);
+                        }
                     }
                     $out[] = ['payment' => $pid, 'sent' => (bool) $sent, 'why' => $sent ? 'receipt sent' : 'nobody to send to'];
                 } catch (Throwable $e) {
@@ -78,6 +104,32 @@ final class PartnerReceipts
                 PaidMail::refunded($virtual, round($ref - $was, 2), null, 'succeeded');
                 $out[] = ['payment' => $pid, 'sent' => true, 'why' => 'refund notice'];
             }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Every share of one partner payment across this family's partner invoices, as stored by the pushes so far.
+     *
+     * @return list<array{kind:string,invoice_id:int,number:string,applied:float,balance:float,row:object}>
+     */
+    public static function sharesOf(string $source, int $agencyId, int $familyId, string $pid): array
+    {
+        $out = [];
+        $rows = DB::table('external_invoices')->where('agency_id', $agencyId)->where('family_id', $familyId)
+            ->where('external_source', $source)->whereNotIn('status', ['void', 'cancelled', 'draft'])
+            ->where('payments', 'like', '%"id":"' . str_replace(['%', '_'], ['\\%', '\\_'], $pid) . '"%')
+            ->orderBy('due_at')->orderBy('id')->get();
+        foreach ($rows as $r) {
+            $share = 0.0;
+            foreach ((array) (json_decode((string) $r->payments, true) ?: []) as $q) {
+                if (is_array($q) && (string) ($q['id'] ?? '') === $pid) $share += (float) ($q['amount'] ?? 0);
+            }
+            if ($share <= 0.004) continue;
+            $out[] = ['kind' => 'external', 'invoice_id' => (int) $r->id, 'number' => (string) $r->number,
+                'applied' => round($share, 2),
+                'balance' => strtolower((string) $r->status) === 'paid' ? 0.0 : round((float) $r->balance_due, 2), 'row' => $r];
         }
 
         return $out;
