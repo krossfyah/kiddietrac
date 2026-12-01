@@ -685,7 +685,9 @@ final class LessonImages
         if (! $img) return null;
         $who = trim((string) ($img['creator'] ?? ''));
         if (preg_match('/^unknown/i', $who)) $who = '';
-        return trim(($who !== '' ? $who . ' · ' : '') . ($img['licence'] ?? '') . ' · Wikimedia Commons', ' ·');
+        /* trim($s, ' ·') cut BYTES: "·" is two (C2 B7), so a credit starting "©" (C2 A9) lost its C2 and the whole
+           lesson-plan week failed to load with a 500 (2026-12-01, Eisha: "© 2010 by Tomasz Sienicki"). Characters now. */
+        return preg_replace('/^[\s·]+|[\s·]+$/u', '', ($who !== '' ? $who . ' · ' : '') . ($img['licence'] ?? '') . ' · Wikimedia Commons');
     }
 
     // ── on a plan ─────────────────────────────────────────────────────────────────────────────
