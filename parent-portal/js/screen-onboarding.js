@@ -245,6 +245,13 @@
         steps.push({ id: 'photos', title: 'Photo permission', subtitle: 'What educators may do with photos and videos of each of your children.' });
       }
     }
+    /* A RESTORED FAMILY RE-CONFIRMS (rrc1201): someone signing in as staff who is also a parent of the restored family
+       still owes their children's new photos, so they get the children step too (the server will not finish without). */
+    var _rc = user.reconfirm || null;
+    if (_rc && _rc.children && _rc.children.length && r !== 'guardian' && !isReseller()) {
+      steps.push({ id: 'children', title: 'About your children',
+        subtitle: 'Your family was restored: a current photo of each child, and what the room needs to know.' });
+    }
     if (r === 'agency_admin' && !isReseller()) {
       steps.push({ id: 'team', title: 'Invite your team', subtitle: 'Add directors and educators (optional — you can do this anytime).' });
       if (whiteLabel) steps.push({ id: 'whitelabel', title: 'Make it yours', subtitle: 'Your plan includes white-label branding — add your logo and colours.' });
@@ -273,7 +280,8 @@
         phone:         user.phone || '',
         direct_phone:  (user.profile_extras && user.profile_extras.direct_phone) || '',
         home_phone:    (user.profile_extras && user.profile_extras.home_phone) || '',
-        photo_url:     user.photo_url || '',
+        // rrc1201: a restored parent's photo on file does not count - blank, so a new one is required.
+        photo_url:     (user.reconfirm && user.reconfirm.parent_photo) ? '' : (user.photo_url || ''),
         username:      user.username || '',
         provider_bio:  user.provider_bio || '',
         date_of_birth: String(user.date_of_birth || '').slice(0, 10),
@@ -510,6 +518,12 @@
     });
   }
 
+  /* rrc1201: the account was restored and the photo has not been replaced yet. */
+  function _restoredNeedsPhoto(state) {
+    var u = getUser() || {};
+    return !!(u.reconfirm && u.reconfirm.parent_photo && !state.data.photo_url);
+  }
+
   function renderProfileStep(state, container) {
     var box = document.createElement('div');
 
@@ -524,7 +538,8 @@
         '<button type="button" id="kt-av-cam" style="background:white;color:#1F6080;border:1.5px solid #1F6080;padding:8px 14px;border-radius:9px;font-weight:600;cursor:pointer;font-size:13px;">📷 Take photo</button>' +
         '</div>' +
         '<input id="kt-av-file" type="file" data-kt-face accept="image/png,image/jpeg,image/webp" style="display:none;">' +
-        '<div id="kt-av-msg" style="font-size:11px;color:#64748B;margin-top:5px;">' + (isReseller() ? 'Optional' : 'Required · upload one or take a photo now') + '</div></div>';
+        '<div id="kt-av-msg" style="font-size:11px;color:' + (_restoredNeedsPhoto(state) ? '#B45309;font-weight:700' : '#64748B') + ';margin-top:5px;">'
+        + (isReseller() ? 'Optional' : _restoredNeedsPhoto(state) ? 'Your account was restored — please add a current photo of yourself.' : 'Required · upload one or take a photo now') + '</div></div>';
     var avLabel = document.createElement('div');
     avLabel.style.cssText = 'font-size:13px;font-weight:700;color:#334155;margin-bottom:6px;';
     avLabel.innerHTML = isReseller() ? 'Profile photo (optional)' : 'Profile photo <span style="color:#DC2626;font-weight:800;" title="Required">*</span>';
@@ -995,6 +1010,9 @@
       wrap.innerHTML = '<div style="color:#64748B;font-size:13px;padding:8px 0;">Loading your children…</div>';
       api('GET', '/parent/onboarding/children').then(function (res) {
         var list = (res && res.children) || [];
+        /* A RESTORED FAMILY (rrc1201): a photo on file from before the restore does not count. Blank it, so the card asks
+           for a new one and the step will not continue without it (the server refuses to finish otherwise). */
+        list.forEach(function (k) { if (k.photo_stale) { k.photo_url = ''; k.restored = true; } });
         /* The sign-in catch-up shows only the children it was opened for (enrolled,
            no photo) — not a withdrawn sibling from years ago. */
         if (state.kids.onlyIds) {
@@ -1054,8 +1072,9 @@
         +     '<div style="font-weight:800;font-size:15px;color:#0F172A;">' + esc(kid.name) + '</div>'
         +     (kid.photo_url ? '' :
               '<div style="margin-top:3px;font-size:12px;color:#B45309;font-weight:700;">'
-              + 'Photo needed — educators use it to check they have the right child at '
-              + 'pickup and in an emergency.</div>')
+              + (kid.restored ? 'Your account was restored — please add a current photo of ' + esc(kid.name) + '.'
+                 : 'Photo needed — educators use it to check they have the right child at '
+              + 'pickup and in an emergency.') + '</div>')
         +     '<button type="button" data-kid-upload style="margin-top:6px;background:#1F6080;color:#fff;border:0;'
         +       'border-radius:8px;padding:7px 14px;font-size:12.5px;font-weight:700;cursor:pointer;">'
         +       (kid.photo_url ? 'Change photo' : 'Add photo') + '</button>'

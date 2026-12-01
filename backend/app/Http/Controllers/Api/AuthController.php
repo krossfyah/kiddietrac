@@ -1751,6 +1751,8 @@ final class AuthController extends Controller
             // v22p3.5: onboarding state surfaced so the frontend wizard knows
             // whether to auto-trigger on this user's next dashboard load.
             'onboarded_at' => $user->onboarded_at ?? null,
+            // A restored family re-confirms everything (rrc1201): which photos are still owed - the wizard blanks them.
+            'reconfirm' => \App\Support\RestoreReconfirm::pending((int) $user->id),
             // Provider (home-daycare) identity — drives the mandatory bio step.
             'is_provider' => (bool) $providerCentre,
             'provider_centre_id' => $providerCentre->id ?? null,
@@ -1996,6 +1998,24 @@ final class AuthController extends Controller
         }
         $wasOnboarded = ! empty($user->onboarded_at);
         $isCompleting = ($data['complete'] ?? true) === true;
+        /* A RESTORED FAMILY RE-CONFIRMS (rrc1201, 2026-12-01, Anthony: "update their account details including adding
+           parent and child photo (no exceptions)"). The photos on file at the restore do not count: the wizard cannot
+           finish until the parent's own photo and every enrolled child's photo are new (App\Support\RestoreReconfirm). */
+        $reconfirm = \App\Support\RestoreReconfirm::pending((int) $user->id);
+        if ($isCompleting && $reconfirm && ($reconfirm['parent_photo'] || $reconfirm['children'])) {
+            $owed = [];
+            if ($reconfirm['parent_photo']) $owed[] = 'a current photo of you';
+            if ($reconfirm['children']) {
+                $names = DB::table('children')->whereIn('id', $reconfirm['children'])->orderBy('first_name')
+                    ->get(['first_name', 'preferred_name'])->map(fn ($c) => trim((string) ($c->preferred_name ?: $c->first_name)))->filter()->all();
+                $owed[] = 'a current photo of ' . ($names ? implode(', ', $names) : 'each child');
+            }
+            return response()->json([
+                'message' => 'Your account was restored, so please add ' . implode(' and ', $owed) . ' before finishing.',
+                'errors' => ['photo' => ['A new photo is required.']],
+                'reconfirm' => $reconfirm,
+            ], 422);
+        }
 
         /* AN EDUCATOR CANNOT FINISH WITHOUT THESE (2026-10-09: "DOB and address info
            needs to be mandatory for educators being onboarded including emergency
@@ -2034,6 +2054,11 @@ final class AuthController extends Controller
         $userUpdate['updated_at']     = now();
         if ($isCompleting) {
             $userUpdate['onboarded_at'] = now();
+            if ($reconfirm) {   // everything re-confirmed (rrc1201)
+                $userUpdate['reconfirm_required_at'] = null;
+                $userUpdate['reconfirm_family_id'] = null;
+                $userUpdate['reconfirm_photos'] = null;
+            }
 
             /* ANY FORM SIGNED BEFORE THIS ACCOUNT EXISTED NOW GETS FILED.
  
@@ -2118,10 +2143,10 @@ final class AuthController extends Controller
            director and the agency admins CC'd (App\Services\StaffWelcome, 2026-09-29).
            It returns false for any other role, which then gets the general welcome below. */
         $staffWelcomed = false;
-        if ($isCompleting && ! $wasOnboarded) {
+        if ($isCompleting && ! $wasOnboarded && ! $reconfirm) {
             try { $staffWelcomed = \App\Services\StaffWelcome::send((int) $user->id); } catch (\Throwable $e) { $staffWelcomed = false; }
         }
-        if ($isCompleting && ! $wasOnboarded && ! $staffWelcomed) {
+        if ($isCompleting && ! $wasOnboarded && ! $reconfirm && ! $staffWelcomed) {
             try {
                 $name   = trim((($data['first_name'] ?? $user->first_name) ?? '') . ' ' . (($data['last_name'] ?? $user->last_name) ?? ''));
                 $portal = config('app.url', 'https://app.kiddietrac.com');

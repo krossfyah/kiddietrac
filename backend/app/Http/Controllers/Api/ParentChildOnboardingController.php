@@ -162,6 +162,8 @@ class ParentChildOnboardingController extends Controller
         $children = DB::table('children')->whereIn('id', $ids)->orderBy('first_name')
             ->get(['id', 'first_name', 'last_name', 'preferred_name', 'date_of_birth',
                    'photo_url', 'allergies', 'dietary_restrictions', 'medical_notes']);
+        // A restored family (rrc1201): these children's photos on file no longer count - the wizard asks for new ones.
+        $stale = (\App\Support\RestoreReconfirm::pending((int) $request->user()->id) ?? [])['children'] ?? [];
 
         $shots = DB::table('immunizations')->whereIn('child_id', $ids)
             ->orderBy('administered_on')
@@ -188,6 +190,7 @@ class ParentChildOnboardingController extends Controller
                 'name' => trim(($c->preferred_name ?: $c->first_name).' '.($c->last_name ?? '')),
                 'date_of_birth' => $c->date_of_birth,
                 'photo_url' => $c->photo_url,
+                'photo_stale' => in_array((int) $c->id, $stale, true),
                 'allergies' => json_decode((string) $c->allergies, true) ?: [],
                 'dietary_restrictions' => json_decode((string) $c->dietary_restrictions, true) ?: [],
                 'medical_notes' => $c->medical_notes,
