@@ -78,6 +78,9 @@ final class FamilyRestoredNotice
                     AgencyMailer::forAgency($agencyId)->html($mail['html'], function ($m) use ($to, $first, $mail, $bcc, $testTo) {
                         $m->to($to, $first !== '' ? $first : null)->subject(($testTo !== null ? '[TEST] ' : '') . $mail['subject']);
                         foreach ($bcc as $b) $m->bcc($b);
+                        /* It carries the guardian's set-password link, so it reaches a not-yet-claimed account the way a
+                           password reset does (SuppressAgencyMail not-onboarded gate; X-KT-Invite, stripped there). */
+                        $m->getHeaders()->addTextHeader('X-KT-Invite', '1');
                     });
                     $out['emails']++;
                     $out['copies'] += count($bcc);

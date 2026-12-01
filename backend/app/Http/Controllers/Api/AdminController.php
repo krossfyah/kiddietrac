@@ -5124,6 +5124,20 @@ final class AdminController extends Controller
         if ($userIds) {
             $restored['accounts'] = DB::table('users')->whereIn('id', $userIds)
                 ->where('status', 'deactivated')->update(['status' => 'active', 'updated_at' => now()]);
+            /* SUSPENDED FOR NOT AGREEING (rrc1201, 2026-12-01, Anthony: "yes restore guardian that was suspended that didn't
+               agree"). Declining the Privacy Policy & NDA suspends the login (AgreementController::decline). A restore
+               reopens those guardians too - only them: their latest agreement row is a decline. RestoreReconfirm below then
+               asks them to sign again (a decline before the restore no longer counts), with everything else. Any other
+               suspension (Suspend on the family) is left to the person who set it. */
+            $declinedIds = [];
+            foreach (DB::table('users')->whereIn('id', $userIds)->where('status', 'suspended')->pluck('id') as $sid) {
+                $last = DB::table('signed_documents')->where('signer_user_id', (int) $sid)
+                    ->whereIn('document_type', [\App\Http\Controllers\Api\AgreementController::TYPE, \App\Http\Controllers\Api\AgreementController::TYPE . '_declined'])
+                    ->orderByDesc('id')->value('document_type');
+                if ($last === \App\Http\Controllers\Api\AgreementController::TYPE . '_declined') $declinedIds[] = (int) $sid;
+            }
+            $restored['declined_reopened'] = $declinedIds
+                ? DB::table('users')->whereIn('id', $declinedIds)->update(['status' => 'active', 'updated_at' => now()]) : 0;
             // Only the assignments the de-boarding closed come back. One an administrator
             // had revoked before that has no stamp, and stays revoked.
             $restored['roles'] = \App\Support\AccountStatus::reopenRoles($userIds, $this->familyAgencyId($familyId));
@@ -5160,6 +5174,7 @@ final class AdminController extends Controller
             'first_day_back' => $why['first_day_back'] ?? null,
             'welcome_email' => $sendWelcome ? ($welcome['emails'] . ' sent to the family, ' . $welcome['copies'] . ' hidden cop' . ($welcome['copies'] === 1 ? 'y' : 'ies') . ' to admins/directors') : 'Not sent (chosen in the popup)',
             'bell_notices' => $welcome['bells'],
+            'declined_agreement_reopened' => $restored['declined_reopened'] ?? 0,
             'must_reconfirm' => $reconfirm['users'] . ' guardian(s): new password, details, current photos of themselves and ' . $reconfirm['children_photos'] . ' child(ren)',
             'was_departed_on' => $departure,
             'departure_reason_was' => $family->departure_reason ?? null,
