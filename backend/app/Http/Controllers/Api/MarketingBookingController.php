@@ -108,6 +108,8 @@ class MarketingBookingController extends Controller
             'visitor_tz' => ['nullable', 'string', 'max:60'],
             'lang'    => ['nullable', 'in:en,fr,es,hi'],
             'rebook'  => ['nullable', 'string', 'max:80'],   // the signed "pick a new time" link (App\Support\NoShow)
+            // Where the booking link was opened from (2026-12-01): /book?src=signature|ooo; plain website = none.
+            'source'  => ['nullable', 'string', 'max:30', 'regex:/^[a-z0-9-]*$/'],
         ]);
         if ($data['meet_via'] === 'phone' && trim((string) ($data['phone'] ?? '')) === '') {
             return response()->json(['message' => 'Please add a phone number so we can call you.', 'errors' => ['phone' => ['required']]], 422);
@@ -139,6 +141,7 @@ class MarketingBookingController extends Controller
                 'phone' => trim((string) ($data['phone'] ?? '')) ?: null, 'meet_via' => $data['meet_via'],
                 'children' => trim((string) ($data['children'] ?? '')) ?: null, 'notes' => trim((string) ($data['notes'] ?? '')) ?: null,
                 'visitor_tz' => $data['visitor_tz'] ?? null, 'lang' => $data['lang'] ?? 'en',
+                'source' => ($data['source'] ?? '') !== '' ? $data['source'] : null,
                 'status' => 'requested', 'requested_starts_at' => $start->copy()->utc(), 'ip' => substr((string) $request->ip(), 0, 45),
                 'created_at' => now(), 'updated_at' => now(),
             ]);

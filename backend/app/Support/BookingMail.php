@@ -303,6 +303,7 @@ class BookingMail
                     'How' => $b->meet_via === 'phone' ? 'Phone call to ' . $b->phone : 'Video (Microsoft Teams)',
                     'Name' => $b->name, 'Email' => $b->email, 'Phone' => $b->phone ?: '—', 'Agency' => $b->agency ?: '—',
                     'Children' => $b->children ?: '—', 'Notes' => $b->notes ?: '—',
+                    'Booked from' => self::sourceLabel($b->source ?? null),
                 ], fn ($v) => $v !== null)]],
                 // Decide from the email, no sign-in (2026-10-23): signed links, confirmed on the page.
                 'html_heading' => 'Decide from here',
@@ -319,5 +320,16 @@ class BookingMail
             Log::warning('booking sales mail failed', ['booking' => $b->id ?? null, 'error' => $e->getMessage()]);
             return false;
         }
+    }
+    /** Where a booking link was opened from (marketing_bookings.source, 2026-12-01). */
+    public static function sourceLabel(?string $src): string
+    {
+        return match ((string) $src) {
+            '' => 'Website',
+            'signature' => 'Email signature link',
+            'ooo' => 'Out-of-office reply link',
+            'link' => 'Booking link',
+            default => 'Booking link (' . $src . ')',
+        };
     }
 }
