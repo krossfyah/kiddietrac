@@ -307,6 +307,12 @@
               statusText: xhr.statusText || '',
               headers: hdrs,
             }));
+            /* live1201 (2026-12-01): this save went by XMLHttpRequest, so kt-live's fetch hook never saw it and the
+               screen was not refreshed (an expense with a receipt stayed off the list until a reload). Announce it,
+               after the caller has its answer, under kt-live's own rules. */
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try { if (w.KT && w.KT.liveRefresh && w.KT.liveRefresh.noteWrite) { w.KT.liveRefresh.noteWrite(url, method); } } catch (e) {}
+            }
           } catch (e) {
             // Could not build a Response — do not strand the caller.
             reject(netError());

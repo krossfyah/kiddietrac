@@ -97,7 +97,8 @@
       // Modal / overlay / menu open.
       var mr = document.getElementById('modalRoot');
       if (mr && mr.firstElementChild) return true;
-      if (document.querySelector('.kt-modal, .kt-lightbox, [data-kt-open-menu], .kt-sheet-open')) return true;
+      var dl = document.querySelectorAll('.kt-modal, .kt-lightbox, [data-kt-open-menu], .kt-sheet-open');   // rendered only (live1201)
+      for (var di = 0; di < dl.length; di++) { try { if (dl[di].getClientRects().length) return true; } catch (e) {} }
       // User is interacting with a control.
       var a = document.activeElement;
       if (a) {
@@ -105,10 +106,11 @@
         if (t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT') return true;
         if (a.isContentEditable) return true;
       }
-      // Explicit opt-out on the current screen.
-      if (document.querySelector('[data-kt-no-autorefresh]')) return true;
-      // A screen that updates itself in place needs no teardown from us.
-      if (document.querySelector('[data-kt-self-live]')) return true;
+      /* Explicit opt-out, and a screen that updates itself in place: on the CURRENT screen (live1201). A docked
+         widget's flag (website-chat strip, text-replies dock) is about the widget, which a refresh never rebuilds. */
+      var onScr = function (sel) { return window.KT && KT.onScreen ? KT.onScreen(sel) : document.querySelector('#appMain' + sel + ', #appMain ' + sel); };
+      if (onScr('[data-kt-no-autorefresh]')) return true;
+      if (onScr('[data-kt-self-live]')) return true;
     } catch (e) {}
     return false;
   }

@@ -71,7 +71,10 @@
      On NAVIGATION these three are now dropped and the route's own markers re-applied at
      once (KT.applyPrettyClass), so each screen looks the same however you arrive; a
      same-screen re-render still keeps them, which is what the copy was for. */
-  var __KT_SCREEN_MARKERS = { 'data-kt-pretty': 1, 'data-kt-screen': 1, 'data-kt-narrow': 1 };
+  /* live1201: data-kt-self-live and data-kt-no-autorefresh are ONE screen's too. Chat, Safe Arrival, Parent issues,
+     Server health and Integrations set them on #appMain itself, and this copy carried them to every later screen: after
+     one visit to Chat no screen refreshed after a save until the portal was reloaded. */
+  var __KT_SCREEN_MARKERS = { 'data-kt-pretty': 1, 'data-kt-screen': 1, 'data-kt-narrow': 1, 'data-kt-self-live': 1, 'data-kt-no-autorefresh': 1 };
   function __ktSwapMain(main, isNavigation) {
     try {
       if (window.__ktNoMainSwap || !main || !main.parentNode) { Dom.clear(main); return main; }
@@ -2351,6 +2354,24 @@
      ONE answer, shared by kt-auto-refresh and kt-live, which each had their own partial
      selector list. Returns true to DEFER a refresh, never to cancel it. */
   window.KT = window.KT || {};
+  /* THE CURRENT SCREEN ONLY (live1201, 2026-12-01). The first element matching `sel` on the screen being shown:
+     #appMain itself or inside it. A screen's flags ("I refresh myself", "do not refresh me") are about that screen;
+     the same flags on a docked widget outside it (the website-chat strip, the text-replies dock) are about the widget,
+     which a screen refresh never rebuilds. Looked for in the whole document, the widget's flag stopped every screen
+     refreshing after a save. */
+  window.KT.onScreen = function (sel) {
+    try {
+      var m = document.getElementById('appMain');
+      if (!m) return null;
+      if (m.matches && m.matches(sel)) return m;
+      return m.querySelector(sel);
+    } catch (e) { return null; }
+  };
+  /* Rendered: it has a box. display:none (a dialog kept on the page for next time) has none. Opacity is no test: the
+     select sheet fades in from 0 and must count from its first frame. */
+  window.KT.isShown = function (el) {
+    try { return !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'; } catch (e) { return false; }
+  };
   window.KT.uiBusy = function () {
     try {
       // 1. Anything focused that holds text or a choice.
@@ -2371,11 +2392,14 @@
          rebuild the screen underneath an open dropdown — which orphans the <select> the
          sheet is holding, so the user's choice fires `change` from a detached element
          and is silently lost. A class name has no timing hole. (Anthony, 2026-09-07) */
-      if (document.querySelector(
+      /* Rendered ones only (live1201): Forms manager leaves its upload scrim on <body>, display:none, and counted
+         as an open dialog it kept every later screen from refreshing after a save. */
+      var dlg = document.querySelectorAll(
         '.kt-modal, .kt-modal-overlay, .modal-backdrop, .kt-scrim, .kt-lightbox,'
         + ' .kt-doc-viewer, .kt-av-zoom, [role="dialog"], [data-kt-open-menu], .kt-sheet-open,'
         + ' .kt-select-sheet'
-      )) return true;
+      );
+      for (var di = 0; di < dlg.length; di++) { if (window.KT.isShown(dlg[di])) return true; }
       var mr = document.getElementById('modalRoot');
       if (mr && mr.firstElementChild) return true;
 
@@ -2399,7 +2423,8 @@
       }
 
       // 4. A screen that says it updates itself, or asks not to be refreshed.
-      if (document.querySelector('[data-kt-no-autorefresh], [data-kt-self-live]')) return true;
+      //    On the screen being shown, not on a docked widget beside it (live1201, see KT.onScreen).
+      if (window.KT.onScreen('[data-kt-no-autorefresh], [data-kt-self-live]')) return true;
     } catch (e) { /* never let this throw and block a refresh forever */ }
     return false;
   };

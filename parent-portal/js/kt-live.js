@@ -84,13 +84,18 @@
   function selfLive() {
     try {
       if (SELF_LIVE[currentHash()]) return true;
-      if (d.querySelector('[data-kt-self-live]')) return true;
+      /* The screen being shown, not the page (live1201, 2026-12-01): the website-chat strip and the text-replies
+         dock carry this flag on every screen, and read from the whole page it dropped every refresh after a save. */
+      if (w.KT && w.KT.onScreen ? w.KT.onScreen('[data-kt-self-live]') : d.querySelector('#appMain[data-kt-self-live], #appMain [data-kt-self-live]')) return true;
     } catch (e) {}
     return false;
   }
 
   function dialogOpen() {
-    return !!d.querySelector('.modal-backdrop, .kt-scrim, .kt-doc-viewer, .kt-av-zoom, [role="dialog"]');
+    // Rendered ones only (live1201): a hidden scrim left on the page is not an open dialog.
+    var n = d.querySelectorAll('.modal-backdrop, .kt-scrim, .kt-doc-viewer, .kt-av-zoom, [role="dialog"]');
+    for (var i = 0; i < n.length; i++) { try { if (n[i].getClientRects().length) return true; } catch (e) {} }
+    return false;
   }
   function typing() {
     var a = d.activeElement;
@@ -274,6 +279,17 @@
   w.KT.liveRefresh = {
     // Screens doing their own thing can suppress or force a pass.
     now: function () { pending = true; run(); },
+    /* A write that did not go through window.fetch (live1201: kt-upload-progress sends every save carrying a file by
+       XMLHttpRequest, outside the hook above). Same rules as the hook: our API, not a receipt or a ping. */
+    noteWrite: function (url, method) {
+      try {
+        var mm = String(method || 'POST').toUpperCase();
+        if (mm === 'GET' || mm === 'HEAD') { return; }
+        var u = String(url || '');
+        if (IGNORE.test(u) || !ownApi(u)) { return; }
+        dataChanged(u);
+      } catch (e) {}
+    },
     shouldIgnore: function (path) { return IGNORE.test(String(path || '')); },
   };
 })(window);
