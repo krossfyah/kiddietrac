@@ -2124,9 +2124,22 @@
     Api.get('/admin/managed-forms/signoffs').then(function (d) {
       var rows = (d && d.signoffs) || [];
       if (!rows.length) { el.innerHTML = '<div style="padding:30px;text-align:center;color:#64748B;background:#F8FAFC;border-radius:12px;">No forms have been signed yet.</div>'; return; }
-      el.innerHTML = '<table data-kt-no-kebab="1" data-kt-paginate="25" data-kt-filter-always="1" style="width:100%;border-collapse:collapse;font-size:13px;background:#fff;border:1px solid #E5E7EB;border-radius:12px;overflow:hidden;">'
-        + '<thead><tr style="background:#F9FAFB;">' + ['Form', 'Description', 'Signed by', 'Signed (agency time)', 'Copy emailed', 'Sent back', 'Counter-signed', 'Synced', ''].map(function (h) { return '<th style="text-align:left;padding:9px 14px;font-size:11px;color:#6B7280;text-transform:uppercase;">' + h + '</th>'; }).join('') + '</tr></thead><tbody>'
-        + rows.map(function (r) {
+      /* ONE PAGE IN THE PAGE (2026-12-01, ticket #407: "UI froze 20s" on this tab, iLearn, 795 sign-offs, Android).
+         Every sign-off used to be built as a row, and kt-table-filter's pager only HID the rows past the first page.
+         ~15,000 elements stayed in the page, so every portal-wide sweep (row menus, overlays, icons, phone tables)
+         and every layout walked all of them: the tab took ~9 s of a phone's main thread and each tap on a row's ⋮
+         another 1-4 s. Now only the page on screen is built (25 by default; the reader's rows-per-page choice is
+         kept, "All" included), the same way Timesheets does it. The search, the header sort, the counts in the
+         banners and the export still cover every sign-off. The table is marked server-paged, so kt-table-filter
+         keeps only its header sorting, which is re-applied here to the whole list. */
+      var COLS = ['Form', 'Description', 'Signed by', 'Signed (agency time)', 'Copy emailed', 'Sent back', 'Counter-signed', 'Synced'];
+      el.innerHTML = '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 10px;">'
+          + '<input type="search" id="fm-comp-q" value="' + esc(FMC.q) + '" placeholder="🔍 Search form, signer, email…" aria-label="Search completed forms"'
+          + ' style="flex:1 1 200px;max-width:340px;min-width:0;width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #D1D5DB;border-radius:9px;font-size:13px;font-family:inherit;"></div>'
+        + '<table id="fm-comp-table" data-kt-no-kebab="1" data-kt-server-paged="1" data-kt-rows-key="fm-completed" style="width:100%;border-collapse:collapse;font-size:13px;background:#fff;border:1px solid #E5E7EB;border-radius:12px;overflow:hidden;">'
+        + '<thead><tr style="background:#F9FAFB;">' + COLS.concat(['']).map(function (h) { return '<th style="text-align:left;padding:9px 14px;font-size:11px;color:#6B7280;text-transform:uppercase;">' + h + '</th>'; }).join('') + '</tr></thead>'
+        + '<tbody id="fm-comp-body"></tbody></table><div id="fm-comp-pager"></div>';
+      function rowHtml(r) {
           var who = (((r.first_name || '') + ' ' + (r.last_name || '')).trim()) || r.signer_name || r.email || '—';
           // The description is what the form is FOR — a list of titles like "test 8"
           // says nothing on its own. It is mandatory at upload, so it is always there.
@@ -2213,7 +2226,7 @@
                   + (onWhom ? '<div style="font-size:11px;color:#94A3B8;margin-top:2px;">' + esc(onWhom) + '</div>' : '');
               })() + '</td>'
             + '<td style="padding:9px 8px;text-align:right;">' + kebab(r) + '</td></tr>';
-        }).join('') + '</tbody></table>';
+      }
       /* Offered only when there is something to fix — and stated as a count, because
          "some forms are missing from records" is the kind of thing an admin needs to see
          the size of before deciding whether to worry. */
@@ -2256,10 +2269,84 @@
         };
       }
 
-      wireKebabs(el, rows);
-      if (KT.enhanceTables) { KT.enhanceTables(); }
+      /* The text a person can see in each cell, worked out once per row with no DOM: the search matches exactly
+         what the old row filter matched (badges like "Awaiting review" and "Not filed" included), and the export
+         writes the same words. */
+      function cellsOf(i) {
+        if (!rows[i].__fmCells) {
+          rows[i].__fmCells = rowHtml(rows[i]).split('</td>').slice(0, COLS.length).map(function (c) {
+            return c.replace(/<[^>]*>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+          });
+        }
+        return rows[i].__fmCells;
+      }
+      var SORTKEY = {
+        'Form': function (r) { return (r.form_title || '').toLowerCase(); },
+        'Description': function (r) { return (r.form_description || '').toLowerCase(); },
+        'Signed by': function (r) { return ((((r.first_name || '') + ' ' + (r.last_name || '')).trim()) || r.signer_name || r.email || '').toLowerCase(); },
+        'Signed (agency time)': function (r) { return r.signed_at || ''; },
+        'Copy emailed': function (r) { return r.notified_at || ''; },
+        'Sent back': function (r) { return r.correction_requested_at || ''; },
+        'Counter-signed': function (r) { return r.countersigned_at || ''; },
+        'Synced': function (r) { return !r.document_id ? 0 : (!r.document_user_exists ? 1 : 2); },
+      };
+      var view = [];
+      function rebuildView() {
+        var q = (FMC.q || '').trim().toLowerCase();
+        view = [];
+        for (var i = 0; i < rows.length; i++) {
+          if (!q || cellsOf(i).join(' ').toLowerCase().indexOf(q) !== -1) { view.push(i); }
+        }
+        if (FMC.sort && SORTKEY[FMC.sort.col]) {
+          var k = SORTKEY[FMC.sort.col], dir = FMC.sort.dir === 'desc' ? -1 : 1;
+          view.sort(function (a, b) { var x = k(rows[a]), y = k(rows[b]); return (x < y ? -1 : x > y ? 1 : a - b) * dir; });
+        }
+      }
+      var tbl = el.querySelector('#fm-comp-table'), tb = el.querySelector('#fm-comp-body'), pagerEl = el.querySelector('#fm-comp-pager');
+      var RPP = KT.rowsPerPage || null;
+      var rppKey = RPP && RPP.keyFor ? RPP.keyFor(tbl) : 'fm-completed';
+      function size() { var n = RPP ? RPP.get(rppKey) : null; return (n === null || n === undefined) ? 25 : n; }
+      function drawPage() {
+        if (!tb || !tb.isConnected) { return; }
+        var per = size(), pages = per ? Math.max(1, Math.ceil(view.length / per)) : 1;
+        FMC.page = Math.min(Math.max(1, FMC.page || 1), pages);
+        var slice = per ? view.slice((FMC.page - 1) * per, FMC.page * per) : view;
+        tb.innerHTML = slice.length ? slice.map(function (i) { return rowHtml(rows[i]); }).join('')
+          : '<tr><td colspan="9" style="padding:28px;text-align:center;color:#6B7280;">No completed forms match “' + esc(FMC.q) + '”.</td></tr>';
+        wireKebabs(el, rows);   // el, not tb: its "Email the copy" and "Delete" redraw through el.parentNode
+        tbl.__ktRecordTotal = view.length;
+        if (pagerEl && KT.pagerBar) {
+          KT.pagerBar(pagerEl, FMC.page, pages, function (pg) { FMC.page = pg; drawPage(); }, {
+            size: per, total: view.length, allowAll: true,
+            onSize: function (n) { if (RPP) { RPP.set(rppKey, n); } FMC.page = 1; drawPage(); },
+          });
+        }
+        if (KT.enhanceTables) { KT.enhanceTables(); }
+      }
+      // Every export of this table is the whole list (as searched), not the page on screen.
+      tbl.__ktExportAll = function () { return { headers: COLS, rows: view.map(cellsOf) }; };
+      // The header click sorts the rows on screen (kt-polish); sort the whole list the same way, then redraw.
+      var head = tbl.querySelector('thead');
+      head.addEventListener('click', function () {
+        var on = Array.prototype.find.call(head.querySelectorAll('th'), function (th) { return th.dataset.ktSort === 'asc' || th.dataset.ktSort === 'desc'; });
+        if (!on) { return; }
+        var col = (on.textContent || '').replace(/[⇅↑↓]/g, '').trim();
+        if (!SORTKEY[col]) { return; }
+        FMC.sort = { col: col, dir: on.dataset.ktSort };
+        rebuildView(); FMC.page = 1; drawPage();
+      });
+      var qBox = el.querySelector('#fm-comp-q'), qt = null;
+      qBox.addEventListener('input', function () {
+        clearTimeout(qt);
+        qt = setTimeout(function () { FMC.q = qBox.value; rebuildView(); FMC.page = 1; drawPage(); }, 180);
+      });
+      rebuildView();
+      drawPage();
     }).catch(function (e) { el.innerHTML = '<div style="padding:24px;color:#B91C1C;">Could not load: ' + esc(e.message || '') + '</div>'; });
   }
+  /* The Completed tab's search, sort and page survive its own redraws (after a counter-sign, an email, a sync),
+     so the row someone just acted on stays in front of them. */
+  var FMC = { q: '', page: 1, sort: null };
 
   function kebab(r) {
     return '<button class="fm-kebab" data-id="' + r.id + '" data-fid="' + r.managed_form_id + '" style="width:32px;height:32px;border:1px solid #E5E7EB;background:#fff;border-radius:8px;cursor:pointer;font-size:17px;color:#475569;" title="Actions" data-kt-iconized="1">⋮</button>';
