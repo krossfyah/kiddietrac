@@ -36,10 +36,13 @@ final class PaymentReceipt
      *
      * @return array<string,mixed>|null
      */
-    public static function facts(int $paymentId): ?array
+    public static function facts(int|object $paymentId): ?array
     {
-        $p = DB::table('payments')->where('id', $paymentId)->first();
+        /* prc1201: or a partner's payment that has no row here (App\Support\PartnerReceipts::virtual) - it carries
+           its own receipt_no, and the same fields a row has. */
+        $p = is_object($paymentId) ? $paymentId : DB::table('payments')->where('id', $paymentId)->first();
         if (! $p) { return null; }
+        $paymentId = (int) ($p->id ?? 0);
 
         /* A payment belongs to one of two invoice tables. Whichever it is, the receipt
            reads the same to the family. */
@@ -106,7 +109,7 @@ final class PaymentReceipt
             'family' => ($splitPayer ? $splitPayer . ' · ' : '') . (string) (DB::table('families')->where('id', $p->family_id)->value('family_name') ?: 'Account')
                 . (($fr = \App\Support\RefCode::families([(int) $p->family_id])[(int) $p->family_id] ?? null) ? ' · ' . $fr : ''),
             'number' => $splitNo ?: (string) ($inv->invoice_number ?? $inv->number ?? ('#' . ($inv->id ?? ''))),
-            'receipt_no' => 'R-' . str_pad((string) $paymentId, 6, '0', STR_PAD_LEFT),
+            'receipt_no' => (string) ($p->receipt_no ?? ('R-' . str_pad((string) $paymentId, 6, '0', STR_PAD_LEFT))),
             'amount' => '$' . number_format((float) $p->amount, 2),
             'amount_raw' => (float) $p->amount,
             'when' => $when->format('j F Y'),
@@ -123,7 +126,7 @@ final class PaymentReceipt
      *
      * @return array{html:string,subject:string,agency_id:int,pdf:?string,filename:string}|null
      */
-    public static function build(int $paymentId): ?array
+    public static function build(int|object $paymentId): ?array
     {
         $f = self::facts($paymentId);
         if (! $f) { return null; }
@@ -164,18 +167,19 @@ final class PaymentReceipt
      * it is forwarded to simply cannot open it. The caller sends the covering note without
      * it and says so.
      */
-    public static function pdf(int $paymentId): ?string
+    public static function pdf(int|object $paymentId): ?string
     {
         /* A parent's document in the parent's language (2026-10-22): when it is made to be
            SENT (an email, the billing run), the family's guardians' language; when it is
            viewed, the viewer's (KtDompdf / MessageTranslator::pdfLocale). */
         return \App\Support\MessageTranslator::forDocument(
-            (int) (\Illuminate\Support\Facades\DB::table('payments')->where('id', $paymentId)->value('family_id') ?: 0),
+            is_object($paymentId) ? (int) ($paymentId->family_id ?? 0)
+                : (int) (\Illuminate\Support\Facades\DB::table('payments')->where('id', $paymentId)->value('family_id') ?: 0),
             fn () => self::renderPdf($paymentId)
         );
     }
 
-    private static function renderPdf(int $paymentId): ?string
+    private static function renderPdf(int|object $paymentId): ?string
     {
         try {
             $html = self::documentHtml($paymentId);
@@ -296,7 +300,7 @@ final class PaymentReceipt
      * receipt is their paper and a parent forwarding it to an employer needs it to name
      * who took the money.
      */
-    public static function documentHtml(int $paymentId): ?string
+    public static function documentHtml(int|object $paymentId): ?string
     {
         $f = self::facts($paymentId);
         if (! $f) { return null; }

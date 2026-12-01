@@ -1264,6 +1264,22 @@ class IntegrationController extends Controller
             }
         }
 
+        /* RECEIPTS FROM HERE, NOT FROM THE PARTNER (prc1201, 2026-12-01). A payment the partner recorded on its own
+           invoice gets our receipt (and the paid-in-full notice), once ever; one mirrored onto our invoices already did
+           above. App\Support\PartnerReceipts. */
+        if (array_key_exists('payments', $data) && is_array($paymentSync) && empty($paymentSync['error'])
+            && \Illuminate\Support\Facades\Schema::hasTable('external_payment_receipts')) {
+            try {
+                $prevP = $existing && $existing->payments ? (json_decode((string) $existing->payments, true) ?: []) : [];
+                $paymentSync['partner_receipts'] = \App\Support\PartnerReceipts::forPush($source, (int) $id,
+                    (array) ($data['payments'] ?? []), is_array($prevP) ? $prevP : [],
+                    array_map(fn ($a) => (string) $a['payment'], (array) ($paymentSync['applied'] ?? [])),
+                    (string) ($data['source_label'] ?? ucfirst($source)));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('partner receipts failed', ['external_id' => $data['external_id'], 'error' => $e->getMessage()]);
+            }
+        }
+
         return response()->json([
             'ok' => true, 'entity' => 'invoice', 'created' => $created,
             'id' => $id, 'external_id' => $data['external_id'], 'family_id' => $family->id,

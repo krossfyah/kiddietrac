@@ -149,10 +149,10 @@ final class PaidMail
      * Money given back on a payment. $status is the refund's: 'succeeded' / 'pending' (on its way to the card) or
      * 'manual' (approved; the centre pays it by other means). $reason is shown to the family as written, or nothing.
      */
-    public static function refunded(int $paymentId, float $amount, ?string $reason, string $status): void
+    public static function refunded(int|object $paymentId, float $amount, ?string $reason, string $status): void
     {
         try {
-            $p = DB::table('payments')->where('id', $paymentId)->first();
+            $p = is_object($paymentId) ? $paymentId : DB::table('payments')->where('id', $paymentId)->first();   // prc1201
             $f = $p ? PaymentReceipt::facts($paymentId) : null;
             if (! $p || ! $f || $amount < 0.01) return;
             $aid = (int) $f['agency_id'];
@@ -214,9 +214,12 @@ final class PaidMail
      *
      * @return list<array{to:string,subject:string,attachments:array}>
      */
-    public static function send(int $paymentId, ?string $testTo, bool $buildOnly = false): array
+    public static function send(int|object $paymentId, ?string $testTo, bool $buildOnly = false): array
     {
-        $p = DB::table('payments')->where('id', $paymentId)->first();
+        /* prc1201: or a partner payment with no row here (PartnerReceipts) - sent once by its claim in
+           external_payment_receipts, so payment_paid_mails (keyed by a row id) is neither read nor written. */
+        $virtual = is_object($paymentId);
+        $p = $virtual ? $paymentId : DB::table('payments')->where('id', $paymentId)->first();
         if (! $p || (string) $p->status !== 'succeeded' || (float) $p->amount <= 0.004) return [];
         $f = PaymentReceipt::facts($paymentId);
         if (! $f) return [];
@@ -248,7 +251,7 @@ final class PaidMail
             if ($to === '' || ! filter_var($to, FILTER_VALIDATE_EMAIL)) continue;
             if ($testTo === null) {
                 if (InvoiceReminders::bounced($to)) continue;
-                if (DB::table('payment_paid_mails')->where('payment_id', $paymentId)->where('email', $to)->exists()) continue;
+                if (! $virtual && DB::table('payment_paid_mails')->where('payment_id', $paymentId)->where('email', $to)->exists()) continue;
             }
             $share = $native && $g['pct'] !== null && (float) $g['pct'] < 99.99;
             $balance = (float) ($g['balance'] ?? ($inv->balance_due ?? 0));
@@ -293,7 +296,7 @@ final class PaidMail
                 Mail::html($mail['html'], $send);
             } else {
                 \App\Services\AgencyMailer::forAgency($agencyId)->html($mail['html'], $send);
-                DB::table('payment_paid_mails')->insertOrIgnore(['payment_id' => $paymentId, 'email' => $to,
+                if (! $virtual) DB::table('payment_paid_mails')->insertOrIgnore(['payment_id' => $paymentId, 'email' => $to,
                     'settled' => $settled ? 1 : 0, 'attachments' => count($attach), 'created_at' => now()]);
             }
             $out[] = ['to' => $to, 'subject' => $subject, 'attachments' => array_map(fn ($a) => [$a['name'], strlen($a['data'])], $attach)];

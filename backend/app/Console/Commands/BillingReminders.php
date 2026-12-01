@@ -58,6 +58,7 @@ class BillingReminders extends Command
                     continue;
                 }
             }
+            if (! $dry) \App\Support\FamilyCredits::placeAgency((int) $ag->id);   // lft1201: nobody is chased for money already sent
             foreach (\App\Support\InvoiceReminders::runAgency((int) $ag->id, $nowLocal, $dry) as $line) {
                 $dry ? Log::info('[billing:reminders DRY] agency ' . $ag->id . ' ' . $line) : null;
                 $this->line('agency ' . $ag->id . ': ' . $line);

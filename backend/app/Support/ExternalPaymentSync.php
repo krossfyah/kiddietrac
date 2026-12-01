@@ -61,6 +61,8 @@ final class ExternalPaymentSync
                 ->where('external_ref', $externalInvoiceId)->lockForUpdate()->get();
 
             $desired = [];        // key "pid|invoiceId" => row
+            $credits = [];        // pid => what no open invoice could take (lft1201, FamilyCredits)
+            $numById = [];        // invoice id => number, for every invoice a payment lands on
             $netAll = 0.0;
             $netApplied = 0.0;
             $firstNative = null;
@@ -106,7 +108,45 @@ final class ExternalPaymentSync
                 }
 
                 $split = [];
-                if ($usable->count() === 1) {
+                $credit = 0.0;
+                foreach ($usable as $n) $numById[(int) $n->id] = $n->invoice_number;
+                /* LEFTOVER (lft1201, 2026-12-01). Staff picked these invoices knowing the payment is more (or less) than
+                   they owe, and the partner said so (`leftover`): the picked ones are paid in due order, every one of
+                   them must get something, then the family's other open invoices take what is left (due order, the
+                   last one part-paid), then the rest is credit on account. A re-push gives the same answer: amounts
+                   are worked out with this payment's own rows left out. Without the flag, the old rules below. */
+                if (! empty($p['leftover'])) {
+                    $left = $net;
+                    foreach ($usable as $n) {
+                        $a = round(min($left, $remaining[$n->id]), 2);
+                        if ($a > 0.004) { $split[$n->id] = $a; $left = round($left - $a, 2); }
+                    }
+                    $short = $usable->filter(fn ($n) => ! isset($split[$n->id]) && $remaining[$n->id] > 0.004)->pluck('invoice_number')->all();
+                    if ($short) {
+                        $out['flags'][] = ['payment' => $pid, 'amount' => $net, 'applies_to' => $refs,
+                            'reason' => 'payment $' . number_format($net, 2) . ' does not reach ' . implode(', ', $short)];
+                        continue;
+                    }
+                    if ($left > 0.004) {
+                        $others = DB::table('invoices')->where('family_id', $familyId)
+                            ->whereNotIn('status', \App\Support\FamilyCredits::NOT_OPEN)->whereNotNull('invoice_number')
+                            ->whereNotIn('id', $usable->pluck('id')->all())
+                            ->orderBy('due_at')->orderBy('id')->lockForUpdate()->get();
+                        foreach ($others as $o) {
+                            if ($left <= 0.004) break;
+                            $paidO = (float) DB::table('payments')->where('invoice_id', $o->id)->where('status', 'succeeded')
+                                ->whereNot(fn ($q) => $q->where('external_source', $source)->where('external_id', $extKey)
+                                    ->where('external_ref', $externalInvoiceId))
+                                ->sum('amount');
+                            $a = round(min($left, max(0.0, round((float) $o->total - $paidO, 2))), 2);
+                            if ($a <= 0.004) continue;
+                            $split[$o->id] = $a;
+                            $numById[(int) $o->id] = $o->invoice_number;
+                            $left = round($left - $a, 2);
+                        }
+                        $credit = max(0.0, $left);
+                    }
+                } elseif ($usable->count() === 1) {
                     $n = $usable[0];
                     if ($net <= $remaining[$n->id] + 0.01) {
                         $split[$n->id] = $net;
@@ -136,8 +176,14 @@ final class ExternalPaymentSync
                 if ($refunded > 0.004) $notes .= ' · $' . number_format($refunded, 2) . ' refunded in ' . $label;
                 $date = ! empty($p['date']) ? substr((string) $p['date'], 0, 10) : null;
 
+                if ($credit > 0.004) {
+                    $credits[$pid] = ['amount' => $credit, 'method' => $method, 'reference' => $ref ? mb_substr($ref, 0, 120) : null,
+                        'date' => $date, 'notes' => $notes];
+                    $netApplied += $credit;
+                    $firstNative ??= $usable[0];
+                }
                 foreach ($split as $invId => $amt) {
-                    $n = $usable->firstWhere('id', $invId);
+                    $n = (object) ['id' => (int) $invId, 'invoice_number' => $numById[(int) $invId] ?? ''];
                     $firstNative ??= $n;
                     $netApplied += $amt;
                     $desired[$pid . '|' . $invId] = [
@@ -196,6 +242,10 @@ final class ExternalPaymentSync
 
             foreach (array_keys($touched) as $invId) {
                 self::recompute((int) $invId);
+            }
+            if (\Illuminate\Support\Facades\Schema::hasTable('family_credits')) {
+                FamilyCredits::sync($agencyId, $source, $familyId, $externalInvoiceId, $credits);   // lft1201
+                $out['credits'] = $credits;
             }
 
             /* A RECEIPT SHELL. The partner made this invoice only to hold the e-Transfer (its approval needs one); every
@@ -291,7 +341,7 @@ final class ExternalPaymentSync
         ]);
     }
 
-    private static function method(string $m): string
+    public static function method(string $m): string   // prc1201: PartnerReceipts uses it too
     {
         $k = strtolower($m);
 

@@ -93,6 +93,7 @@ final class AutopayRunner
      */
     public static function run(?int $agencyId, string $source, ?int $userId = null, ?array $only = null, bool $log = true): array
     {
+        FamilyCredits::placeAgency($agencyId);   // lft1201: a family's credit on account comes off before anything is charged
         $candidates = self::candidates($agencyId)->concat(self::guardianCandidates($agencyId))->values();
         if ($only !== null) $candidates = $candidates->whereIn('id', array_map('intval', $only))->values();
 

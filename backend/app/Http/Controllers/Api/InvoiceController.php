@@ -330,6 +330,16 @@ final class InvoiceController extends Controller
             }
         }
 
+        /* CREDIT ON ACCOUNT (lft1201): money a family sent that no open invoice could take yet. It is used on their next
+           invoice (App\Support\FamilyCredits) and until then it is theirs, so the statement shows it. */
+        if (\Illuminate\Support\Facades\Schema::hasTable('family_credits')) {
+            foreach (\App\Support\FamilyCredits::forFamily((int) $familyId) as $cr) {
+                $entries[] = ['date' => $d10($cr->paid_on ?: $cr->created_at), 'kind' => 'payment', 'ref' => '', 'inv_kind' => 'credit', 'inv_id' => 0,
+                    'inv_balance' => 0.0, 'title' => 'Credit on account', 'detail' => 'Comes off your next invoice', 'charge' => 0.0,
+                    'credit' => round((float) $cr->amount, 2)];
+            }
+        }
+
         // Oldest first; on the same day the charge comes before the payment against it.
         $order = ['charge' => 0, 'refund' => 1, 'payment' => 2, 'pending' => 3];
         usort($entries, fn ($a, $b) => [(string) $a['date'], $order[$a['kind']]] <=> [(string) $b['date'], $order[$b['kind']]]);

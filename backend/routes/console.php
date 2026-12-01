@@ -426,6 +426,8 @@ Schedule::command('db:backup')
 // Invoice/payment reminders — hourly; gated by config('billing.reminders_enabled')
 // (OFF) + per-agency settings; only fires in each agency's send-time hour.
 Schedule::command('billing:reminders')->hourlyAt(6)->withoutOverlapping();
+// lft1201: credit on account onto the family's next open invoice (also placed before autopay + reminders).
+Schedule::call(fn () => \App\Support\FamilyCredits::placeAgency())->name('billing:place-credits')->hourlyAt(21)->withoutOverlapping();
 // Yesterday's payments to each agency's admins + directors, 7 AM agency time (App\Support\PaymentAlerts, 2026-11-05).
 Schedule::command('billing:payment-summary')->hourlyAt(8)->withoutOverlapping();
 // Overdue privacy breaches to PLATFORM ADMINS only, one digest at the platform hour (8 AM Toronto), App\Support\PrivacyBreachAlerts
