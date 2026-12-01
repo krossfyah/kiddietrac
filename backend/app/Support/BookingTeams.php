@@ -75,6 +75,15 @@ class BookingTeams
             $out[] = ['emailAddress' => ['address' => $visitor, 'name' => (string) ($b->name ?? '')], 'type' => 'required'];
             $seen[strtolower($visitor)] = 1;
         }
+        /* The host of a personal-link booking (BookingLinks, 2026-12-01) is invited, so it is in their own Outlook too -
+           except the person who runs the sales@ calendar (sales.booking.email_actor): they are the organiser already. */
+        if (! empty($b->host_user_id) && (int) $b->host_user_id !== (int) \App\Support\PlatformSettings::get('sales.booking.email_actor', 1)) {
+            $he = trim((string) \Illuminate\Support\Facades\DB::table('users')->where('id', (int) $b->host_user_id)->value('email'));
+            if (filter_var($he, FILTER_VALIDATE_EMAIL) && ! isset($seen[strtolower($he)])) {
+                $seen[strtolower($he)] = 1;
+                $out[] = ['emailAddress' => ['address' => $he], 'type' => 'required'];
+            }
+        }
         foreach (self::invitees($b) as $e) {
             if (isset($seen[strtolower($e)])) continue;
             $seen[strtolower($e)] = 1;

@@ -1610,6 +1610,35 @@
     ov.appendChild(box); document.body.appendChild(ov);
   }
 
+  /* MY BOOKING LINK (2026-12-01, App\Support\BookingLinks): each person on the team has their own
+     www.kiddietrac.com/book/<name>. It offers only their free times (working hours, time off, blocked time, meetings)
+     and the request comes to them alone; it shows on this calendar at once and they accept, change or decline it. */
+  async function myBookingLink() {
+    var body = el('div', { style: 'font-size:13.5px;color:#334155' }, [el('div', { style: 'color:#94A3B8' }, ['Loading…'])]);
+    KT.Shell.Modal.open({ title: '🔗 My booking link', body: body, actions: [{ label: 'Close' }] });
+    try {
+      var r = await Api.get('/sales/booking-link');
+      clear(body);
+      body.appendChild(el('div', { style: 'margin-bottom:10px' }, ['People who open your link see only the times you are free and book a meeting with you. Each request comes to you to accept, change or decline, and goes on your calendar here.']));
+      if (!r.hours_set) body.appendChild(el('div', { style: 'border:1px solid #FCD34D;background:#FFFBEB;color:#92400E;border-radius:10px;padding:8px 10px;margin-bottom:10px' },
+        ['You have not set working hours yet, so the usual weekday booking hours are offered. Set them with 🕘 Working hours.']));
+      [['Your link', r.url], ['For your email signature', r.signature], ['For your out-of-office reply', r.ooo]].forEach(function (row) {
+        var inp = el('input', { type: 'text', readonly: 'readonly', value: row[1], style: 'flex:1;min-width:0;height:32px;border:1px solid #CBD5E1;border-radius:8px;padding:0 8px;font-size:13px;background:#F8FAFC' });
+        var cp = btn('Copy', 'light', async function () {
+          var ok = false;
+          try { await navigator.clipboard.writeText(row[1]); ok = true; } catch (e) {}
+          if (!ok) { try { inp.select(); ok = document.execCommand('copy'); } catch (e) {} }
+          toast(ok ? '🔗' : '⚠️', ok ? 'Link copied' : 'Select the link and copy it', '');
+        });
+        body.appendChild(el('div', { style: 'font-weight:700;font-size:12.5px;margin:8px 0 4px' }, [row[0]]));
+        body.appendChild(el('div', { style: 'display:flex;gap:8px;align-items:center' }, [inp, cp]));
+      });
+    } catch (e) {
+      clear(body);
+      body.appendChild(el('div', { style: 'color:#B91C1C' }, [e.message || 'Could not get your booking link.']));
+    }
+  }
+
   async function copySignLink(q) {
     try {
       var r = await Api.post('/sales/quotes/' + q.id + '/sign-link', {});
@@ -2578,6 +2607,7 @@
       bar.appendChild(btn('🤝 New meeting', 'primary', function () { if (KT.Meeting) KT.Meeting.compose({ scope: 'platform', date: st.view === 'week' ? (range()[0] > todayEt() ? range()[0] : todayEt()) : todayEt(), onSaved: load }); }));
       bar.appendChild(btn('＋ Time off / block', 'light', function () { editor(null, { date: st.view === 'week' ? range()[0] : todayEt(), kind: 'block' }); }));
       bar.appendChild(btn('🕘 Working hours', 'ghost', function () { hoursEditor(); }));
+      bar.appendChild(btn('🔗 My booking link', 'ghost', function () { myBookingLink(); }));
     }
     function legendBar() {
       clear(legend);

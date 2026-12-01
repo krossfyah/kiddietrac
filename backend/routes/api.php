@@ -285,6 +285,8 @@ Route::get('/marketing-site/config', [\App\Http\Controllers\Api\MarketingSiteCon
 Route::post('/marketing-site/lead', [\App\Http\Controllers\Api\MarketingSiteController::class, 'submitLead'])->middleware([\App\Http\Middleware\RejectTestVisitors::class, 'throttle:5,1,mklead']);
 // Website booking wizard (2026-09-29): month availability + book a meeting
 Route::get('/marketing-site/booking/availability', [\App\Http\Controllers\Api\MarketingBookingController::class, 'availability'])->middleware('throttle:60,1,mkbooka');
+// Personal booking links (2026-12-01, App\Support\BookingLinks): whose link it is (first name only).
+Route::get('/marketing-site/booking/host/{slug}', [\App\Http\Controllers\Api\MarketingBookingController::class, 'host'])->where('slug', '[a-z0-9-]{1,40}')->middleware('throttle:60,1,mkbookh');
 Route::post('/marketing-site/booking', [\App\Http\Controllers\Api\MarketingBookingController::class, 'store'])->middleware([\App\Http\Middleware\RejectTestVisitors::class, 'throttle:6,60,mkbook']);
 // A "pick a new time" link from a missed sales meeting (2026-11-28, App\Support\NoShow): the wizard's prefill. Signed token, throttled.
 Route::get('/marketing-site/rebook/{token}', [\App\Http\Controllers\Api\MarketingBookingController::class, 'rebook'])->where('token', '[a-z0-9-]{10,80}')->middleware([\App\Http\Middleware\RejectTestVisitors::class, 'throttle:30,1,mkrebook']);
@@ -765,6 +767,7 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::post('/prospects/{id}/convert', [\App\Http\Controllers\Api\SalesProspectController::class, 'convert'])->whereNumber('id');
             // Website meeting requests: accept / modify / decline (2026-10-23).
             Route::get('/bookings', [\App\Http\Controllers\Api\SalesBookingController::class, 'index']);
+            Route::get('/booking-link', [\App\Http\Controllers\Api\SalesBookingController::class, 'myLink']);   // my personal booking link (BookingLinks, 2026-12-01)
             Route::get('/bookings/calendar', [\App\Http\Controllers\Api\SalesBookingController::class, 'calendar']);   // the sales@ Outlook calendar (2026-11-04)
             /* Sales -> Email (2026-10-26): the email client on the ONE shared sales@ mailbox. kt_mailbox=sales switches
                the email controllers from "my mailboxes" to the shared one (App\Support\SalesMailbox). */

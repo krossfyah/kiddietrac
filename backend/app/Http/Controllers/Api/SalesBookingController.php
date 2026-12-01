@@ -26,9 +26,11 @@ class SalesBookingController extends Controller
     public static function alertSales(object $b): void
     {
         try {
-            $ids = DB::table('role_assignments')->whereIn('role', ['platform_admin', 'sales_rep'])->where('active', true)
-                ->distinct()->limit(25)->pluck('user_id');
-            $title = '📅 New meeting request';
+            // Booked through someone's own link (BookingLinks, 2026-12-01): only they are alerted.
+            $ids = $b->host_user_id ? collect([(int) $b->host_user_id])
+                : DB::table('role_assignments')->whereIn('role', ['platform_admin', 'sales_rep'])->where('active', true)
+                    ->distinct()->limit(25)->pluck('user_id');
+            $title = $b->host_user_id ? '📅 New meeting request for you' : '📅 New meeting request';
             $body = $b->name . ($b->agency ? ' (' . $b->agency . ')' : '') . ' — ' . BookingMail::typeName($b) . ', ' . BookingMail::whenEt($b->starts_at) . '. Accept, modify or decline.';
             foreach ($ids as $uid) {
                 \App\Support\Notify::write(['user_id' => (int) $uid, 'type' => 'booking_request', 'title' => $title, 'body' => $body,
@@ -196,11 +198,13 @@ class SalesBookingController extends Controller
         $data = $request->validate(['teams_url' => ['nullable', 'url', 'max:1000'], 'note' => ['nullable', 'string', 'max:1000'], 'invitees' => ['nullable', 'max:2000']]);
         $b = $this->load($id);
         abort_unless($b->status === 'requested', 422, 'Only a pending request can be accepted.');
-        $b->host_user_id = (int) $request->user()->id;
+        // A request made through someone's own booking link stays theirs, whoever accepts it (BookingLinks, 2026-12-01).
+        $hostId = (int) ($b->host_user_id ?: $request->user()->id);
+        $b->host_user_id = $hostId;
         $b->invitees = $this->invitees($request, $b);
         $t = $this->teams($b, $data['teams_url'] ?? null);
         DB::table('marketing_bookings')->where('id', $id)->update(['status' => 'booked', 'teams_url' => $t['url'], 'teams_event_id' => $t['event_id'], 'invitees' => $b->invitees,
-            'host_user_id' => $request->user()->id, 'decided_by' => $request->user()->id, 'decided_at' => now(), 'sales_note' => $data['note'] ?? null, 'updated_at' => now()]);
+            'host_user_id' => $hostId, 'decided_by' => $request->user()->id, 'decided_at' => now(), 'sales_note' => $data['note'] ?? null, 'updated_at' => now()]);
         $b = $this->load($id);
         $ok = BookingMail::visitor($b, 'confirmed');
         DB::table('marketing_bookings')->where('id', $id)->update(['confirm_mail' => $ok ? 'sent' : 'failed']);
@@ -232,13 +236,13 @@ class SalesBookingController extends Controller
         $old = $b->starts_at;
         $moved = Carbon::parse($old, 'UTC')->timestamp !== $start->copy()->utc()->timestamp || $min !== (int) $b->duration_min || $type !== $b->type;
         $b->starts_at = $start->copy()->utc()->format('Y-m-d H:i:s'); $b->ends_at = $end->copy()->utc()->format('Y-m-d H:i:s');
-        $b->type = $type; $b->duration_min = $min; $b->host_user_id = (int) $request->user()->id;
+        $b->type = $type; $b->duration_min = $min; $b->host_user_id = (int) ($b->host_user_id ?: $request->user()->id);   // a personal-link booking stays its host's (BookingLinks)
         $b->invitees = $this->invitees($request, $b);
         $t = $this->teams($b, $data['teams_url'] ?? null);
         DB::table('marketing_bookings')->where('id', $id)->update([
             'status' => 'booked', 'type' => $type, 'duration_min' => $min, 'starts_at' => $b->starts_at, 'ends_at' => $b->ends_at,
             'local_date' => $data['date'], 'local_time' => $data['time'], 'teams_url' => $t['url'], 'teams_event_id' => $t['event_id'], 'invitees' => $b->invitees,
-            'sequence' => (int) $b->sequence + 1, 'host_user_id' => $request->user()->id, 'decided_by' => $request->user()->id, 'decided_at' => now(),
+            'sequence' => (int) $b->sequence + 1, 'host_user_id' => $b->host_user_id, 'decided_by' => $request->user()->id, 'decided_at' => now(),
             'sales_note' => $data['note'] ?? null, 'updated_at' => now(),
         ]);
         $b = $this->load($id);
@@ -276,5 +280,17 @@ class SalesBookingController extends Controller
         \App\Support\Audit::write(['user_id' => (int) $request->user()->id, 'agency_id' => null, 'action' => 'booking.settings', 'entity_type' => 'platform', 'entity_id' => null,
             'payload' => json_encode(['summary' => 'Default Teams link for meetings ' . (trim((string) ($data['default_link'] ?? '')) !== '' ? 'saved' : 'cleared')]), 'created_at' => now()]);
         return response()->json(['ok' => true, 'default_link' => (string) PlatformSettings::get(self::DEFAULT_LINK, '')]);
+    }
+
+    /** GET /sales/booking-link - my personal booking link (App\Support\BookingLinks), made the first time I ask. */
+    public function myLink(Request $request): JsonResponse
+    {
+        $uid = (int) $request->user()->id;
+        $slug = \App\Support\BookingLinks::forUser($uid);
+        abort_unless($slug, 403, 'Booking links are for the KiddieTrac team.');
+        return response()->json(\App\Support\BookingLinks::urls($slug) + [
+            'slug' => $slug,
+            'hours_set' => DB::table('sales_availability')->where('user_id', $uid)->exists(),
+        ]);
     }
 }

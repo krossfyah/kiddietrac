@@ -60,7 +60,9 @@ class MarketingBookingController extends Controller
         foreach (StatHolidays::between($first, $last, 'CA') as $h) {
             $holidays[$h['observed'] ?? $h['date']] = $h['name'];
         }
-        $busy = $this->busy($first, $last);
+        // A personal booking link (?with=<slug>, App\Support\BookingLinks): only that person's free times.
+        $host = \App\Support\BookingLinks::resolve($request->query('with'));
+        $busy = $host ? [] : $this->busy($first, $last);
 
         $days = [];
         for ($d = $first->copy(); $d->lte($last); $d->addDay()) {
@@ -74,7 +76,7 @@ class MarketingBookingController extends Controller
             if (! $why) {
                 foreach (self::STARTS as $t) {
                     $slots[] = ['time' => $t, 'at' => Carbon::createFromFormat('Y-m-d H:i', $ds . ' ' . $t, self::TZ)->toIso8601String(),
-                        'free' => $this->slotFree($ds, $t, self::TYPES[$type]['min'], $busy)];
+                        'free' => $this->slotFree($ds, $t, self::TYPES[$type]['min'], $busy, $host ? (int) $host->id : null)];
                 }
                 if (! array_filter($slots, fn ($s) => $s['free'])) $why = 'full';
             }
@@ -85,6 +87,7 @@ class MarketingBookingController extends Controller
             'tz' => self::TZ, 'month' => $first->format('Y-m'), 'min_day' => $minDay, 'max_day' => $maxDay,
             'types' => collect(self::TYPES)->map(fn ($t, $k) => ['id' => $k, 'name' => $t['name'], 'min' => $t['min']])->values(),
             'days' => $days,
+            'host' => $host ? ['first_name' => $host->first_name] : null,
         ]);
     }
 
@@ -110,6 +113,7 @@ class MarketingBookingController extends Controller
             'rebook'  => ['nullable', 'string', 'max:80'],   // the signed "pick a new time" link (App\Support\NoShow)
             // Where the booking link was opened from (2026-12-01): /book?src=signature|ooo; plain website = none.
             'source'  => ['nullable', 'string', 'max:30', 'regex:/^[a-z0-9-]*$/'],
+            'with'    => ['nullable', 'string', 'max:40'],   // a personal booking link's slug (App\Support\BookingLinks)
         ]);
         if ($data['meet_via'] === 'phone' && trim((string) ($data['phone'] ?? '')) === '') {
             return response()->json(['message' => 'Please add a phone number so we can call you.', 'errors' => ['phone' => ['required']]], 422);
@@ -126,11 +130,13 @@ class MarketingBookingController extends Controller
         $end = $start->copy()->addMinutes($type['min']);
 
         $email = strtolower(trim($data['email']));
-        $id = DB::transaction(function () use ($data, $start, $end, $type, $email, $request) {
+        $host = \App\Support\BookingLinks::resolve($data['with'] ?? null);
+        $hostId = $host ? (int) $host->id : null;
+        $id = DB::transaction(function () use ($data, $start, $end, $type, $email, $request, $hostId) {
             // Serialise bookings so two visitors cannot take the same time.
             DB::table('marketing_bookings')->lockForUpdate()->whereIn('status', ['booked', 'requested'])
                 ->where('starts_at', '<', $start->copy()->endOfDay()->utc())->where('ends_at', '>', $start->copy()->startOfDay()->utc())->get(['id']);
-            if (! $this->slotFree($data['date'], $data['time'], $type['min'], $this->busy($start->copy()->startOfDay(), $start->copy()->endOfDay()))) {
+            if (! $this->slotFree($data['date'], $data['time'], $type['min'], $hostId ? [] : $this->busy($start->copy()->startOfDay(), $start->copy()->endOfDay()), $hostId)) {
                 return null;
             }
             return DB::table('marketing_bookings')->insertGetId([
@@ -142,6 +148,7 @@ class MarketingBookingController extends Controller
                 'children' => trim((string) ($data['children'] ?? '')) ?: null, 'notes' => trim((string) ($data['notes'] ?? '')) ?: null,
                 'visitor_tz' => $data['visitor_tz'] ?? null, 'lang' => $data['lang'] ?? 'en',
                 'source' => ($data['source'] ?? '') !== '' ? $data['source'] : null,
+                'host_user_id' => $hostId,
                 'status' => 'requested', 'requested_starts_at' => $start->copy()->utc(), 'ip' => substr((string) $request->ip(), 0, 45),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
@@ -219,7 +226,7 @@ class MarketingBookingController extends Controller
             ->map(fn ($r) => [Carbon::parse($r->starts_at, 'UTC')->timestamp, Carbon::parse($r->ends_at, 'UTC')->timestamp])->all();
     }
 
-    private function slotFree(string $date, string $time, int $min, array $busy): bool
+    private function slotFree(string $date, string $time, int $min, array $busy, ?int $hostId = null): bool
     {
         $s = Carbon::createFromFormat('Y-m-d H:i', $date . ' ' . $time, self::TZ);
         $e = $s->copy()->addMinutes($min);
@@ -230,7 +237,17 @@ class MarketingBookingController extends Controller
         /* SOMEONE HAS TO BE THERE (2026-10-23, Sales → Calendar): once the sales team has
            set working hours, a time is offered only when at least one person is working and
            has no time off, blocked time or meeting then. */
+        // A personal link: that one person must be free (BookingLinks, 2026-12-01).
+        if ($hostId) return \App\Support\SalesCalendar::hostFree($hostId, $s, $e);
         return \App\Support\SalesCalendar::someoneFree($s, $e);
+    }
+
+    /** GET /marketing-site/booking/host/{slug} - whose personal booking link this is (first name only). */
+    public function host(string $slug): JsonResponse
+    {
+        $h = \App\Support\BookingLinks::resolve($slug);
+        return $h ? response()->json(['ok' => true, 'first_name' => $h->first_name])
+            : response()->json(['ok' => false, 'message' => 'That booking link is no longer active.'], 404);
     }
 
     private function when(object $b): string

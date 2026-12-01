@@ -77,4 +77,50 @@ class SalesCalendar
         }
         return false;
     }
+
+    private static array $hostDay = [];
+
+    /**
+     * Is THIS person free for [start, end)? (2026-12-01, personal booking links, App\Support\BookingLinks.)
+     * Inside their working hours when they have set any (otherwise the wizard's own weekday hours stand), and no time
+     * off / blocked time / meeting / "out" on their Sales calendar, no meeting they organise or attend on the KiddieTrac
+     * calendar, and no booking they host that is requested or confirmed.
+     */
+    public static function hostFree(int $uid, Carbon $start, Carbon $end, ?int $ignoreBooking = null): bool
+    {
+        $tz = BookingMail::TZ;
+        $s = $start->copy()->tz($tz); $e = $end->copy()->tz($tz);
+        if ($e->toDateString() !== $s->toDateString()) return false;
+        $from = $s->format('H:i'); $to = $e->format('H:i');
+        $date = $s->toDateString();
+        $key = $uid . '|' . $date;
+        if (! isset(self::$hostDay[$key])) {
+            $hours = [];
+            foreach (DB::table('sales_availability')->where('user_id', $uid)->get() as $h) $hours[(int) $h->weekday][] = [substr((string) $h->start_time, 0, 5), substr((string) $h->end_time, 0, 5)];
+            $d0 = Carbon::parse($date, $tz)->startOfDay()->utc(); $d1 = Carbon::parse($date, $tz)->endOfDay()->utc();
+            $busy = [];
+            $ts = fn ($v) => Carbon::parse($v, 'UTC')->timestamp;
+            foreach (DB::table('sales_calendar_events')->where('user_id', $uid)->where('starts_at', '<', $d1)->where('ends_at', '>', $d0)
+                ->where(fn ($q) => $q->whereIn('kind', ['meeting', 'block', 'time_off'])->orWhere(fn ($w) => $w->where('kind', 'where')->where('where', 'out')))
+                ->get(['starts_at', 'ends_at']) as $r) $busy[] = [$ts($r->starts_at), $ts($r->ends_at), 0];
+            foreach (DB::table('marketing_bookings')->where('host_user_id', $uid)->whereIn('status', ['requested', 'booked'])->where('starts_at', '<', $d1)->where('ends_at', '>', $d0)
+                ->get(['id', 'starts_at', 'ends_at']) as $r) $busy[] = [$ts($r->starts_at), $ts($r->ends_at), (int) $r->id];
+            foreach (DB::table('meetings as m')->where('m.status', 'scheduled')->where('m.starts_at', '<', $d1)->where('m.ends_at', '>', $d0)
+                ->where(fn ($q) => $q->where('m.organizer_id', $uid)->orWhereExists(fn ($x) => $x->from('meeting_attendees as ma')->whereColumn('ma.meeting_id', 'm.id')->where('ma.user_id', $uid)))
+                ->get(['m.starts_at', 'm.ends_at']) as $r) $busy[] = [$ts($r->starts_at), $ts($r->ends_at), 0];
+            self::$hostDay[$key] = ['hours' => $hours, 'busy' => $busy];
+        }
+        $day = self::$hostDay[$key];
+        if ($day['hours']) {
+            $in = false;
+            foreach ($day['hours'][(int) $s->dayOfWeek] ?? [] as [$hs, $he]) if ($hs <= $from && $he >= $to) { $in = true; break; }
+            if (! $in) return false;
+        }
+        $a = $s->copy()->utc()->timestamp; $b = $e->copy()->utc()->timestamp;
+        foreach ($day['busy'] as [$bs, $be, $bid]) {
+            if ($ignoreBooking && $bid === $ignoreBooking) continue;
+            if ($a < $be && $b > $bs) return false;
+        }
+        return true;
+    }
 }
