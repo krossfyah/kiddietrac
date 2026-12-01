@@ -37,14 +37,14 @@
     catch (e) { body.innerHTML = '<div class="kt-card">' + esc((e && e.message) || 'Could not load') + '</div>'; return; }
     var rows = d.seasons || [];
     body.innerHTML = '<div class="kt-card" style="margin-bottom:14px;"><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;">'
-      + '<img src="' + esc(d.current ? d.current.image_url : d.default_url) + '" alt="" style="width:260px;max-width:100%;border-radius:10px;border:1px solid #E2E8F0;">'
+      + '<img data-previmg="now" data-kttip="Preview email" src="' + esc(d.current ? d.current.image_url : d.default_url) + '" alt="" style="cursor:zoom-in;width:260px;max-width:100%;border-radius:10px;border:1px solid #E2E8F0;">'
       + '<div style="flex:1;min-width:220px;"><div style="font-size:11px;font-weight:800;color:#64748B;letter-spacing:.5px;text-transform:uppercase;">In use right now</div>'
       + '<div style="font-size:17px;font-weight:800;margin-top:2px;">' + esc(d.current ? d.current.name : 'Standard header') + '</div>'
       + '<div style="font-size:13px;color:#64748B;margin-top:4px;line-height:1.5;">Every KiddieTrac email uses this banner. It switches automatically at the start and end of each season (' + esc(d.tz) + '). White-label agencies keep their own logo.</div></div>'
       + '<button type="button" id="es-add" class="kt-btn kt-btn-primary">＋ Add a season</button></div></div>'
       + (rows.length ? rows.map(function (s, i) {
           return '<div class="kt-card" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:10px;' + (s.active ? '' : 'opacity:.6;') + '">'
-            + '<img src="' + esc(s.image_url) + '" alt="" style="width:220px;max-width:100%;border-radius:10px;border:1px solid #E2E8F0;">'
+            + '<img data-previmg="' + i + '" data-kttip="Preview email" src="' + esc(s.image_url) + '" alt="" style="cursor:zoom-in;width:220px;max-width:100%;border-radius:10px;border:1px solid #E2E8F0;">'
             + '<div style="flex:1;min-width:200px;"><div style="font-size:15px;font-weight:800;">' + esc(s.name)
             + (d.current && d.current.id === s.id ? ' <span style="font-size:11px;font-weight:800;background:#ECFDF5;color:#047857;border-radius:999px;padding:2px 8px;">LIVE NOW</span>' : '')
             + (s.active ? '' : ' <span style="font-size:11px;font-weight:800;background:#F1F5F9;color:#64748B;border-radius:999px;padding:2px 8px;">OFF</span>') + '</div>'
@@ -56,7 +56,8 @@
 
     body.querySelector('#es-add').addEventListener('click', function () { editDialog(null, function () { render(main); }); });
     body.querySelectorAll('[data-edit]').forEach(function (b) { b.addEventListener('click', function () { editDialog(rows[+b.getAttribute('data-edit')], function () { render(main); }); }); });
-    body.querySelectorAll('[data-prev]').forEach(function (b) { b.addEventListener('click', function () { preview(rows[+b.getAttribute('data-prev')].image_url); }); });
+    body.querySelectorAll('[data-prev]').forEach(function (b) { b.addEventListener('click', function () { var r = rows[+b.getAttribute('data-prev')]; preview(r.image_url, r.name); }); });
+    body.querySelectorAll('[data-previmg]').forEach(function (im) { im.addEventListener('click', function () { var i = im.getAttribute('data-previmg'); if (i === 'now') preview(d.current ? d.current.image_url : d.default_url, d.current ? d.current.name : 'Standard header'); else { var r = rows[+i]; preview(r.image_url, r.name); } }); });
     body.querySelectorAll('[data-del]').forEach(function (b) {
       b.addEventListener('click', async function () {
         var s = rows[+b.getAttribute('data-del')];
@@ -67,19 +68,18 @@
     });
   }
 
-  async function preview(url) {
+  /* PREVIEW IN THE HOUSE POPUP (2026-12-01, Anthony: "i can't preview the seasonal email headers with a popup
+     preview"). The old preview built its own full-screen overlay outside the shell's popup system; it now opens in
+     Shell.Modal (large) like every other popup, with the email drawn in a sandboxed frame. Clicking a banner
+     thumbnail opens it too. */
+  async function preview(url, name) {
     var r;
     try { r = await Api.post('/admin/email-header-seasons/preview', { image_url: url }); } catch (e) { toast((e && e.message) || 'Could not preview', 'error'); return; }
-    var ov = document.createElement('div');
-    ov.setAttribute('data-no-modal-guard', '1'); ov.className = 'kt-scrim';
-    ov.style.cssText = 'position:fixed;inset:0;z-index:2147481200;display:flex;align-items:center;justify-content:center;padding:16px;';
-    ov.innerHTML = '<div style="background:#fff;border-radius:14px;width:100%;max-width:720px;height:min(88vh,900px);display:flex;flex-direction:column;overflow:hidden;">'
-      + '<div style="padding:12px 16px;border-bottom:1px solid #E2E8F0;display:flex;align-items:center;"><div style="flex:1;font-weight:800;">Email preview — nothing is sent</div><button type="button" class="kt-btn" data-close>Close</button></div>'
-      + '<iframe sandbox="" style="flex:1;width:100%;border:0;background:#F4F6F8;"></iframe></div>';
-    ov.querySelector('iframe').srcdoc = r.html || '';
-    ov.querySelector('[data-close]').addEventListener('click', function () { ov.remove(); });
-    ov.addEventListener('click', function (e) { if (e.target === ov) ov.remove(); });
-    document.body.appendChild(ov);
+    var box = document.createElement('div');
+    box.innerHTML = '<div style="font-size:13px;color:#64748B;margin:0 0 10px;">How a KiddieTrac email looks with this banner. Nothing is sent.</div>'
+      + '<iframe sandbox="" title="Email preview" style="display:block;width:100%;height:min(66vh,760px);border:1px solid #E2E8F0;border-radius:10px;background:#F4F6F8;"></iframe>';
+    box.querySelector('iframe').srcdoc = (r && r.html) || '';
+    KT.Shell.Modal.open({ title: 'Email preview' + (name ? ' · ' + name : ''), body: box, large: true, actions: [{ label: 'Close', primary: true }] });
   }
 
   function editDialog(s, done) {

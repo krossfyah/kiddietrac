@@ -47,36 +47,32 @@ final class NotificationUnreadController extends Controller
     }
 
     /**
-     * GET /api/v1/notifications/phone-history?before=<id>
+     * GET /api/v1/notifications/phone-history?page=<n>
      *
      * "Sent to my phone" (2026-12-01, Anthony: where do I see every notification sent to my
      * phone?). The bell inbox is not that list: about thirty features push straight to the
      * phone (messages, walkie, calls, Safe Arrival, ratio and sleep alerts, reminders) without
      * a bell row. Every push IS recorded, per recipient, by PushAudit (audit_logs push.*,
      * entity user = the person), so this reads the caller's OWN rows only - never anyone
-     * else's, whatever agency is active. Newest first, 50 a page by id cursor.
+     * else's, whatever agency is active. Newest first, 12 a page with a total, so the screen
+     * draws the same numbered pager as the inbox (2026-12-01, Anthony: pagination on every tab).
      * Failure detail is not passed through (no raw errors): the outcome says enough.
      */
     public function phoneHistory(Request $request): JsonResponse
     {
         $uid = (int) $request->user()->id;
-        $before = max(0, (int) $request->query('before', 0));
-        $per = 50;
-
-        $q = DB::table('audit_logs')
+        $per = 12;
+        $base = DB::table('audit_logs')
             ->where('entity_type', 'user')
             ->where('entity_id', $uid)
-            ->whereIn('action', ['push.sent', 'push.no_device', 'push.suppressed', 'push.failed'])
-            ->orderByDesc('id')
-            ->limit($per + 1)
-            ->select('id', 'action', 'payload', 'created_at');
-        if ($before > 0) {
-            $q->where('id', '<', $before);
-        }
-        $rows = $q->get();
-        $more = $rows->count() > $per;
+            ->whereIn('action', ['push.sent', 'push.no_device', 'push.suppressed', 'push.failed']);
+        $total = (clone $base)->count();
+        $pages = max(1, (int) ceil($total / $per));
+        $page = min($pages, max(1, (int) $request->query('page', 1)));
+        $rows = $base->orderByDesc('id')->offset(($page - 1) * $per)->limit($per)
+            ->select('id', 'action', 'payload', 'created_at')->get();
 
-        $items = $rows->take($per)->map(function ($r) {
+        $items = $rows->map(function ($r) {
             $p = json_decode((string) $r->payload, true) ?: [];
             $reason = (string) ($p['reason'] ?? '');
 
@@ -93,7 +89,10 @@ final class NotificationUnreadController extends Controller
 
         return response()->json([
             'items' => $items,
-            'next_before' => $more && $items->count() ? $items->last()['id'] : null,
+            'page' => $page,
+            'pages' => $pages,
+            'per_page' => $per,
+            'total' => $total,
         ]);
     }
 

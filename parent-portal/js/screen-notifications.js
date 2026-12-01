@@ -327,7 +327,7 @@
     var cache = [];
 
     var _npage = 1, _nlastF = filter.value, N_PER = 12;
-    var ph = { items: [], next: null, loaded: false, loading: false, failed: false };
+    var ph = { items: [], page: 1, pages: 1, total: 0, per: 12, loaded: false, loading: false, failed: false };
     function phoneOutcome(it) {
       var dev = it.channel === 'browser' ? 'browser' : 'phone';
       if (it.outcome === 'sent') return { t: it.channel === 'browser' ? 'Sent to your browser' : 'Sent to your phone', c: '#047857', bg: '#ECFDF5' };
@@ -335,13 +335,14 @@
       if (it.outcome === 'suppressed') return { t: 'Not sent: held back' + (it.reason ? ' (' + it.reason + ')' : ''), c: '#475569', bg: '#F1F5F9' };
       return { t: 'Could not be delivered', c: '#B91C1C', bg: '#FEF2F2' };
     }
-    function loadPhone(more) {
+    function loadPhone(page) {
       if (ph.loading) return;
       ph.loading = true; ph.failed = false;
-      Api.get('/notifications/phone-history' + (more && ph.next ? '?before=' + ph.next : '')).then(function (d) {
-        var items = (d && d.items) || [];
-        ph.items = more ? ph.items.concat(items) : items;
-        ph.next = d && d.next_before; ph.loaded = true;
+      Api.get('/notifications/phone-history?page=' + (page || 1)).then(function (d) {
+        ph.items = (d && d.items) || [];
+        ph.page = (d && d.page) || 1; ph.pages = (d && d.pages) || 1; ph.total = (d && d.total) || 0; ph.per = (d && d.per_page) || 12;
+        ph.loaded = true;
+        try { listWrap.scrollIntoView({ block: 'nearest' }); } catch (e) {}
       }).catch(function () { ph.failed = true; }).then(function () {
         ph.loading = false;
         if (listWrap.isConnected && filter.value === 'phone') paint();
@@ -351,7 +352,7 @@
       Dom.clear(listWrap);
       if (!ph.loaded) {
         listWrap.appendChild(Dom.el('div', { style: 'padding:40px;text-align:center;color:#64748B;' }, ph.failed ? 'Could not load your phone history. Check your connection and try again.' : 'Loading…'));
-        if (!ph.loading && !ph.failed) loadPhone(false);
+        if (!ph.loading && !ph.failed) loadPhone(1);
         return;
       }
       listWrap.appendChild(Dom.el('div', { style: 'padding:10px 18px;font-size:12.5px;color:#64748B;background:#F8FAFC;border-bottom:1px solid #F1F5F9;' },
@@ -374,11 +375,14 @@
         row.appendChild(body);
         listWrap.appendChild(row);
       });
-      if (ph.next) {
-        var mb = Dom.el('button', { type: 'button', class: 'kt-ntf-more', 'data-kt-iconized': '1' }, ph.loading ? 'Loading…' : 'Show older');
-        mb.addEventListener('click', function () { mb.textContent = 'Loading…'; loadPhone(true); });
-        listWrap.appendChild(mb);
-      }
+      // The same numbered pager as the inbox (KT.pagerBar), 12 a page.
+      var first = (ph.page - 1) * ph.per + 1, last = first + ph.items.length - 1;
+      var pager = Dom.el('div', { style: 'display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px 18px;border-top:1px solid #F3F4F6;background:#FCFCFD;' });
+      pager.appendChild(Dom.el('div', { style: 'font-size:12.5px;color:#6B7280;font-weight:600;' }, 'Showing ' + first + '–' + last + ' of ' + ph.total));
+      var pnav = Dom.el('div');
+      pager.appendChild(pnav);
+      if (ph.pages > 1 && window.KT && KT.pagerBar) { KT.pagerBar(pnav, ph.page, ph.pages, function (p) { loadPhone(p); }); pnav.style.margin = '0'; }
+      listWrap.appendChild(pager);
     }
     function paint() {
       // Select / Read all act on the inbox: not shown on the phone history.

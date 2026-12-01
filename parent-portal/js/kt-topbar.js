@@ -453,16 +453,19 @@
       /* The way to the person's own inbox. Without it the badge could show a number with nothing in the panel to
          explain it. A footer under the one list, not a pinned block above it (2026-11-26, Anthony: "on the bell alerts
          for you and agency activity should be combined and not separated"). */
-      if (openOwn > 0) {
+      /* Always there, with "📱 Sent to my phone" beside it (2026-12-01, Anthony: the bell should get to the phone
+         history too): every push sent to this person, #notifications?tab=phone. */
+      {
         var own = document.createElement('div');
         own.id = 'kt-notif-own';
-        own.style.cssText = 'display:flex;gap:11px;align-items:center;padding:9px 16px;flex-shrink:0;'
-          + 'border-top:1px solid #E2E8F0;background:#F8FAFC;cursor:pointer;';
-        own.innerHTML = '<span style="font-size:15px;">📬</span>'
-          + '<span style="flex:1;min-width:0;font-size:12.5px;color:#0D1B2A;">Your inbox · '
-          + '<strong>' + (openOwn > 99 ? '99+' : openOwn) + '</strong> new</span>'
-          + '<span style="font-size:12px;color:#1F6080;font-weight:700;">Open ›</span>';
-        own.addEventListener('click', function () { closeNotif(); go('#notifications'); });
+        own.style.cssText = 'display:flex;gap:8px;align-items:stretch;padding:0;flex-shrink:0;border-top:1px solid #E2E8F0;background:#F8FAFC;';
+        own.innerHTML = '<button type="button" data-kt-iconized="1" data-go="#notifications" style="flex:1;min-width:0;display:flex;gap:9px;align-items:center;padding:9px 16px;border:0;background:transparent;cursor:pointer;text-align:left;font:inherit;">'
+          + '<span style="font-size:15px;">📬</span><span style="flex:1;min-width:0;font-size:12.5px;color:#0D1B2A;">Your inbox'
+          + (openOwn > 0 ? ' · <strong>' + (openOwn > 99 ? '99+' : openOwn) + '</strong> new' : '') + '</span>'
+          + '<span style="font-size:12px;color:#1F6080;font-weight:700;">Open ›</span></button>'
+          + '<button type="button" data-kt-iconized="1" data-go="#notifications?tab=phone" data-kttip="Every notification sent to your phone" style="flex:0 0 auto;display:flex;gap:6px;align-items:center;padding:9px 14px;border:0;border-left:1px solid #E2E8F0;background:transparent;cursor:pointer;font:inherit;font-size:12px;color:#1F6080;font-weight:700;white-space:nowrap;">'
+          + '<span style="font-size:15px;">📱</span>Sent to my phone</button>';
+        [].forEach.call(own.querySelectorAll('[data-go]'), function (b) { b.addEventListener('click', function () { closeNotif(); go(b.getAttribute('data-go')); }); });
         list.parentNode.appendChild(own);
       }
 
