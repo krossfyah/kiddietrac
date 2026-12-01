@@ -37,6 +37,30 @@ final class FamilyFollowsChildren
     }
 
     /**
+     * THE NEW PROVIDER'S WELCOME (pwl1201, 2026-12-01, Anthony: "with assigning the restored family to a new provider did
+     * the new provider email get sent out"). A family whose record moves to a new provider gets that provider's welcome
+     * (ProviderWelcomeMailer - photo, bio, how to reach them), the same email a move by "Move to another provider" sends.
+     * The daily-enrollment save and the "already placed, family left behind" finish moved the family silently. Every
+     * guardian with an address; the agency's mail switches apply inside the mailer. @return int emails sent
+     */
+    public static function welcome(int $familyId, int $centreId, ?int $agencyId): int
+    {
+        try {
+            $guardians = DB::table('guardians as g')->join('users as u', 'u.id', '=', 'g.user_id')
+                ->where('g.family_id', $familyId)->whereNull('u.deleted_at')->whereNotNull('u.email')->where('u.email', '!=', '')
+                ->get(['u.email', 'u.first_name'])->map(fn ($u) => ['email' => $u->email, 'first_name' => $u->first_name])->all();
+            $kids = DB::table('children')->where('family_id', $familyId)->where('enrollment_status', 'enrolled')->whereNull('deleted_at')
+                ->get(['first_name', 'preferred_name'])->map(fn ($c) => $c->preferred_name ?: $c->first_name)->all();
+            if (! $guardians) return 0;
+
+            return (int) ProviderWelcomeMailer::sendToFamily($centreId, $agencyId, $guardians, $kids);
+        } catch (Throwable $e) {
+            Log::warning('provider welcome after family move failed', ['family' => $familyId, 'error' => $e->getMessage()]);
+            return 0;
+        }
+    }
+
+    /**
      * @return array{centre_id: ?int, held_by: string[]} centre_id = the single centre all enrolled, placed children are
      *         at; held_by = the children placed elsewhere (or across several), by first name, when there is none.
      */
@@ -115,6 +139,7 @@ final class FamilyFollowsChildren
                         'to_centre' => (int) $to->id,
                         'via' => $via,
                         'child_id' => $childId,
+                        'provider_welcome_emails' => $out['welcome'] = self::welcome($familyId, (int) $to->id, (int) $to->agency_id),
                     ]),
                     'ip_address' => $ip !== null ? substr($ip, 0, 45) : null,
                     'created_at' => now(),

@@ -78,6 +78,9 @@ final class StaffNotifyPrefs
         // HR company document library (2026-11-29, App\Support\HrLibrary): approvals, returns, reviews due. "Please read" requests (hr_document_read) always reach you.
         'staff_documents' => ['Company documents', 'Company documents waiting for your approval, a version you sent coming back or being published, and reviews due on documents you own (KiddieTrac HR). Documents you are asked to read always reach you.',
             ['hr_document'], ['push', 'email'], ['agency_admin', 'centre_director', 'educator', 'home_visitor', 'platform_admin']],
+        // wbk1201 (2026-12-01): an archived family restored - the bell, and the hidden copy of the family's welcome-back email.
+        'staff_families' => ['Families restored', 'When an archived family is restored: a bell notice, and a hidden copy of the welcome-back email the family gets.',
+            ['family_restored'], ['push', 'email'], self::MGMT],
         // Feed only (StaffSubmissionsFeed, 2026-11-26): no bell type of its own; the switch hides these items from the bell.
         'staff_submissions' => ['Staff submissions', 'In the bell: drills, hazards, medication doses, field trips, report cards sent for approval, shared notes, signed forms, policies acknowledged, certificates uploaded and HR tasks your team completes.',
             [], ['push'], self::MGMT],

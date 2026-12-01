@@ -4932,23 +4932,16 @@
                already left separately keeps their own end date. Somebody pressing this
                should know the children come back with the family. */
             var kidCount = (r.children == null) ? null : Number(r.children);
-            var ok = await KT.confirm({
-              title: 'Restore “' + (r.name || 'this family') + '”?',
-              description: 'The family becomes active again'
-                + (kidCount ? (' and ' + kidCount + ' child' + (kidCount === 1 ? '' : 'ren')
-                    + ' withdrawn by this departure will be re-enrolled') : '')
-                + '. A child who had already left separately keeps their own end date.',
-              okLabel: 'Restore',
-            });
+            var ok = await askFamilyRestore(r.name, kidCount);
             if (!ok) { return; }
             try {
-              var res = await Api.post('/admin/families/' + r.id + '/restore');
+              var res = await Api.post('/admin/families/' + r.id + '/restore', ok);
               var did = (res && res.restored) || {};
               if (window.KT && KT.toast) {
                 KT.toast('♻️', 'Restored',
                   (r.name || 'The family') + ' is active again'
                     + (did.children ? (' · ' + did.children + ' child'
-                        + (did.children === 1 ? '' : 'ren') + ' re-enrolled') : '') + '.',
+                        + (did.children === 1 ? '' : 'ren') + ' re-enrolled') : '') + '.' + restoreToastTail(res),
                   '#16A34A');
               }
               renderArchivedInto(content, key, renderActive);
@@ -7266,9 +7259,11 @@
                  + 'padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;',
           }, '\u21a9\ufe0f Bring that family back instead');
           _rb.addEventListener('click', async function () {
+            var _ans = await askFamilyRestore(_d.family_name || 'that family', null);
+            if (!_ans) { return; }
             _rb.disabled = true; _rb.textContent = 'Restoring…';
             try {
-              await Api.post('/admin/families/' + _d.family_id + '/restore', {});
+              await Api.post('/admin/families/' + _d.family_id + '/restore', _ans);
               Shell.Modal.close();
               await renderFamiliesTab(content);
               if (window.KT.Dom && KT.Dom.toast) { KT.Dom.toast('Family restored with their full history', 'success'); }
@@ -7452,7 +7447,7 @@
     /* PHOTOS (2026-11-06, Anthony: "with the photo permissions section, add those details to the families and user
        profile as well"): each child's photo permission, who answered, and the paper form - KT.photoConsentPanel
        (screen-photo-consent.js). Only the primary parent chooses (App\Support\MediaConsent). */
-    var TABS = ['Family', 'Guardians', 'Children', 'Photos', 'Emergency', 'Billing split', 'Emails'];
+    var TABS = ['Family', 'Guardians', 'Children', 'Photos', 'Emergency', 'Billing split', 'Emails', 'Audit log'];
     if (!(window.KT && KT.photoConsentPanel)) TABS.splice(TABS.indexOf('Photos'), 1);
     if (_view && opts.overview) TABS.unshift('Overview');
     var active = TABS[0], DATA = null, tabBtns = {};
@@ -7746,12 +7741,63 @@
       else if (active === 'Children') renderChildren();
       else if (active === 'Billing split') renderSplitTab();
       else if (active === 'Emails') renderEmailsTab();
+      else if (active === 'Audit log') renderAuditTab();
       else if (active === 'Photos') { pane.innerHTML = ''; KT.photoConsentPanel(pane, { family_id: family.id }); }
       else renderEmergency();
     }
     /* WHO PAYS WHAT (2026-10-30, Anthony: "add configuration within families to setup the split payment settings"):
        its own tab - kt-billing-split.js (one payer / even / percent / fixed + rest / by charge type / by child, from a
        date, preview, how each guardian pays, history). */
+    /* THE FAMILY'S AUDIT LOG (wbk1201, 2026-12-01, Anthony: "make sure the audit log within the family shows who restored
+       and time/date and any other details"). Everything recorded about this family and its children - who, when (agency
+       time), what - newest first; a row opens every recorded detail (restore reason, note, first day back, emails). */
+    function renderAuditTab() {
+      pane.innerHTML = '';
+      var host = Dom.el('div', { style: 'font-size:13px;color:var(--ink-500);' }, 'Loading the audit log…');
+      pane.appendChild(host);
+      var shown = 0, PAGE = 50;
+      function when(t) { try { return new Date(String(t).replace(' ', 'T')).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return String(t || ''); } }
+      function rowDetail(l, box) {
+        if (box.firstChild) { box.innerHTML = ''; box.style.display = 'none'; return; }
+        box.style.display = '';
+        var lines = [['When', when(l.created_at)], ['Who', (l.actor_name || 'System') + (l.actor_email ? ' · ' + l.actor_email : '')],
+          ['Where', l.location || l.ip_address || '—']].concat((l.details || []).filter(function (d) { return d && d.length === 2; }));
+        lines.forEach(function (d) {
+          var r = Dom.el('div', { style: 'display:grid;grid-template-columns:150px 1fr;gap:10px;padding:5px 0;border-bottom:1px solid #F1F5F9;font-size:12.5px;' });
+          r.appendChild(Dom.el('div', { style: 'color:#64748B;font-weight:600;' }, String(d[0])));
+          r.appendChild(Dom.el('div', { style: 'color:#0F172A;word-break:break-word;' }, d[1] == null || d[1] === '' ? '—' : String(d[1])));
+          box.appendChild(r);
+        });
+      }
+      function load() {
+        Api.get('/admin/audit-logs?family_id=' + family.id + '&limit=' + PAGE + '&offset=' + shown).then(function (d) {
+          if (!shown) host.innerHTML = '';
+          host.style.color = '';
+          var logs = (d && d.logs) || [];
+          if (!shown && !logs.length) { host.textContent = 'Nothing recorded for this family yet.'; return; }
+          logs.forEach(function (l) {
+            var item = Dom.el('div', { style: 'border:1px solid #E2E8F0;border-radius:10px;margin-bottom:6px;background:#fff;' });
+            var head = Dom.el('button', { type: 'button', style: 'appearance:none;width:100%;text-align:left;background:transparent;border:0;cursor:pointer;padding:9px 12px;display:grid;grid-template-columns:1fr auto;gap:2px 12px;' });
+            head.appendChild(Dom.el('div', { style: 'font-weight:700;color:#0F172A;font-size:13px;' }, l.action_label || l.action));
+            head.appendChild(Dom.el('div', { style: 'font-size:12px;color:#64748B;white-space:nowrap;' }, when(l.created_at)));
+            head.appendChild(Dom.el('div', { style: 'font-size:12.5px;color:#475569;grid-column:1 / -1;' },
+              'By ' + (l.actor_name || 'System') + (l.summary ? ' · ' + l.summary : '')));
+            var box = Dom.el('div', { style: 'display:none;padding:2px 12px 10px;' });
+            head.addEventListener('click', function () { rowDetail(l, box); });
+            item.appendChild(head); item.appendChild(box); host.appendChild(item);
+          });
+          shown += logs.length;
+          var total = (d && d.total) || shown;
+          tabBtns['Audit log'].textContent = 'Audit log (' + total + ')';
+          if (shown < total) {
+            var more = Dom.el('button', { type: 'button', class: 'kt-fe-btn s sm', style: 'margin-top:6px;' }, 'Show more');
+            more.addEventListener('click', function () { more.remove(); load(); });
+            host.appendChild(more);
+          }
+        }, function () { if (!shown) host.textContent = 'The audit log could not be loaded. Try again in a moment.'; });
+      }
+      load();
+    }
     function renderEmailsTab() {
       pane.innerHTML = '';
       var host = Dom.el('div', {});   // its own box: a slow load never paints over a tab opened since
@@ -9006,6 +9052,78 @@
     });
   }
 
+
+  /* THE RESTORE POPUP (wbk1201, 2026-12-01, Anthony: "when restoring use a popup window to collect info for tracking
+     purposes"). Every Restore / Bring back button asks here first: why (required), a note (required for Other), the
+     first day back, and whether to email the family a welcome back. It all lands on the family's audit entry with
+     who restored and when (Family record > Audit log). Resolves the answers, or null when cancelled. */
+  var RESTORE_REASONS = [
+    ['returning', 'The family is returning'], ['error', 'De-enrolled by mistake'],
+    ['account_settled', 'Account settled / hold lifted'], ['transfer_back', 'Moving back from another provider or centre'],
+    ['other', 'Other'],
+  ];
+  function askFamilyRestore(name, kidCount) {
+    return new Promise(function (resolve) {
+      var settled = false;
+      function done(v) { if (!settled) { settled = true; resolve(v); } }
+      var IN = 'width:100%;box-sizing:border-box;height:34px;padding:0 10px;border:1px solid #CBD5E1;border-radius:8px;font-size:13.5px;background:#fff;';
+      var LB = 'display:block;font-size:12.5px;font-weight:700;color:#334155;margin:0 0 5px;';
+      var body = Dom.el('div', {});
+      body.appendChild(Dom.el('p', { style: 'margin:0 0 14px;font-size:13.5px;line-height:1.55;color:#475569;' },
+        'The family becomes active again'
+        + (kidCount ? (' and ' + kidCount + ' child' + (kidCount === 1 ? '' : 'ren') + ' withdrawn by this departure will be re-enrolled') : '')
+        + '. Guardian logins come back. A child who had already left separately keeps their own end date. '
+        + 'What you enter here is saved to the family’s audit log with your name and the time.'));
+      var sel = Dom.el('select', { style: IN });
+      sel.appendChild(Dom.el('option', { value: '' }, 'Choose a reason…'));
+      RESTORE_REASONS.forEach(function (r) { sel.appendChild(Dom.el('option', { value: r[0] }, r[1])); });
+      var day = Dom.el('input', { type: 'date', style: IN });
+      var note = Dom.el('textarea', { maxlength: '500', rows: '3', placeholder: 'Anything worth recording',
+        style: IN + 'height:auto;min-height:72px;padding:8px 10px;resize:vertical;' });
+      var noteReq = Dom.el('span', { style: 'font-weight:400;color:#94A3B8;' }, ' (optional)');
+      var mail = Dom.el('input', { type: 'checkbox' }); mail.checked = true;
+      var err = Dom.el('div', { style: 'color:#DC2626;font-size:12.5px;min-height:16px;margin-top:6px;' });
+      function field(label, el, extra) {
+        var w = Dom.el('div', { style: 'margin-bottom:12px;' });
+        var l = Dom.el('label', { style: LB }, label); if (extra) l.appendChild(extra);
+        w.appendChild(l); w.appendChild(el); return w;
+      }
+      body.appendChild(field('Why is this family being restored?', sel));
+      body.appendChild(field('First day back', day, Dom.el('span', { style: 'font-weight:400;color:#94A3B8;' }, ' (optional)')));
+      body.appendChild(field('Note', note, noteReq));
+      var mrow = Dom.el('label', { style: 'display:flex;gap:8px;align-items:flex-start;font-size:13px;color:#334155;cursor:pointer;line-height:1.45;' });
+      mrow.appendChild(mail);
+      mrow.appendChild(Dom.el('span', {}, 'Email the family a welcome back (admins and the centre’s directors get a hidden copy)'));
+      body.appendChild(mrow);
+      body.appendChild(err);
+      sel.addEventListener('change', function () {
+        var other = sel.value === 'other';
+        noteReq.textContent = other ? ' (required)' : ' (optional)';
+        noteReq.style.color = other ? '#B45309' : '#94A3B8';
+        err.textContent = '';
+      });
+      Shell.Modal.open({
+        title: 'Restore “' + (name || 'this family') + '”',
+        body: body,
+        onClose: function () { done(null); },
+        actions: [
+          { label: 'Cancel' },
+          { label: 'Restore family', primary: true, busyLabel: 'Checking…', handler: function () {
+            if (!sel.value) { err.textContent = 'Please choose a reason.'; sel.focus(); return false; }
+            if (sel.value === 'other' && !note.value.trim()) { err.textContent = 'Please say why in the note.'; note.focus(); return false; }
+            done({ reason: sel.value, note: note.value.trim() || null, first_day_back: day.value || null, send_welcome: !!mail.checked });
+          } },
+        ],
+      });
+    });
+  }
+  // Exposed for the screen checks only (opens the popup; restoring still needs the Restore button's own request).
+  if (window.KT) KT.askFamilyRestore = askFamilyRestore;
+  function restoreToastTail(res) {
+    var w = (res && res.welcome_back) || {};
+    return w.emails ? ' Welcome-back email sent.' : '';
+  }
+
   async function showFamilyDetail(familyId, archived, opts) {
     opts = opts || {};
     // opts.into: draw the summary into this element (the record's Overview tab) instead of its own popup.
@@ -9077,20 +9195,16 @@
                + 'padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;',
         }, '\u21a9\ufe0f Bring this family back');
         _restoreBtn.addEventListener('click', async function () {
-          if (window.KT && KT.confirm && !await KT.confirm(
-            'Bring this family back?\n'
-            + '  - The family record becomes active again\n'
-            + '  - Their children return to enrolled, in the rooms they left\n'
-            + '  - Guardian logins are restored\n\n'
-            + 'Their whole history comes with them. Check room placement and billing '
-            + 'afterwards.')) { return; }
+          var _ans = await askFamilyRestore(_f.family_name || 'this family', (data.children || []).length || null);
+          // The popup replaced this record; cancelling brings the record back.
+          if (!_ans) { showFamilyDetail(familyId, true); return; }
           _restoreBtn.disabled = true;
           _restoreBtn.textContent = 'Restoring…';
           try {
-            var _rr = await Api.post('/admin/families/' + familyId + '/restore', {});
+            var _rr = await Api.post('/admin/families/' + familyId + '/restore', _ans);
             if (window.KT.Dom && KT.Dom.toast) {
               KT.Dom.toast('Family restored — ' + (_rr.children_restored || 0)
-                + ' child(ren) re-enrolled', 'success');
+                + ' child(ren) re-enrolled.' + restoreToastTail(_rr), 'success');
             }
             Shell.Modal.close();
             // Reopen as an ACTIVE family, not the archived view it was.

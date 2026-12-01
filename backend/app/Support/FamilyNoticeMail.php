@@ -12,6 +12,7 @@ use App\Services\EmailTemplate;
  * EmailTemplate wrapper, so it had no agency branding, a different header and footer, and no dark palette:
  *  - formRequest: "please complete this form" (FormsController::emailToParents)
  *  - invoiceCopy: the copy of an invoice a parent emails to themselves (LedgerController::emailMyInvoice)
+ *  - welcomeBack: an archived family restored (App\Support\FamilyRestoredNotice, wbk1201)
  * Pure builders: no mail, no writes. Plain text comes from AddPlainTextPart.
  */
 final class FamilyNoticeMail
@@ -44,6 +45,94 @@ final class FamilyNoticeMail
     private static function team(?int $agencyId): string
     {
         return ($agencyId ? FamilyFacingName::agency($agencyId) : '') ?: 'KiddieTrac';
+    }
+
+    /**
+     * WELCOME BACK (wbk1201, 2026-12-01, Anthony: "when a family is restored ... does an email get sent out to the
+     * family"). Sent by App\Support\FamilyRestoredNotice to each guardian when an archived family is restored.
+     *
+     * @return array{subject:string, html:string}
+     */
+    public static function welcomeBack(?int $agencyId, ?int $centreId, string $first, string $kidList, string $appUrl,
+        ?string $setPasswordUrl = null, ?string $firstDayBack = null): array
+    {
+        /* MORE DETAIL (wbk1201b, 2026-12-01, Anthony: "write a more detailed email ... should have the links to download the
+           apps"; restoring now makes every guardian set a new password, re-confirm their details, add current photos of
+           themselves and each child, and sign the Privacy Policy & NDA / privacy notice when not signed or a new version -
+           App\Support\RestoreReconfirm). The email says all of that up front, so the sign-in that follows holds no surprises. */
+        $org = FamilyFacingName::org($centreId, $agencyId, 'your child care');
+        $product = Brand::name($agencyId) ?: 'KiddieTrac';
+        $team = self::team($agencyId);
+        $agency = $agencyId ? \Illuminate\Support\Facades\DB::table('agencies')->where('id', $agencyId)->first(['contact_email', 'contact_phone']) : null;
+        $dayLine = '';
+        if ($firstDayBack) {
+            try { $dayLine = \Carbon\Carbon::parse($firstDayBack)->format('l, F j, Y'); } catch (\Throwable $e) { $dayLine = ''; }
+        }
+        $h = fn (string $t) => '<div class="kt-h" style="margin:18px 0 8px;font-size:17px;font-weight:800;color:#0B1F3A;">' . $t . '</div>';
+        $step = function (int $n, string $title, string $text) use ($agencyId) {
+            $c = self::e(EmailTemplate::brandColours($agencyId)['primary'] ?? '#1F6080');
+            return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:0 0 10px;"><tr>'
+                . '<td valign="top" width="34" style="width:34px;padding-top:1px;"><div style="width:24px;height:24px;line-height:24px;border-radius:12px;background:' . $c . ';color:#FFFFFF;font-size:13px;font-weight:800;text-align:center;">' . $n . '</div></td>'
+                . '<td valign="top" style="font-size:14.5px;line-height:1.6;color:#1E293B;"><strong>' . $title . '</strong><br>' . $text . '</td></tr></table>';
+        };
+
+        $apps = PlayBadge::forAgency($agencyId);
+        if ($apps === '') {
+            $b = Brand::forAgency($agencyId);
+            $links = array_filter([
+                ! empty($b['play_url']) ? '<a href="' . self::e($b['play_url']) . '" style="color:#1F6FB2;font-weight:700;">Android app (Google Play)</a>' : null,
+                ! empty($b['ios_url']) ? '<a href="' . self::e($b['ios_url']) . '" style="color:#1F6FB2;font-weight:700;">iPhone app (App Store)</a>' : null,
+            ]);
+            $apps = self::p($links ? implode(' &nbsp;·&nbsp; ', $links) : 'Search for <strong>' . self::e($product) . '</strong> in the App Store or Google Play, or use it in your web browser at <a href="' . self::e($appUrl) . '" style="color:#1F6FB2;">' . self::e(preg_replace('#^https?://#', '', $appUrl)) . '</a>.');
+        }
+
+        $reach = array_filter([
+            ! empty($agency->contact_email) ? '<a href="mailto:' . self::e($agency->contact_email) . '" style="color:#1F6FB2;">' . self::e($agency->contact_email) . '</a>' : null,
+            ! empty($agency->contact_phone) ? self::e($agency->contact_phone) : null,
+        ]);
+
+        $body = self::p('Hi ' . self::e(trim($first) !== '' ? $first : 'there') . ',')
+            . self::p('Welcome back to <strong>' . self::e($org) . '</strong>! Your family\'s account is open again, and we are so happy to have '
+                . '<strong>' . self::e($kidList) . '</strong> back with us.'
+                . ($dayLine !== '' ? ' We look forward to seeing you on <strong>' . self::e($dayLine) . '</strong>.' : ''))
+            . EmailTemplate::calloutBox('<strong>Everything is where you left it.</strong> Your messages, photos, daily updates, forms, invoices and records '
+                . 'are all still in ' . self::e($product) . '.', 'success')
+
+            . $h('Before your first day back')
+            . self::p('When you sign in, ' . self::e($product) . ' will walk you through these steps. They only take a few minutes, and every family coming back completes them:', 'margin-bottom:12px;')
+            . $step(1, 'Set a new password', 'For your security, your old password no longer works after an account is restored. '
+                . ($setPasswordUrl ? 'Use the button below to choose a new one.' : 'Use "Forgot password" on the sign-in page to choose a new one.'))
+            . $step(2, 'Check your details', 'Your phone number, address, emergency contacts and the people allowed to pick up '
+                . self::e($kidList) . '. Please update anything that has changed.')
+            . $step(3, 'Add current photos', 'A clear, recent photo of you and of ' . self::e($kidList)
+                . '. Staff use these to recognise you at drop-off and pick-up, so a new photo is needed even if you had one before.')
+            . $step(4, 'Review and sign', 'The Privacy Policy and confidentiality agreement (NDA), and our privacy notice, if you have not signed them yet or they have been updated since you last did.')
+            . $step(5, 'Health and care notes', 'Allergies, medical conditions, medication and anything else the room needs to know to keep '
+                . self::e($kidList) . ' safe, plus any forms waiting for you.')
+            . ($setPasswordUrl
+                ? '<div style="height:6px;line-height:6px;font-size:0;">&nbsp;</div>'
+                    . self::button($agencyId, 'Set your new password', $setPasswordUrl)
+                    . self::p('This link works once and expires in ' . \App\Support\SetPasswordLink::DAYS . ' days. If it has expired, use "Forgot password" on the sign-in page.', 'font-size:13px;color:#64748B;')
+                : self::button($agencyId, 'Open ' . $product, $appUrl))
+
+            . $h('Get the app')
+            . self::p('Stay connected from your phone: daily updates and photos, messages with your educators, attendance, absences, invoices and payments, all in one place.', 'margin-bottom:6px;')
+            . $apps
+            . self::p('Prefer a computer? Sign in at <a href="' . self::e($appUrl) . '" style="color:#1F6FB2;">' . self::e(preg_replace('#^https?://#', '', $appUrl)) . '</a> with your email and your new password.', 'font-size:13.5px;color:#475569;margin-top:10px;')
+
+            . $h('Questions?')
+            . self::p('We are here to help with days, rooms, billing or anything else'
+                . ($reach ? ': ' . implode(' or ', $reach) . '.' : '. Just get in touch with ' . self::e($org) . '.'))
+            . self::signoff($team);
+
+        return [
+            'subject' => 'Welcome back to ' . $org . ' - a few quick steps before your first day',
+            'html' => EmailTemplate::wrap($agencyId, $body, [
+                'eyebrow' => '🎉 WELCOME BACK', 'title' => 'Welcome back',
+                'subtitle' => 'From ' . $org,
+                'preheader' => 'Your family\'s account at ' . $org . ' is open again. Set a new password and add current photos before your first day.',
+            ]),
+        ];
     }
 
     /** "Please complete this form". @return array{subject:string, html:string} */

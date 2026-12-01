@@ -373,6 +373,15 @@ final class EmailCatalogue
                 'preview' => 'none',
             ],
             [
+                'key' => 'family-welcome-back', 'audience' => 'parents',
+                'name' => 'Welcome back (family restored)',
+                'fires' => 'When an archived family is restored, from the Restore button or by a connected system (wbk1201).',
+                'to' => 'Each guardian of the family (by first name); a hidden copy to the agency admins and the directors of the family\'s centre who have Families restored on',
+                'subject' => 'Welcome back to {centre}',
+                'source' => 'Support/FamilyNoticeMail.php',
+                'preview' => 'none',
+            ],
+            [
                 'key' => 'tuition-increase-notice', 'audience' => 'parents',
                 'name' => 'Tuition change notice',
                 'fires' => 'On a tuition increase\'s notice day (the agency\'s notice rule, default 30 days before it starts).',

@@ -1675,6 +1675,16 @@ final class AdminController extends Controller
         }
         // Older rows stored the route parameter name ("childId") - include every spelling.
         if ($entityType) $base->whereIn('al.entity_type', \App\Support\AuditLabels::entityVariants((string) $entityType));
+        /* ONE FAMILY'S AUDIT LOG (wbk1201, 2026-12-01): the family record's Audit log tab - entries about the family and its
+           children, inside the agency scope already applied above. */
+        $familyFilter = (int) $request->input('family_id');
+        if ($familyFilter > 0) {
+            $kidIds = DB::table('children')->where('family_id', $familyFilter)->pluck('id')->map(fn ($v) => (int) $v)->all();
+            $base->where(function ($w) use ($familyFilter, $kidIds) {
+                $w->where(fn ($s) => $s->whereIn('al.entity_type', \App\Support\AuditLabels::entityVariants('family'))->where('al.entity_id', $familyFilter));
+                if ($kidIds) $w->orWhere(fn ($s) => $s->whereIn('al.entity_type', \App\Support\AuditLabels::entityVariants('child'))->whereIn('al.entity_id', $kidIds));
+            });
+        }
         if ($action)     $base->where('al.action', $action);
         /* "This person" means what they DID and what was done TO them (2026-10-21): an
            administrator resetting Rachel's password is an entry about Rachel. */
@@ -5025,6 +5035,15 @@ final class AdminController extends Controller
      * Reverses destroyFamily() and nothing more. Deliberately NOT a general un-delete: it
      * restores the departure, so anything a human changed afterwards is left alone.
      */
+    /** The Restore popup's reasons (wbk1201). */
+    public const RESTORE_REASONS = [
+        'returning' => 'The family is returning',
+        'error' => 'De-enrolled by mistake',
+        'account_settled' => 'Account settled / hold lifted',
+        'transfer_back' => 'Moving back from another provider or centre',
+        'other' => 'Other',
+    ];
+
     public function restoreFamily(Request $request, int $familyId): JsonResponse
     {
         $agencyId = $this->getAgencyId($request);
@@ -5044,6 +5063,23 @@ final class AdminController extends Controller
         }
         if (! $family->deleted_at) {
             return response()->json(['message' => 'This family is not de-enrolled.'], 422);
+        }
+        /* WHY, WRITTEN DOWN (wbk1201, 2026-12-01, Anthony: "when restoring use a popup window to collect info for tracking
+           purposes"). The Restore popup sends a reason, a note (required for Other), the first day back and whether to
+           email the family; all of it goes on the family's audit entry with who did it. A connected system's restore
+           (IntegrationController::restoreFamilyExternal) sends none of it and is recorded as such. */
+        $why = $request->validate([
+            'reason' => ['nullable', 'string', 'in:' . implode(',', array_keys(self::RESTORE_REASONS))],
+            'note' => ['nullable', 'string', 'max:500'],
+            'first_day_back' => ['nullable', 'date'],
+            'send_welcome' => ['nullable', 'boolean'],
+        ]);
+        $viaSystem = \App\Support\UserRoles::has($request, 'integration');
+        if (! $viaSystem && empty($why['reason'])) {
+            return response()->json(['message' => 'Please choose why this family is being restored.'], 422);
+        }
+        if (($why['reason'] ?? null) === 'other' && trim((string) ($why['note'] ?? '')) === '') {
+            return response()->json(['message' => 'Please add a note saying why this family is being restored.'], 422);
         }
         // Restoring re-opens enrolments and logins AT this centre — not at one that has closed (2026-10-09).
         if (! \App\Support\Live::centreOpen((int) $family->centre_id)) {
@@ -5093,9 +5129,29 @@ final class AdminController extends Controller
             $restored['roles'] = \App\Support\AccountStatus::reopenRoles($userIds, $this->familyAgencyId($familyId));
         }
 
-        $this->audit($request->user()->id, 'family.restored', 'family', $familyId, [
+        /* WELCOME BACK (wbk1201, 2026-12-01, Anthony): the family's welcome-back email (hidden copy to the agency admins and
+           the centre's directors) and the bell for both - App\Support\FamilyRestoredNotice. Never stops the restore. */
+        $welcome = ['emails' => 0, 'copies' => 0, 'bells' => 0];
+        $sendWelcome = ! array_key_exists('send_welcome', $why) || $why['send_welcome'] === null || (bool) $why['send_welcome'];
+        try {
+            $welcome = \App\Support\FamilyRestoredNotice::send($familyId, (int) $this->familyAgencyId($familyId), null, $sendWelcome,
+                $why['first_day_back'] ?? null);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('family welcome-back failed', ['family' => $familyId, 'error' => $e->getMessage()]);
+        }
+
+        $actor = $request->user();
+        $this->audit($actor->id, 'family.restored', 'family', $familyId, [
             'family_name' => $family->family_name,
+            'restored_by' => trim(($actor->first_name ?? '') . ' ' . ($actor->last_name ?? '')) ?: ($actor->email ?? ''),
+            'restored_from' => $viaSystem ? 'Connected system (sync)' : 'Restore button',
+            'reason' => $viaSystem && empty($why['reason']) ? 'Restored by the connected system' : (self::RESTORE_REASONS[$why['reason']] ?? null),
+            'note' => trim((string) ($why['note'] ?? '')) ?: null,
+            'first_day_back' => $why['first_day_back'] ?? null,
+            'welcome_email' => $sendWelcome ? ($welcome['emails'] . ' sent to the family, ' . $welcome['copies'] . ' hidden cop' . ($welcome['copies'] === 1 ? 'y' : 'ies') . ' to admins/directors') : 'Not sent (chosen in the popup)',
+            'bell_notices' => $welcome['bells'],
             'was_departed_on' => $departure,
+            'departure_reason_was' => $family->departure_reason ?? null,
             'children_restored' => $restored['children'] ?? 0,
             'enrolments_reopened' => $restored['enrolments'] ?? 0,
             'accounts_reactivated' => $restored['accounts'] ?? 0,
@@ -5107,6 +5163,7 @@ final class AdminController extends Controller
             'children_restored' => $restored['children'] ?? 0,
             'enrolments_reopened' => $restored['enrolments'] ?? 0,
             'accounts_reactivated' => $restored['accounts'] ?? 0,
+            'welcome_back' => $welcome,
             'message' => 'Family restored. Check their room placement and billing before the next run.',
         ]);
     }

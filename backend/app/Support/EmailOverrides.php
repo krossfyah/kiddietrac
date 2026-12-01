@@ -109,6 +109,7 @@ final class EmailOverrides
         'AnnouncementMail@build' => 'announcement-notice',
         'FamilyNoticeMail@formRequest' => 'form-request',
         'FamilyNoticeMail@invoiceCopy' => 'invoice-copy-self',
+        'FamilyNoticeMail@welcomeBack' => 'family-welcome-back',
         // Tour emails to the prospective family (2026-11-28).
         'TourMail@confirmed' => 'tour-confirmed',
         'TourMail@rescheduled' => 'tour-rescheduled',

@@ -71,7 +71,7 @@ final class NotifyAudience
         'ratio_breach' => 'staff', 'children_still_in' => 'staff', 'team_message' => 'staff', 'sms_reply' => 'staff',
         'voicemail' => 'staff', 'content_report' => 'staff', 'countersign_reminder' => 'staff', 'walk_quiet' => 'staff',
         'walk_auto_closed' => 'staff', 'sleep_check' => 'staff', 'immunization_record' => 'staff',
-        'pfcc_copay_unpaid' => 'staff', 'family_joined' => 'staff', 'user_invited' => 'staff', 'occms_roa_due' => 'staff',
+        'pfcc_copay_unpaid' => 'staff', 'family_joined' => 'staff', 'family_restored' => 'staff', 'user_invited' => 'staff', 'occms_roa_due' => 'staff',
         'occms_roa_ready' => 'staff', 'drill_recorded' => 'staff', 'drill_scheduled' => 'staff', 'drill_missed' => 'staff', 'fire_plan' => 'staff', 'document_shared' => 'staff', 'family_file' => 'staff',
         'email' => 'staff', 'proposal_opened' => 'staff', 'booking_request' => 'staff', 'child_note' => 'staff',
         'account_deletion' => 'staff', 'sub_request' => 'staff', 'staff_message' => 'staff', 'running_late' => 'staff', 'break_overrun' => 'staff', 'photo_permission' => 'staff',
@@ -86,7 +86,7 @@ final class NotifyAudience
         'checkin' => 'family', 'checkin_reminder' => 'family', 'pickup_alarm' => 'family', 'moment' => 'family', 'photo' => 'family',
         'observation' => 'family', 'walk_started' => 'family', 'walk_ended' => 'family',
         'immunization_reminder' => 'family', 'form_correction' => 'family', 'late_pickup' => 'family',
-        'marketing' => 'family', 'menu' => 'family', 'payment_plan' => 'family', 'invoice' => 'family',
+        'marketing' => 'family', 'menu' => 'family', 'payment_plan' => 'family', 'invoice' => 'family', 'family_welcome_back' => 'family',
         'withdrawal' => 'family', 'report_card' => 'family',
         // all
         'absence' => 'all', 'announcement' => 'all', 'attendance' => 'all', 'birthday' => 'all', 'chat' => 'all',

@@ -623,6 +623,8 @@ final class ChildController extends Controller
                schedule change already told the family and the staff. */
             if ((int) $family->centre_id !== (int) $toCentre->id) {
                 \App\Support\FamilyFollowsChildren::point((int) $family->id, (int) $toCentre->id);
+                // pwl1201: the family's new provider introduces themselves, as on every other move to a new provider.
+                $pwSent = \App\Support\FamilyFollowsChildren::welcome((int) $family->id, (int) $toCentre->id, (int) $toCentre->agency_id);
                 \App\Support\Audit::write([
                     'user_id' => $userId,
                     'agency_id' => (int) $toCentre->agency_id,
@@ -638,6 +640,7 @@ final class ChildController extends Controller
                         'via' => 'Move to another provider',
                         'child_id' => $childId,
                         'reason' => $data['reason'] ?? null,
+                        'provider_welcome_emails' => $pwSent,
                     ]),
                     'ip_address' => substr((string) $request->ip(), 0, 45),
                     'created_at' => now(),
@@ -649,6 +652,7 @@ final class ChildController extends Controller
                         . $toCentre->name . ' too, so they show on ' . $toCentre->name . '\'s lists.',
                     'children_moved' => 0,
                     'family_moved' => true,
+                    'provider_welcome_sent' => $pwSent,
                     'from_centre' => $fromCentre->name,
                     'to_centre' => $toCentre->name,
                 ]);
