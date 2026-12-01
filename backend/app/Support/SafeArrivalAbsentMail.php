@@ -114,8 +114,15 @@ class SafeArrivalAbsentMail
         $tried = [];
         if ($c->parents_notified_at ?? null) $tried[] = ['at' => $at($c->parents_notified_at), 'what' => 'We sent you a check-in message'];
         if ($c->call_started_at ?? null) $tried[] = ['at' => $at($c->call_started_at), 'what' => 'We tried calling'];
-        if ($c->escalated_at ?? null) $tried[] = ['at' => $at($c->escalated_at), 'what' => ucfirst($team) . ' was alerted'];
-        if (($c->up_alerted_at ?? null) && $c->up_alerted_at != $c->escalated_at) $tried[] = ['at' => $at($c->up_alerted_at), 'what' => 'The office was alerted'];
+        /* ONE ALERT, ONE LINE (2026-12-01, Yahya's email showed "The office was alerted" as its own step). When the office
+           was alerted with the team (the agency's "together" setting) it is the same alert: one line naming both. A
+           separate line only when the office really was alerted later. Same rule as the staff screen
+           (SafeArrivalController $upSame): under 60 seconds apart = the same alert. */
+        $upAt = $c->up_alerted_at ?? null;
+        $upSame = $upAt && ($c->escalated_at ?? null)
+            && Carbon::parse($upAt)->diffInSeconds(Carbon::parse($c->escalated_at), true) < 60;
+        if ($c->escalated_at ?? null) $tried[] = ['at' => $at($c->escalated_at), 'what' => ucfirst($team) . ($upSame ? ' and the office were alerted' : ' was alerted')];
+        if ($upAt && ! $upSame) $tried[] = ['at' => $at($upAt), 'what' => 'The office was alerted'];
 
         $guardians = DB::table('guardians as g')->join('users as u', 'u.id', '=', 'g.user_id')
             ->where('g.family_id', $child->family_id)->whereNull('u.deleted_at')->whereNotNull('u.email')->where('u.email', '<>', '')

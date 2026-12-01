@@ -144,13 +144,16 @@ class SafeArrivalCommand extends Command
                     && $now->greaterThanOrEqualTo(Carbon::parse($from)->addMinutes($cfg['escalate_after_minutes']))) {
                     [$n, $unreached, $upNow] = $this->alertStaff($agencyId, $cfg, $row, $tz, $dry, (int) $c->parents_notified);
                     if (! $dry) {
-                        $upd = ['status' => 'escalated', 'escalated_at' => now(), 'staff_alerted' => $n, 'updated_at' => now()];
+                        // ONE timestamp: with directors/admins in the same alert, up_alerted_at must equal escalated_at.
+                        // Two now() calls landed a second apart and the family email reported a separate office alert.
+                        $escAt = now();
+                        $upd = ['status' => 'escalated', 'escalated_at' => $escAt, 'staff_alerted' => $n, 'updated_at' => $escAt];
                         if (\Illuminate\Support\Facades\Schema::hasColumn('safe_arrival_checks', 'staff_unreached')) {
                             $upd['staff_unreached'] = $unreached ? mb_substr(implode(', ', $unreached), 0, 500) : null;
                         }
                         if (\Illuminate\Support\Facades\Schema::hasColumn('safe_arrival_checks', 'up_alerted_at')) {
                             // Included now, or still to come (a second escalation after "on the way" starts the wait again).
-                            $upd['up_alerted_at'] = $upNow ? now() : null;
+                            $upd['up_alerted_at'] = $upNow ? $escAt : null;
                         }
                         DB::table('safe_arrival_checks')->where('id', $c->id)->update($upd);
                     }
