@@ -957,6 +957,13 @@
      app build, no app update), up to 0.7 with the mic volume (was 0.6 at 200 %), most gain 12x -> 18x; the knee moves up
      so the limiter only rounds the very top. Radio-style: dense and loud rather than wide range. */
   var LV_TARGET = 0.45, LV_TOP = 0.7, LV_MAX = 18, LV_GATE = 0.004, LV_KNEE = 0.62;
+  /* GARBLED TALKS (2026-12-01, Anthony: "the last few walkie-talkie messages coming in garbaled"). The stored talks were
+     2-9 % flat at full scale. The gain was set from the voice's AVERAGE level only: speech peaks run 3-5x its average,
+     so at 0.45 (0.7 at 200 % mic) the bulk of every word sat above the limiter's knee and was squashed into a buzz.
+     The gain is now also held to what keeps the piece's own loudest moments at LV_PEAK, so the limiter only rounds
+     the odd spike, and a gain coming down comes down from the first sample (it used to ease down across the piece, so
+     the start of a quieter-but-peaky piece still went in too hot). Loud stays loud: the peaks still reach 0.9. */
+  var LV_PEAK = 0.9;
   function soft(x) { var a = x < 0 ? -x : x; if (a <= LV_KNEE) return x; var y = LV_KNEE + (0.98 - LV_KNEE) * Math.tanh((a - LV_KNEE) / (0.98 - LV_KNEE)); return x < 0 ? -y : y; }
   /* Mic volume (2026-11-29): 50-200 % scales the target and the most gain (and lets a quiet setting go under 1x). */
   /* THE FIRST WORDS AT FULL LEVEL (2026-11-30, Anthony: "its still not capturing the first bits of voice recording
@@ -973,19 +980,20 @@
        - after that, as before: the gain comes down at once and goes up at most 2x per piece. */
   var LV_FRAME = 320, LV_SPEECH = 960;   // 20 ms frames; 60 ms of sound = speech has started
   function level(tk, n) {
-    var sq = 0, act = 0, i, j, mv = micVol(), lo = Math.min(1, mv);
+    var sq = 0, act = 0, pk = 0, i, j, mv = micVol(), lo = Math.min(1, mv);
     for (i = 0; i < n; i += LV_FRAME) {
       var fs = 0, m = Math.min(n, i + LV_FRAME);
       for (j = i; j < m; j++) fs += tk.buf[j] * tk.buf[j];
       if (tk.dkTo !== undefined && i >= tk.dkFrom && m <= tk.dkTo) continue;   // the quietened beep is not speech
+      for (j = i; j < m; j++) { var ab = tk.buf[j] < 0 ? -tk.buf[j] : tk.buf[j]; if (ab > pk) pk = ab; }
       if (Math.sqrt(fs / (m - i)) > LV_GATE) { sq += fs; act += m - i; }
     }
     tk.dkFrom = tk.dkTo = undefined;
     var rms = act ? Math.sqrt(sq / act) : 0, g0 = tk.lvg, want, g1;
-    if (rms > LV_GATE) want = Math.max(lo, Math.min(LV_MAX * mv, Math.min(LV_TOP, LV_TARGET * mv) / rms));
+    if (rms > LV_GATE) want = Math.max(lo, Math.min(LV_MAX * mv, Math.min(LV_TOP, LV_TARGET * mv) / rms, pk > 0 ? LV_PEAK / pk : Infinity));
     else want = g0 || lo;   // silence: hold the gain it had
     if (!tk.lvSpoke && tk.seq !== 0 && act >= LV_SPEECH) { tk.lvSpoke = true; g0 = g1 = want; }   // the first words: their own level at once
-    else { if (!g0) g0 = want; g1 = Math.min(want, g0 * 2); }
+    else { if (!g0 || want < g0) g0 = want; g1 = Math.min(want, g0 * 2); }   // down at once, up at most 2x per piece
     for (i = 0; i < n; i++) tk.buf[i] = soft(tk.buf[i] * (g0 + (g1 - g0) * i / n));
     tk.lvg = g1;
   }
