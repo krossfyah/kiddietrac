@@ -185,6 +185,7 @@
       + '.kt-ntf-seg button{height:32px !important;min-height:0 !important;padding:0 14px !important;border:0 !important;border-radius:8px !important;background:transparent !important;font-size:13px !important;font-weight:800 !important;color:#475569 !important;cursor:pointer;box-shadow:none !important}'
       + '.kt-ntf-seg button.on{background:#fff !important;color:#0F172A !important;box-shadow:0 1px 3px rgba(15,23,42,.14) !important}'
       + '.kt-ntf-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}'
+      + '.kt-ntf-short{display:none}@media (max-width:768px){.kt-ntf-long{display:none}.kt-ntf-short{display:inline}}'
       + '.kt-ntf-b{height:36px !important;min-height:36px !important;padding:0 12px !important;border:1px solid #CBD5E1 !important;border-radius:9px !important;background:#fff !important;color:#334155 !important;font-size:13px !important;font-weight:700 !important;cursor:pointer;display:inline-flex !important;align-items:center;gap:5px;white-space:nowrap;box-shadow:none !important}'
       + '.kt-ntf-b-main{border-color:#1F6080 !important;color:#1F6080 !important}'
       + '.kt-ntf-ico{width:38px;height:38px;flex-shrink:0;border-radius:11px;background:#F1F5F9;display:flex;align-items:center;justify-content:center;font-size:19px}'
@@ -216,12 +217,18 @@
     // The filter stays a <select> underneath (every read of filter.value is unchanged); what
     // people see is three plain choices. The squeezed dropdown read as "A†l" on a phone.
     var filter = Dom.el('select', { class: 'kt-notif-filter', hidden: 'hidden', 'aria-hidden': 'true' });
-    [['','All'],['unread','Unread only'],['read','Read only']].forEach(function (o) {
+    [['','All'],['unread','Unread only'],['read','Read only'],['phone','Sent to my phone']].forEach(function (o) {
       filter.appendChild(Dom.el('option', { value: o[0] }, o[1]));
     });
     var seg = Dom.el('div', { class: 'kt-ntf-seg', role: 'group', 'aria-label': 'Show' });
-    [['', 'All'], ['unread', 'Unread'], ['read', 'Read']].forEach(function (o) {
-      var b = Dom.el('button', { type: 'button', 'data-f': o[0], 'data-kt-iconized': '1', class: o[0] === '' ? 'on' : '' }, o[1]);
+    /* SENT TO MY PHONE (2026-12-01, Anthony: "where do i see the history ... with all notifications sent to my
+       phone?"). The inbox only holds bell notices; many pushes never make one. This tab lists every push sent to
+       this person (GET /notifications/phone-history, from the push audit), delivered or not. #notifications?tab=phone */
+    var startPhone = /[?&]tab=phone\b/.test(location.hash || '');
+    if (startPhone) filter.value = 'phone';
+    [['', 'All'], ['unread', 'Unread'], ['read', 'Read'], ['phone', '📱 Sent to my phone']].forEach(function (o) {
+      var b = Dom.el('button', { type: 'button', 'data-f': o[0], 'data-kt-iconized': '1', class: o[0] === filter.value ? 'on' : '' }, o[1]);
+      if (o[0] === 'phone') { b.textContent = ''; b.title = 'Every notification sent to your phone'; b.appendChild(Dom.el('span', { class: 'kt-ntf-long' }, '📱 Sent to my phone')); b.appendChild(Dom.el('span', { class: 'kt-ntf-short' }, '📱 Phone')); }
       b.addEventListener('click', function () {
         filter.value = o[0];
         seg.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
@@ -320,7 +327,63 @@
     var cache = [];
 
     var _npage = 1, _nlastF = filter.value, N_PER = 12;
+    var ph = { items: [], next: null, loaded: false, loading: false, failed: false };
+    function phoneOutcome(it) {
+      var dev = it.channel === 'browser' ? 'browser' : 'phone';
+      if (it.outcome === 'sent') return { t: it.channel === 'browser' ? 'Sent to your browser' : 'Sent to your phone', c: '#047857', bg: '#ECFDF5' };
+      if (it.outcome === 'no_device') return { t: 'Not delivered: no ' + dev + ' signed in', c: '#B45309', bg: '#FFFBEB' };
+      if (it.outcome === 'suppressed') return { t: 'Not sent: held back' + (it.reason ? ' (' + it.reason + ')' : ''), c: '#475569', bg: '#F1F5F9' };
+      return { t: 'Could not be delivered', c: '#B91C1C', bg: '#FEF2F2' };
+    }
+    function loadPhone(more) {
+      if (ph.loading) return;
+      ph.loading = true; ph.failed = false;
+      Api.get('/notifications/phone-history' + (more && ph.next ? '?before=' + ph.next : '')).then(function (d) {
+        var items = (d && d.items) || [];
+        ph.items = more ? ph.items.concat(items) : items;
+        ph.next = d && d.next_before; ph.loaded = true;
+      }).catch(function () { ph.failed = true; }).then(function () {
+        ph.loading = false;
+        if (listWrap.isConnected && filter.value === 'phone') paint();
+      });
+    }
+    function paintPhone() {
+      Dom.clear(listWrap);
+      if (!ph.loaded) {
+        listWrap.appendChild(Dom.el('div', { style: 'padding:40px;text-align:center;color:#64748B;' }, ph.failed ? 'Could not load your phone history. Check your connection and try again.' : 'Loading…'));
+        if (!ph.loading && !ph.failed) loadPhone(false);
+        return;
+      }
+      listWrap.appendChild(Dom.el('div', { style: 'padding:10px 18px;font-size:12.5px;color:#64748B;background:#F8FAFC;border-bottom:1px solid #F1F5F9;' },
+        'Every notification sent to your phone or browser, newest first, including ones that never made a bell notice.'));
+      if (!ph.items.length) {
+        listWrap.appendChild(Dom.el('div', { style: 'padding:48px;text-align:center;color:#6B7280;' }, 'Nothing has been sent to your phone yet.'));
+        return;
+      }
+      ph.items.forEach(function (it) {
+        var o = phoneOutcome(it);
+        var row = Dom.el('div', { class: 'kt-ntf-row', style: 'display:flex;align-items:flex-start;gap:14px;padding:14px 18px;border-bottom:1px solid #F3F4F6;background:white;' });
+        row.appendChild(Dom.el('div', { class: 'kt-ntf-ico' }, it.channel === 'browser' ? '💻' : '📱'));
+        var body = Dom.el('div', { style: 'flex:1;min-width:0;' });
+        body.appendChild(Dom.el('div', { style: 'font-weight:600;font-size:14px;color:#111827;' }, it.title || '(no title)'));
+        if (it.body) body.appendChild(Dom.el('div', { style: 'color:#475569;font-size:13px;margin-top:3px;line-height:1.4;' }, it.body));
+        var meta = Dom.el('div', { class: 'kt-ntf-meta' });
+        meta.appendChild(Dom.el('span', { class: 'kt-ntf-kind', style: 'color:' + o.c + ';background:' + o.bg }, o.t));
+        meta.appendChild(Dom.el('span', { title: fmtTime(it.created_at) }, fmtTime(it.created_at)));
+        body.appendChild(meta);
+        row.appendChild(body);
+        listWrap.appendChild(row);
+      });
+      if (ph.next) {
+        var mb = Dom.el('button', { type: 'button', class: 'kt-ntf-more', 'data-kt-iconized': '1' }, ph.loading ? 'Loading…' : 'Show older');
+        mb.addEventListener('click', function () { mb.textContent = 'Loading…'; loadPhone(true); });
+        listWrap.appendChild(mb);
+      }
+    }
     function paint() {
+      // Select / Read all act on the inbox: not shown on the phone history.
+      [selectBtn, markAll].forEach(function (b) { if (filter.value === 'phone') b.style.setProperty('display', 'none', 'important'); else b.style.removeProperty('display'); });
+      if (filter.value === 'phone') { if (selecting) { selecting = false; selected = {}; paintSelBar(); } paintPhone(); return; }
       if (NTF_MEMO[memoKey]) { NTF_MEMO[memoKey].rows = cache; }
       Dom.clear(listWrap);
       var rows = cache;

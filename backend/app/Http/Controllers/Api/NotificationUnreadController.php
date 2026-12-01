@@ -47,6 +47,57 @@ final class NotificationUnreadController extends Controller
     }
 
     /**
+     * GET /api/v1/notifications/phone-history?before=<id>
+     *
+     * "Sent to my phone" (2026-12-01, Anthony: where do I see every notification sent to my
+     * phone?). The bell inbox is not that list: about thirty features push straight to the
+     * phone (messages, walkie, calls, Safe Arrival, ratio and sleep alerts, reminders) without
+     * a bell row. Every push IS recorded, per recipient, by PushAudit (audit_logs push.*,
+     * entity user = the person), so this reads the caller's OWN rows only - never anyone
+     * else's, whatever agency is active. Newest first, 50 a page by id cursor.
+     * Failure detail is not passed through (no raw errors): the outcome says enough.
+     */
+    public function phoneHistory(Request $request): JsonResponse
+    {
+        $uid = (int) $request->user()->id;
+        $before = max(0, (int) $request->query('before', 0));
+        $per = 50;
+
+        $q = DB::table('audit_logs')
+            ->where('entity_type', 'user')
+            ->where('entity_id', $uid)
+            ->whereIn('action', ['push.sent', 'push.no_device', 'push.suppressed', 'push.failed'])
+            ->orderByDesc('id')
+            ->limit($per + 1)
+            ->select('id', 'action', 'payload', 'created_at');
+        if ($before > 0) {
+            $q->where('id', '<', $before);
+        }
+        $rows = $q->get();
+        $more = $rows->count() > $per;
+
+        $items = $rows->take($per)->map(function ($r) {
+            $p = json_decode((string) $r->payload, true) ?: [];
+            $reason = (string) ($p['reason'] ?? '');
+
+            return [
+                'id' => (int) $r->id,
+                'outcome' => substr((string) $r->action, 5),
+                'channel' => ($p['channel'] ?? 'fcm') === 'webpush' ? 'browser' : 'phone',
+                'title' => (string) ($p['title'] ?? ''),
+                'body' => (string) ($p['body'] ?? ''),
+                'reason' => $reason !== '' ? str_replace('_', ' ', mb_substr($reason, 0, 60)) : null,
+                'created_at' => $r->created_at,
+            ];
+        })->values();
+
+        return response()->json([
+            'items' => $items,
+            'next_before' => $more && $items->count() ? $items->last()['id'] : null,
+        ]);
+    }
+
+    /**
      * POST /api/v1/notifications/mark-read
      * Mark notifications read for the current user — by exact `type`, or by a
      * `category` (billing / photos / messages) that matches the same keywords the
