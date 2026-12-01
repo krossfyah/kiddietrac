@@ -129,6 +129,11 @@
   var onLogin = !/dashboard\.html/i.test(w.location.pathname || '');
 
   // ── The phone's shape: app classes + the insets the real app has ─────────
+  /* THE MODE CAN CHANGE WHILE THE APP IS OPEN (2026-12-01, Anthony's screenshots: the Starlight educator's header under
+     the Dynamic Island, no status bar, the home indicator over the bottom-bar labels). The page launches the app bare
+     when its window is under 700px wide (a real phone) and drawn otherwise - but a window resized across 700px after
+     launch redrew the bezel around a bare app (or the reverse). The page now says so (kt-demo-bare) and setBare() below
+     re-shapes the app in place: insets, corners, the status band. No relaunch, so nobody is signed out. */
   var top = st.bare ? 0 : (st.kind === 'ios' ? 59 : 32);
   /* Bare = the demo phone full screen on a real phone (no drawn bezel). The demo still draws its home indicator /
      gesture bar over the bottom of the app (it is the swipe-up-to-close control), so the app keeps room under its bottom
@@ -136,10 +141,14 @@
      (2026-10-31, Anthony: "the app is slightly off the display"). iOS bar: 5px at 9px up; Android: 4px at 7px up. */
   var bottom = st.bare ? (st.kind === 'ios' ? 22 : 18) : (st.kind === 'ios' ? 34 : 20);
   function shape() {
+    top = st.bare ? 0 : (st.kind === 'ios' ? 59 : 32);
+    bottom = st.bare ? (st.kind === 'ios' ? 22 : 18) : (st.kind === 'ios' ? 34 : 20);
     root.classList.add('kt-demo-frame', 'kt-demo-' + st.kind, 'kt-app', 'kt-native');
-    if (st.kind === 'ios' && !st.bare) root.classList.add('kt-ios-inset-fallback');
+    root.classList.toggle('kt-demo-bare', !!st.bare);
+    root.classList.toggle('kt-ios-inset-fallback', st.kind === 'ios' && !st.bare);
     root.style.setProperty('--kt-safe-top', top + 'px');
     root.style.setProperty('--kt-safe-bottom', bottom + 'px');
+    if (st.bare) root.style.removeProperty('--kt-screen-radius');
     /* The drawn screen's corner radius (demo-phone.html .ios/.android .screen), so the clock glow curves with it. Full screen
        on a real phone (bare) draws no corners of its own: the glow keeps its plain frame there. */
     if (!st.bare) root.style.setProperty('--kt-screen-radius', (st.kind === 'ios' ? 52 : 36) + 'px');
@@ -154,10 +163,105 @@
     css.textContent = 'html.kt-demo-frame{scrollbar-gutter:auto!important;scrollbar-width:none!important}html.kt-demo-frame *{scrollbar-width:none!important}html.kt-demo-frame ::-webkit-scrollbar{width:0!important;height:0!important}';
     (d.head || root).appendChild(css);
   } catch (e) {}
-  if (!st.bare) {
+  /* A PHONE, NOT A DESKTOP (2026-12-01, Anthony's screenshots of the Starlight educator):
+     - the "Demo · resets nightly" badge sat over the app's content; the website already says so under the phone, so the
+       app's own badge (dashboard.html, PublicDemo) is not drawn inside the demo phone;
+     - a tapped bottom-bar tab kept a desktop focus box: a phone has no focus ring for a touch;
+     - a <select> opened the desktop browser's list, wider than the phone and spilling off it. On the drawn phone a
+       select now opens a phone-style picker sheet inside the screen (below). A bare app (the demo full screen on a
+       real phone) keeps the phone's own native picker. */
+  try {
+    var css2 = d.createElement('style'); css2.id = 'kt-demo-frame-phone-css';
+    css2.textContent = 'html.kt-demo-frame #kt-demo-badge,html.kt-demo-frame .kt-demo-badge{display:none!important}'
+      + 'html.kt-demo-frame #kt-mobilenav :focus{outline:none!important;box-shadow:none!important}'
+      + '#kt-demo-pick{position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.42);display:flex;align-items:flex-end;opacity:0;transition:opacity .18s ease}'
+      + '#kt-demo-pick.on{opacity:1}'
+      + '#kt-demo-pick .pk{width:100%;max-height:62%;display:flex;flex-direction:column;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(15,23,42,.25);transform:translateY(24px);transition:transform .2s ease;padding-bottom:var(--kt-safe-bottom,0px);font-family:inherit}'
+      + '#kt-demo-pick.on .pk{transform:none}'
+      + '#kt-demo-pick .hd{display:flex;align-items:center;gap:10px;padding:12px 16px 10px;border-bottom:1px solid #E2E8F0}'
+      + '#kt-demo-pick .hd b{flex:1;min-width:0;font-size:15px;font-weight:800;color:#0F172A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+      + '#kt-demo-pick .hd button{appearance:none;border:0;background:transparent;color:#2563EB;font-size:15px;font-weight:700;padding:4px 2px;cursor:pointer}'
+      + '#kt-demo-pick .gr{padding:10px 16px 4px;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#64748B}'
+      + '#kt-demo-pick .ls{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 0 8px}'
+      + '#kt-demo-pick .op{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;appearance:none;border:0;background:transparent;text-align:left;padding:12px 16px;font-size:15px;line-height:1.3;color:#0F172A;cursor:pointer;font-family:inherit}'
+      + '#kt-demo-pick .op span{flex:1;min-width:0}'
+      + '#kt-demo-pick .op+.op{border-top:1px solid #F1F5F9}'
+      + '#kt-demo-pick .op.sel{background:#EFF6FF;font-weight:700}'
+      + '#kt-demo-pick .op.sel:after{content:"✓";color:#2563EB;font-weight:900}'
+      + '#kt-demo-pick .op[disabled]{color:#94A3B8;cursor:default}';
+    (d.head || root).appendChild(css2);
+  } catch (e) {}
+  function pickLabel(sel) {
+    try {
+      if (sel.labels && sel.labels.length) return sel.labels[0].textContent.replace(/[*:\s]+$/, '').trim();
+      if (sel.getAttribute('aria-label')) return sel.getAttribute('aria-label');
+      var prev = sel.previousElementSibling; if (prev && /^(LABEL|DIV|SPAN)$/.test(prev.tagName) && prev.textContent.length < 60) return prev.textContent.replace(/[*:\s]+$/, '').trim();
+    } catch (e) {}
+    return 'Choose';
+  }
+  function openPicker(sel) {
+    var old = d.getElementById('kt-demo-pick'); if (old) old.remove();
+    var ov = d.createElement('div'); ov.id = 'kt-demo-pick'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+    var pk = d.createElement('div'); pk.className = 'pk'; ov.appendChild(pk);
+    var hd = d.createElement('div'); hd.className = 'hd';
+    var tb = d.createElement('b'); tb.textContent = pickLabel(sel) || 'Choose'; hd.appendChild(tb);
+    var done = d.createElement('button'); done.type = 'button'; done.textContent = 'Done'; hd.appendChild(done);
+    pk.appendChild(hd);
+    var ls = d.createElement('div'); ls.className = 'ls'; ls.setAttribute('role', 'listbox'); pk.appendChild(ls);
+    var selBtn = null;
+    function close() { ov.classList.remove('on'); d.removeEventListener('keydown', key, true); setTimeout(function () { ov.remove(); }, 180); try { sel.focus({ preventScroll: true }); } catch (e) {} }
+    function key(e) { if (e.key === 'Escape') { e.preventDefault(); close(); } }
+    function addOpt(o) {
+      if (o.hidden) return;
+      var b = d.createElement('button'); b.type = 'button'; b.className = 'op' + (o.selected ? ' sel' : ''); b.setAttribute('role', 'option');
+      var t = d.createElement('span'); t.textContent = o.label || o.text; b.appendChild(t);
+      if (o.disabled) b.disabled = true;
+      if (o.selected) selBtn = b;
+      b.addEventListener('click', function () {
+        if (o.disabled) return;
+        if (sel.selectedIndex !== o.index) {
+          sel.selectedIndex = o.index;
+          sel.dispatchEvent(new Event('input', { bubbles: true }));
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        close();
+      });
+      ls.appendChild(b);
+    }
+    [].forEach.call(sel.children, function (c) {
+      if (c.tagName === 'OPTGROUP') {
+        var g = d.createElement('div'); g.className = 'gr'; g.textContent = c.label || ''; ls.appendChild(g);
+        [].forEach.call(c.children, function (o) { if (o.tagName === 'OPTION') addOpt(o); });
+      } else if (c.tagName === 'OPTION') addOpt(c);
+    });
+    done.addEventListener('click', close);
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    d.addEventListener('keydown', key, true);
+    (d.body || root).appendChild(ov);
+    requestAnimationFrame(function () { ov.classList.add('on'); if (selBtn) { try { selBtn.scrollIntoView({ block: 'center' }); selBtn.focus({ preventScroll: true }); } catch (e) {} } });
+  }
+  function pickable(t) {
+    var sel = t && t.closest ? t.closest('select') : null;
+    if (!sel || st.bare || sel.multiple || sel.disabled || sel.size > 1 || sel.closest('#kt-demo-pick')) return null;
+    return sel;
+  }
+  d.addEventListener('mousedown', function (e) {
+    if (e.button !== 0) return;
+    var sel = pickable(e.target); if (!sel) return;
+    e.preventDefault(); try { sel.focus({ preventScroll: true }); } catch (x) {}
+    openPicker(sel);
+  }, true);
+  d.addEventListener('keydown', function (e) {
+    var sel = pickable(e.target); if (!sel) return;
+    if (e.key === ' ' || e.key === 'Enter' || (e.altKey && e.key === 'ArrowDown') || e.key === 'F4') { e.preventDefault(); openPicker(sel); }
+  }, true);
+
+  var fill = function () {};
+  {
     // The navy band under the phone's clock, as the app paints it (its own #kt-statusfill is for the native shell only).
-    var fill = function () {
-      if (d.getElementById('kt-demo-statusfill') || !d.body) return;
+    // Drawn phone only: a bare app (full screen on a real phone) has no drawn status bar to fill.
+    fill = function () {
+      if (st.bare || d.getElementById('kt-demo-statusfill') || !d.body) return;
       var f = d.createElement('div'); f.id = 'kt-demo-statusfill';
       f.style.cssText = 'position:fixed;top:0;left:0;right:0;height:var(--kt-safe-top,0px);background:' + band + ';z-index:2147483600;pointer-events:none;transition:background .3s';
       root.appendChild(f);
@@ -175,6 +279,15 @@
       post({ type: 'kt-demo-brand', white_label: !!(t && t.white_label), name: t && t.white_label ? String(t.name || '') : 'KiddieTrac', color: band });
     });
     if (d.body) fill(); else d.addEventListener('DOMContentLoaded', fill);
+  }
+  function setBare(b) {
+    b = !!b;
+    if (b === !!st.bare) return;
+    st.bare = b; sset(KEY, JSON.stringify(st));
+    shape();
+    var f = d.getElementById('kt-demo-statusfill');
+    if (b) { if (f) f.remove(); } else fill();
+    try { w.dispatchEvent(new Event('resize')); } catch (e) {}
   }
 
   function post(msg) { try { w.parent.postMessage(msg, st.origin); } catch (e) {} }
@@ -223,6 +336,8 @@
       DUO = !!m.on;
     } else if (m.type === 'kt-demo-ringer') {
       sset('kt_demo_mute', m.on ? '0' : '1');
+    } else if (m.type === 'kt-demo-bare') {
+      setBare(m.on);
     } else if (m.type === 'kt-demo-volume') {
       var v = parseInt(m.value, 10); if (isFinite(v)) sset('kt_demo_vol', String(Math.max(0, Math.min(100, v))));
     } else if (!demoPerson()) {
