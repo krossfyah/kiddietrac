@@ -69,12 +69,27 @@ final class FamilyNoticeMail
             try { $dayLine = \Carbon\Carbon::parse($firstDayBack)->format('l, F j, Y'); } catch (\Throwable $e) { $dayLine = ''; }
         }
         $h = fn (string $t) => '<div class="kt-h" style="margin:18px 0 8px;font-size:17px;font-weight:800;color:#0B1F3A;">' . $t . '</div>';
-        $step = function (int $n, string $title, string $text) use ($agencyId) {
-            $c = self::e(EmailTemplate::brandColours($agencyId)['primary'] ?? '#1F6080');
-            return '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:0 0 10px;"><tr>'
-                . '<td valign="top" width="34" style="width:34px;padding-top:1px;"><div style="width:24px;height:24px;line-height:24px;border-radius:12px;background:' . $c . ';color:#FFFFFF;font-size:13px;font-weight:800;text-align:center;">' . $n . '</div></td>'
-                . '<td valign="top" style="font-size:14.5px;line-height:1.6;color:#1E293B;"><strong>' . $title . '</strong><br>' . $text . '</td></tr></table>';
+        /* THE COMEBACK CHECKLIST (wbk1201d, 2026-12-01, Anthony: "the 1 to 5 step make this look more exciting its so
+           boring"). Each step is its own card: a colour of its own (a solid stripe + an emoji badge, which keep their
+           colour in dark mode - only the card face goes dark, via .kt-panel), "STEP n", the title and a time chip. */
+        $step = function (int $n, string $emoji, string $accent, string $tint, string $title, string $text, string $chip) {
+            return '<table role="presentation" class="kt-panel" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:0 0 12px;background:' . $tint . ';border:1px solid ' . $tint . ';border-radius:16px;border-collapse:separate;overflow:hidden;"><tr>'
+                . '<td width="6" bgcolor="' . $accent . '" style="width:6px;background:' . $accent . ';border-radius:16px 0 0 16px;font-size:0;line-height:0;">&nbsp;</td>'
+                . '<td valign="top" width="64" style="width:64px;padding:16px 0 16px 14px;">'
+                . '<div style="width:48px;height:48px;line-height:48px;border-radius:24px;background:' . $accent . ';text-align:center;font-size:24px;">' . $emoji . '</div></td>'
+                . '<td valign="top" style="padding:14px 16px 15px 12px;">'
+                . '<div style="font-size:11px;font-weight:800;letter-spacing:1.4px;color:' . $accent . ';text-transform:uppercase;margin:0 0 2px;">Step ' . $n
+                . ' &nbsp;<span style="display:inline-block;padding:1px 8px;border-radius:999px;background:' . $accent . ';color:#FFFFFF;font-size:10.5px;letter-spacing:.4px;text-transform:none;font-weight:700;">' . $chip . '</span></div>'
+                . '<div style="font-size:16.5px;font-weight:800;color:#0B1F3A;line-height:1.35;margin:0 0 3px;">' . $title . '</div>'
+                . '<div style="font-size:14px;line-height:1.55;color:#334155;">' . $text . '</div>'
+                . '</td></tr></table>';
         };
+        $banner = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="width:100%;margin:20px 0 14px;"><tr>'
+            . '<td bgcolor="#1B3A63" style="background:#1B3A63;background-image:linear-gradient(135deg,#6366F1 0%,#0EA5E9 50%,#10B981 100%);border-radius:16px;padding:16px 18px;">'
+            . '<div style="font-size:12px;font-weight:800;letter-spacing:1.6px;color:#E0F2FE;text-transform:uppercase;">🚀 Your comeback checklist</div>'
+            . '<div style="font-size:20px;font-weight:900;color:#FFFFFF;line-height:1.3;margin:4px 0 2px;">5 quick steps before your first day back</div>'
+            . '<div style="font-size:13.5px;color:#F0F9FF;">⏱️ About 5 minutes in total. The app walks you through each one when you sign in.</div>'
+            . '</td></tr></table>';
 
         $apps = PlayBadge::forAgency($agencyId);
         if ($apps === '') {
@@ -111,17 +126,17 @@ final class FamilyNoticeMail
             . EmailTemplate::calloutBox('<strong>Everything is where you left it.</strong> Your messages, photos, daily updates, forms, invoices and records '
                 . 'are all still in ' . self::e($product) . '.', 'success')
 
-            . $h('Before your first day back')
-            . self::p('When you sign in, ' . self::e($product) . ' will walk you through these steps. They only take a few minutes, and every family coming back completes them:', 'margin-bottom:12px;')
-            . $step(1, 'Set a new password', 'For your security, your old password no longer works after an account is restored. '
-                . ($setPasswordUrl ? 'Use the button below to choose a new one.' : 'Use "Forgot password" on the sign-in page to choose a new one.'))
-            . $step(2, 'Check your details', 'Your phone number, address, emergency contacts and the people allowed to pick up '
-                . self::e($kidList) . '. Please update anything that has changed.')
-            . $step(3, 'Add current photos', 'A clear, recent photo of you and of ' . self::e($kidList)
-                . '. Staff use these to recognise you at drop-off and pick-up, so a new photo is needed even if you had one before.')
-            . $step(4, 'Review and sign', 'The Privacy Policy and confidentiality agreement (NDA), and our privacy notice, if you have not signed them yet or they have been updated since you last did.')
-            . $step(5, 'Health and care notes', 'Allergies, medical conditions, medication and anything else the room needs to know to keep '
-                . self::e($kidList) . ' safe, plus any forms waiting for you.')
+            . $banner
+            . $step(1, '🔐', '#6366F1', '#EEF2FF', 'Set a new password', 'For your security, your old password retired when your account was restored. '
+                . ($setPasswordUrl ? 'Tap the button below and pick a fresh one.' : 'Use "Forgot password" on the sign-in page to pick a fresh one.'), '1 min')
+            . $step(2, '📇', '#0EA5E9', '#E0F2FE', 'Check your details', 'Phone, address, emergency contacts and everyone allowed to pick up '
+                . self::e($kidList) . '. Update anything that has changed.', '1 min')
+            . $step(3, '📸', '#F97316', '#FFF7ED', 'Say cheese! Add current photos', 'A clear, recent photo of you and of ' . self::e($kidList)
+                . ' so the team knows you at drop-off and pick-up. A new one is needed even if you had one before.', '1 min')
+            . $step(4, '✍️', '#10B981', '#ECFDF5', 'Review and sign', 'The Privacy Policy and confidentiality agreement (NDA), and our privacy notice, if you have not signed them yet or they changed since you last did.', '1 min')
+            . $step(5, '🩺', '#EC4899', '#FDF2F8', 'Health and care notes', 'Allergies, medical conditions, medication and anything the room needs to keep '
+                . self::e($kidList) . ' safe and happy, plus any forms waiting for you.', '1 min')
+            . self::p('🎉 <strong>That\'s it, you\'re all set!</strong>' . ($dayLine !== '' ? ' See you on ' . self::e($dayLine) . '.' : ' We can\'t wait to see you.'), 'text-align:center;font-size:15.5px;margin:6px 0 14px;')
             . ($setPasswordUrl
                 ? '<div style="height:6px;line-height:6px;font-size:0;">&nbsp;</div>'
                     . self::button($agencyId, 'Set your new password', $setPasswordUrl)
