@@ -615,6 +615,44 @@ final class ChildController extends Controller
             ? (count($fromNames) > 1 ? implode(', ', array_slice($fromNames, 0, -1)).' and '.end($fromNames) : $fromNames[0])
             : null;
         if (in_array((int) $toRoom->id, $currentRoomIds, true) && count($currentRoomIds) === 1) {
+            /* ALREADY PLACED, FAMILY LEFT BEHIND (pmv1201, 2026-12-01, Anthony: Maya - "it says they are already in Amna's
+               room and already moved. But the child still shows up on Sukhman's list"). Her daily enrollment had moved her
+               placement; the family record (what the provider lists read) still said Sukhman, and this refusal meant
+               nothing could ever fix it. Now the move finishes the part that was missing: the family record follows the
+               child, as it does on every move below. The child is not moved again and nobody is re-notified - the
+               schedule change already told the family and the staff. */
+            if ((int) $family->centre_id !== (int) $toCentre->id) {
+                \App\Support\FamilyFollowsChildren::point((int) $family->id, (int) $toCentre->id);
+                \App\Support\Audit::write([
+                    'user_id' => $userId,
+                    'agency_id' => (int) $toCentre->agency_id,
+                    'action' => 'family.moved_with_children',
+                    'entity_type' => 'family',
+                    'entity_id' => (int) $family->id,
+                    'payload' => json_encode([
+                        'summary' => 'Family record moved from ' . $fromCentre->name . ' to ' . $toCentre->name
+                            . ' - the child was already placed there',
+                        'family_name' => $family->family_name,
+                        'from_centre' => (int) $fromCentre->id,
+                        'to_centre' => (int) $toCentre->id,
+                        'via' => 'Move to another provider',
+                        'child_id' => $childId,
+                        'reason' => $data['reason'] ?? null,
+                    ]),
+                    'ip_address' => substr((string) $request->ip(), 0, 45),
+                    'created_at' => now(),
+                ]);
+                $nm = trim((string) ($child->preferred_name ?: $child->first_name));
+
+                return response()->json([
+                    'message' => ($nm ?: 'This child') . ' was already in ' . $toRoom->name . '. The family record now belongs to '
+                        . $toCentre->name . ' too, so they show on ' . $toCentre->name . '\'s lists.',
+                    'children_moved' => 0,
+                    'family_moved' => true,
+                    'from_centre' => $fromCentre->name,
+                    'to_centre' => $toCentre->name,
+                ]);
+            }
             return response()->json(['message' => 'This child is already with that provider.'], 422);
         }
 
@@ -772,8 +810,7 @@ final class ChildController extends Controller
                A child left behind stays correct on their own provider's roster, ratios,
                daily log and check-in: those read children.primary_room_id and
                enrollments.room_id, which are per-child. (Anthony's call, 2026-08-27) */
-            DB::table('families')->where('id', $family->id)
-                ->update(['centre_id' => $toRoom->centre_id, 'updated_at' => now()]);
+            \App\Support\FamilyFollowsChildren::point((int) $family->id, (int) $toRoom->centre_id);   // pmv1201: one rule
         });
 
         // ── Tell the people it affects. Best-effort: the move is already committed. ──

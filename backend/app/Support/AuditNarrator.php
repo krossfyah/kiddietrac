@@ -331,6 +331,7 @@ final class AuditNarrator
         'family.provider_welcome_resent' => 'Resent the provider welcome to a family',
         'family.reactivated' => 'Reactivated a family',
         'family.restored' => 'Restored a family',
+        'family.moved_with_children' => 'Moved a family to the provider caring for its children',
         'family.suspended' => 'Suspended a family',
         'family_file.downloaded' => 'Downloaded a family file',
         'family_file.sent' => 'Sent a family file',

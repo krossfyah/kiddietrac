@@ -236,6 +236,13 @@ class CareScheduleController extends Controller
 
         CareSchedule::syncPrimaryRoom($childId, $tz);
 
+        /* THE FAMILY FOLLOWS (pmv1201, 2026-12-01, Anthony: Maya's daily enrollment moved her to Amna, but she stayed on
+           Sukhman's list - the lists read the FAMILY's centre, which this save never touched). When every enrolled child
+           of the family is now placed at one other provider, the family record moves there too (audited
+           family.moved_with_children). A split week, or a sibling still with the old provider, leaves it where it is
+           and the reply says so. */
+        $follow = \App\Support\FamilyFollowsChildren::afterPlacementChange($childId, $userId, 'Daily enrollment', (string) $request->ip());
+
         try {
             \App\Support\Audit::write([
                 'user_id' => $userId,
@@ -279,7 +286,11 @@ class CareScheduleController extends Controller
             'week' => CareSchedule::week($childId),
             'summary' => CareSchedule::summary($childId),
             'over_capacity' => $overCapacity,
-            'message' => 'Care schedule saved — '.CareSchedule::summary($childId),
+            'family_moved' => $follow['moved'] ? ['from' => $follow['from'], 'to' => $follow['to']] : null,
+            'family_note' => $follow['note'],
+            'message' => 'Care schedule saved — '.CareSchedule::summary($childId)
+                .($follow['moved'] ? '. The family record moved to '.$follow['to'].' too.' : '')
+                .($follow['note'] ? '. '.$follow['note'] : ''),
         ]);
     }
 
