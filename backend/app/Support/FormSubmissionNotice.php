@@ -20,17 +20,16 @@ use Illuminate\Support\Facades\Mail;
  *
  * The two are deliberately different letters, not one letter sent twice:
  *
- *   · the SIGNER gets a receipt — you sent this, to this agency, at this time, and here is
- *     what is still outstanding
- *   · the OFFICE gets a notice — this family sent this, here is where they are up to
+ *   · the SIGNER gets a receipt — you sent this, to this agency, at this time
+ *   · the OFFICE gets a notice — this person sent this form
  *
  * "THE OFFICE" IS THE ADDRESS ON THE FORM, and only that. Not a list this file works out
  * for itself. The first version derived one from roles and thereby overrode what the
  * agency had configured in Forms Manager; see officeEmails() for what that cost.
  *
- * Both name the agency, the family, the exact time in the AGENCY's timezone, and every
- * form the person has been given with its status — because "which forms" is the question
- * both readers actually have, and one form title in isolation does not answer it.
+ * Both name the agency, the family and the exact time in the AGENCY's timezone. Since
+ * 2026-12-01 each is about the one form that was submitted, not every form the person has
+ * (see send()).
  *
  * Best effort throughout: the signature is already on file by the time this runs, and a
  * mail problem must never turn a successful submission into an error the signer sees.
@@ -95,10 +94,12 @@ final class FormSubmissionNotice
                 : null;
             $familyName = $family ? trim((string) $family->family_name) : null;
 
-            /* EVERY form this person has been given, and where each stands.
-               "Which forms filled" is not answerable from the one that triggered this —
-               somebody working through a package of four wants to see the package. */
-            $status = self::formStatus((int) $s->user_id, $agencyId);
+            /* ONLY THE FORM THAT WAS SUBMITTED (2026-12-01, Anthony: "why does the form submission emails show a list
+               of forms submitted and not only the form that was submitted"). Both letters used to list every form the
+               person had ever completed plus what was still outstanding (built 2026-09-10 for onboarding packs). With
+               daily forms (Daily Supervision Check, Daily Sleep Chart) every email repeated the person's whole history.
+               Each letter is now about its one form; Forms Manager shows the rest (formStatus() is no longer called). */
+            $status = ['done' => [], 'open' => []];
 
             self::toSigner($user, $who, $agencyId, $agencyName, $familyName, $s, $stampFull, $status);
             self::toOffice($agencyId, $agencyName, $who, $user, $familyName, $s, $stampFull, $stampShort, $status);
@@ -175,12 +176,6 @@ final class FormSubmissionNotice
             return;
         }
 
-        $tz = AgencyTime::tz($agencyId);
-        $doneLines = array_map(function ($d) use ($tz) {
-            $at = $d['at'] ? \Illuminate\Support\Carbon::parse($d['at'])->setTimezone($tz)->format('M j, Y') : null;
-            return '<strong>' . e($d['title']) . '</strong>' . ($at ? ' <span style="color:#64748B;">— ' . e($at) . '</span>' : '');
-        }, $status['done']);
-        $openLines = array_map(fn ($t) => e($t), $status['open']);
 
         $body = '<p style="margin:0 0 14px;font-size:15px;line-height:1.6;">'
             . 'Thank you, ' . e($who) . '. Your completed <strong>' . e((string) $s->title) . '</strong> '
@@ -193,14 +188,6 @@ final class FormSubmissionNotice
                 . '<br><strong>Signed by:</strong> ' . e($who),
                 'success'
             )
-            . '<p style="margin:16px 0 4px;font-size:13.5px;font-weight:700;color:#334155;">Forms you have completed</p>'
-            . self::listHtml($doneLines)
-            /* Only when something is actually outstanding. A receipt that ends with
-               "Still to sign: None" reads like a chase letter for no reason. */
-            . ($status['open']
-                ? '<p style="margin:16px 0 4px;font-size:13.5px;font-weight:700;color:#334155;">Still to sign</p>'
-                    . self::listHtml($openLines)
-                : '')
             . '<p style="margin:16px 0 0;font-size:13px;color:#64748B;line-height:1.6;">'
             . 'You do not need to do anything else with this form. A copy is kept in your '
             . 'KiddieTrac account under <strong>Documents</strong>, where you can open or save it at any time.</p>';
@@ -225,12 +212,6 @@ final class FormSubmissionNotice
             return;
         }
 
-        $tz = AgencyTime::tz($agencyId);
-        $doneLines = array_map(function ($d) use ($tz) {
-            $at = $d['at'] ? \Illuminate\Support\Carbon::parse($d['at'])->setTimezone($tz)->format('M j, Y g:i A') : null;
-            return '<strong>' . e($d['title']) . '</strong>' . ($at ? ' <span style="color:#64748B;">— ' . e($at) . '</span>' : '');
-        }, $status['done']);
-        $openLines = array_map(fn ($t) => e($t), $status['open']);
 
         $subject = 'Form submitted: ' . $s->title
             . ($familyName ? ' — ' . $familyName : ' — ' . $who)
@@ -249,10 +230,6 @@ final class FormSubmissionNotice
                 . '<br><strong>Submitted:</strong> ' . e($stampFull) . self::$stampHtml,
                 'info'
             )
-            . '<p style="margin:16px 0 4px;font-size:13.5px;font-weight:700;color:#334155;">Completed by this person</p>'
-            . self::listHtml($doneLines)
-            . '<p style="margin:16px 0 4px;font-size:13.5px;font-weight:700;color:#334155;">Still outstanding</p>'
-            . self::listHtml($openLines)
             . '<p style="margin:16px 0 0;font-size:13px;color:#64748B;line-height:1.6;">'
             . 'The signed copy is filed on their record and in <strong>Forms Manager → Completed</strong>.</p>';
 
