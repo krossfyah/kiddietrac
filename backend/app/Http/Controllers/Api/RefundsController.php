@@ -538,6 +538,9 @@ final class RefundsController extends Controller
             'can_change_money' => ! $processor && (string) $r->status !== 'failed',
             'max_amount' => round(max(0.0, (float) $p->amount - $others), 2),
             'refund_methods' => array_values(array_filter(\App\Support\RefundVia::options($agencyId, $p), fn ($o) => $o['value'] !== 'original')),
+            // Who "Email receipt again" sends to when the family is ticked.
+            'receipt_to' => array_map(fn ($g) => ['name' => trim((string) (($g['name'] ?? '') ?: ($g['first_name'] ?? ''))), 'email' => (string) $g['email']],
+                \App\Support\PaidMail::refundFamily($p)),
         ]);
     }
 
@@ -600,6 +603,41 @@ final class RefundsController extends Controller
             $sent = \App\Support\PaidMail::refunded((int) $p->id, (float) $n->amount, $why !== '' ? $why : null, (string) $n->status, null, null, (int) $n->id);
         }
         return response()->json(['ok' => true, 'emailed' => count($sent)]);
+    }
+
+    /**
+     * POST /refunds/{id}/resend - email the refund receipt again (2026-12-02, Anthony: "kebab add email refund receipt
+     * again option to send to parent and use a popup to allow to add any other emails or notes"). The same email as the
+     * refund (receipt + updated invoice attached), "Copy:" in the subject: to the family when ticked, and to each other
+     * address typed in, with an optional note. A test agency sends nothing.
+     */
+    public function resend(Request $request, int $id): JsonResponse
+    {
+        $this->assertMayRefund($request);
+        [$r, $p] = $this->refundAndPayment($request, $id);
+        $d = $request->validate([
+            'to_parent' => 'required|boolean',
+            'emails' => 'nullable|array|max:10',
+            'emails.*' => 'required|string|email:rfc|max:190',
+            'note' => 'nullable|string|max:1000',
+        ], ['emails.*.email' => '":input" is not an email address.', 'emails.max' => 'Add at most 10 other email addresses.']);
+        abort_if((string) $r->status === 'failed', 422, 'This refund failed, so there is no receipt to send.');
+        $extra = array_values(array_unique(array_map(fn ($e) => strtolower(trim((string) $e)), $d['emails'] ?? [])));
+        abort_unless(! empty($d['to_parent']) || $extra, 422, 'Tick the family or add at least one email address.');
+        $agencyId = \App\Support\ParentBilling::agencyOfFamily((int) $p->family_id);
+        abort_unless(\App\Support\Suppression::agencyNotificationsEnabled($agencyId), 422, 'Emails are turned off for this agency, so nothing was sent.');
+        $family = ! empty($d['to_parent']) ? array_map(fn ($g) => strtolower((string) $g['email']), \App\Support\PaidMail::refundFamily($p)) : [];
+        abort_if(! empty($d['to_parent']) && ! $family && ! $extra, 422, 'This family has no email address on file. Add an address under "Other emails".');
+
+        $why = trim(\App\Support\RefundVia::reasonLabel($r->reason) . (trim((string) $r->notes) !== '' ? ' — ' . trim((string) $r->notes) : ''), ' —');
+        $sent = \App\Support\PaidMail::refunded((int) $p->id, (float) $r->amount, $why !== '' ? $why : null, (string) $r->status, null, null, (int) $r->id,
+            ['resend' => true, 'parent' => ! empty($d['to_parent']), 'extra' => $extra, 'note' => (string) ($d['note'] ?? '')]);
+        $to = array_values(array_map(fn ($s) => (string) $s['to'], $sent));
+        $wanted = array_values(array_unique(array_merge($family, $extra)));
+        $skipped = array_values(array_diff($wanted, array_map('strtolower', $to)));
+        abort_unless($to, 422, $skipped ? 'Nothing was sent: ' . implode(', ', $skipped) . ' could not be emailed (an earlier email to it bounced).'
+            : 'The receipt could not be sent just now. Please try again.');
+        return response()->json(['ok' => true, 'sent_to' => $to, 'skipped' => $skipped]);
     }
 
     /** GET /refunds/{id}/invoice - the original invoice the refund came off (the payer's own copy for a split share). */

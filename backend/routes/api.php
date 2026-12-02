@@ -4012,6 +4012,7 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
         Route::get ('/refunds/{id}',                 [\App\Http\Controllers\Api\RefundsController::class, 'show'])->whereNumber('id');
         Route::get ('/refunds/{id}/invoice',         [\App\Http\Controllers\Api\RefundsController::class, 'originalInvoice'])->whereNumber('id');
         Route::patch('/refunds/{id}',                [\App\Http\Controllers\Api\RefundsController::class, 'update'])->whereNumber('id');
+        Route::post ('/refunds/{id}/resend',         [\App\Http\Controllers\Api\RefundsController::class, 'resend'])->whereNumber('id');
     });
     // Ledger
     Route::get('/parent/ledger',                    [\App\Http\Controllers\Api\LedgerController::class, 'myLedger']);

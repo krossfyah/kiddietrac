@@ -155,7 +155,7 @@ final class PaidMail
        receipt) and a copy of the ORIGINAL INVOICE (the payer's own split copy when it was a share). The header is the
        billing header (invoice_hero): KiddieTrac's artwork, or a white-label agency's own colours.
        $testTo sends ONE copy to that address only ("[TEST]", no family, no copies); $brand ('kt'|'agency') previews a look. */
-    public static function refunded(int|object $paymentId, float $amount, ?string $reason, string $status, ?string $testTo = null, ?string $brand = null, ?int $refundId = null): array
+    public static function refunded(int|object $paymentId, float $amount, ?string $reason, string $status, ?string $testTo = null, ?string $brand = null, ?int $refundId = null, array $opts = []): array
     {
         $sent = [];
         try {
@@ -168,12 +168,23 @@ final class PaidMail
             $inv = $native ? DB::table('invoices')->where('id', $p->invoice_id)->first()
                 : DB::table('external_invoices')->where('id', $p->external_invoice_id)->first();
             if (! $inv) return $sent;
-            $people = InvoiceReminders::guardians($inv, $native ? 'native' : 'external');
-            if ($p->payer_guardian_id) {
-                $named = array_values(array_filter($people, fn ($g) => (int) $g['guardian_id'] === (int) $p->payer_guardian_id));
-                if ($named) $people = $named;
-            }
+            $people = self::refundFamily($p, $inv, $native);
             if ($testTo !== null) $people = [['email' => $testTo, 'first_name' => ($people[0]['first_name'] ?? 'there'), 'name' => null, 'guardian_id' => 0]];
+            /* EMAIL RECEIPT AGAIN (2026-12-02, Refunds ⋮ "Email receipt again"): $opts resend + parent (the family, only when
+               chosen) + extra (other addresses typed in, each its own email) + note (shown above the details). The agency's
+               copies went with the first email, so they are not sent again. */
+            $resend = ! empty($opts['resend']) && $testTo === null;
+            if ($resend) {
+                if (empty($opts['parent'])) $people = [];
+                $have = array_map(fn ($g) => strtolower((string) $g['email']), $people);
+                foreach ((array) ($opts['extra'] ?? []) as $x) {
+                    $x = strtolower(trim((string) $x));
+                    if ($x === '' || in_array($x, $have, true)) continue;
+                    $people[] = ['email' => $x, 'first_name' => null, 'name' => null, 'guardian_id' => 0];
+                    $have[] = $x;
+                }
+            }
+            $note = $resend ? trim((string) ($opts['note'] ?? '')) : '';
             if (! $people) return $sent;
             $money = InvoiceMail::money($amount);
             $number = (string) ($f['number'] ?? '');
@@ -209,7 +220,7 @@ final class PaidMail
             $am = \App\Services\AgencyMailer::forAgency($aid);
             /* The agency's copy (2026-12-02): admins + the centre's directors (Billing setup > Who gets a copy), plus the
                receipt-copy addresses. A test sends to the one address only. */
-            $copies = $testTo !== null ? [] : InvoiceReminders::refundCopies($aid, ! empty($inv->centre_id) ? (int) $inv->centre_id : null,
+            $copies = ($testTo !== null || $resend) ? [] : InvoiceReminders::refundCopies($aid, ! empty($inv->centre_id) ? (int) $inv->centre_id : null,
                 (int) ($p->family_id ?? 0) ?: null, array_map(fn ($g) => (string) $g['email'], $people));
             foreach ($people as $g) {
                 $to = (string) $g['email'];
@@ -217,6 +228,7 @@ final class PaidMail
                 $body = '<p style="margin:0 0 8px;">Hi ' . e((string) ($g['first_name'] ?: 'there')) . ',</p>'
                     . '<p style="margin:0;">' . $lead . '</p>'
                     . ($why !== '' ? '<p style="margin:12px 0 0;"><strong>Reason:</strong> ' . e($why) . '</p>' : '')
+                    . ($note !== '' ? '<p style="margin:12px 0 0;"><strong>Note from ' . e($f['agency']) . ':</strong> ' . nl2br(e($note)) . '</p>' : '')
                     . InvoiceMail::details($rows)
                     . ($attach ? '<p style="margin:0 0 12px;">' . ($rp ? 'Your refund receipt is attached' . ($ip ? ', along with a copy of invoice <strong>' . e($number) . '</strong> it refunds' : '') : 'A copy of invoice <strong>' . e($number) . '</strong> is attached')
                         . '. Keep them for your records.</p>' : '')
@@ -230,7 +242,7 @@ final class PaidMail
                     'invoice_hero' => InvoiceMail::hero('refund', $number, $money, $back ? 'back to your ' . $method : 'approved',
                         ! empty($inv->centre_id) ? (int) $inv->centre_id : null),
                 ] + ($brand !== null ? ['force_brand' => $brand] : []));
-                $subject = ($testTo !== null ? '[TEST] ' : '') . ($refundId ? 'Updated: ' : '') . ($back ? 'Refund of ' . $money : 'Refund approved: ' . $money) . ($number !== '' ? ' — invoice ' . $number : '');
+                $subject = ($testTo !== null ? '[TEST] ' : '') . ($resend ? 'Copy: ' : ($refundId ? 'Updated: ' : '')) . ($back ? 'Refund of ' . $money : 'Refund approved: ' . $money) . ($number !== '' ? ' — invoice ' . $number : '');
                 $bcc = $copies;
                 $copies = [];
                 $send = function ($m) use ($to, $g, $subject, $bcc, $attach, $testTo) {
@@ -246,6 +258,25 @@ final class PaidMail
             Log::warning('refund email failed', ['payment' => $paymentId, 'msg' => $e->getMessage()]);
         }
         return $sent;
+    }
+
+    /**
+     * Who a refund email goes to: the invoice's guardians, narrowed to the one who paid when that is known. One rule for
+     * the refund email and the "Email receipt again" popup (which lists them). $inv/$native: already loaded, or looked up.
+     * @return list<array{email:string,first_name:?string,name:?string,guardian_id:int}>
+     */
+    public static function refundFamily(object $p, ?object $inv = null, ?bool $native = null): array
+    {
+        $native ??= (bool) $p->invoice_id;
+        $inv ??= $native ? DB::table('invoices')->where('id', $p->invoice_id)->first()
+            : DB::table('external_invoices')->where('id', $p->external_invoice_id)->first();
+        if (! $inv) return [];
+        $people = InvoiceReminders::guardians($inv, $native ? 'native' : 'external');
+        if ($p->payer_guardian_id) {
+            $named = array_values(array_filter($people, fn ($g) => (int) $g['guardian_id'] === (int) $p->payer_guardian_id));
+            if ($named) $people = $named;
+        }
+        return $people;
     }
 
     /**

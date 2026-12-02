@@ -1041,6 +1041,7 @@ final class PermissionMap
         'POST api/v1/refunds' => 'invoices.refund',
         'POST api/v1/refunds/invoice' => 'invoices.refund',
         'PATCH api/v1/refunds/{id}' => 'invoices.refund',
+        'POST api/v1/refunds/{id}/resend' => 'invoices.refund',
         'POST api/v1/report-cards/generate' => 'report_cards.manage',
         'POST api/v1/report-cards/{id}/approve' => 'report_cards.manage',
         'POST api/v1/report-cards/{id}/reject' => 'report_cards.manage',

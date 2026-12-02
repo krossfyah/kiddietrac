@@ -430,12 +430,14 @@
             <button type="button" class="rfh-edit" data-id="${h.id}" title="Correct this refund">✏️ Edit</button>
             <button type="button" class="rfh-receipt" data-id="${h.id}" data-no="${esc(h.number)}" title="The refund receipt">🧾 Refund receipt</button>
             <button type="button" class="rfh-invoice" data-id="${h.id}" data-no="${esc(h.invoice)}" title="The invoice this refund came off">📄 Original invoice</button>
+            ${h.status !== 'failed' ? `<button type="button" class="rfh-resend" data-id="${h.id}" title="Email the refund receipt again, to the family or anyone else">📧 Email receipt again</button>` : ''}
           </td>
         </tr>`).join('')}</tbody></table></div>`;
       body.querySelectorAll('.rfh-receipt').forEach((b) => b.addEventListener('click', () => openRefundPdf(b.getAttribute('data-id'), 'receipt', 'Refund receipt ' + b.getAttribute('data-no'))));
       body.querySelectorAll('.rfh-invoice').forEach((b) => b.addEventListener('click', () => openRefundPdf(b.getAttribute('data-id'), 'invoice', 'Invoice ' + (b.getAttribute('data-no') || ''))));
       body.querySelectorAll('.rfh-view').forEach((b) => b.addEventListener('click', () => viewRefund(b.getAttribute('data-id'))));
       body.querySelectorAll('.rfh-edit').forEach((b) => b.addEventListener('click', () => editRefund(b.getAttribute('data-id'))));
+      body.querySelectorAll('.rfh-resend').forEach((b) => b.addEventListener('click', () => resendRefund(b.getAttribute('data-id'))));
       // The portal's one pager (KT.pagerBar), so the table filter knows the screen pages it.
       const pages = Math.max(1, Math.ceil(res.total / res.per));
       pager.innerHTML = '';
@@ -480,7 +482,47 @@
       KT.Shell.Modal.open({ title: '↩ Refund ' + d.number, body: body, large: true, actions: [
         { label: 'Close' },
         { label: '🧾 Refund receipt', handler: () => { openRefundPdf(d.id, 'receipt', 'Refund receipt ' + d.number); } },
+        ...(d.status !== 'failed' ? [{ label: '📧 Email receipt again', handler: () => { resendRefund(d.id, d); } }] : []),
         { label: '✏️ Edit', primary: true, handler: () => { editRefund(d.id, d); } },
+      ] });
+    }
+    /* EMAIL RECEIPT AGAIN (2026-12-02, Anthony: "kebab add email refund receipt again option to send to parent and use a
+       popup to allow to add any other emails or notes"). The family is a tick box (never pre-ticked: no default
+       recipient), other addresses and a note are optional; POST /refunds/{id}/resend sends the refund email again. */
+    async function resendRefund(id, d0) {
+      let d = d0;
+      if (!d || !d.receipt_to) { try { d = await Api.get('/refunds/' + id); } catch (e) { (window.KT && KT.toast) && KT.toast((e && e.message) || 'Could not open that refund.', 'error'); return; } }
+      const fam = d.receipt_to || [];
+      const inp = 'width:100%;padding:9px;border:1px solid #E2E8F0;border-radius:8px;font-family:inherit;';
+      const lab = (t) => `<label style="font-size:13px;font-weight:600;margin-top:12px;display:block;">${esc(t)}</label>`;
+      const body = document.createElement('div');
+      body.innerHTML = `<div style="font-size:12.5px;color:#64748B;">${esc(d.number)} · ${esc(d.family)} · ${fmtMoney(d.amount)} · invoice ${esc(d.original.invoice || '—')}</div>
+        <div style="font-size:12.5px;color:#64748B;margin-top:4px;">The same email as the refund, with the refund receipt and the updated invoice attached.</div>
+        <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:13.5px;font-weight:600;cursor:${fam.length ? 'pointer' : 'default'};">
+          <input type="checkbox" id="rfs-parent" ${fam.length ? '' : 'disabled'} style="margin-top:2px;">
+          <span>Send to the family${fam.length ? `<span style="display:block;font-weight:400;font-size:12.5px;color:#64748B;">${fam.map((g) => esc((g.name ? g.name + ' · ' : '') + g.email)).join('<br>')}</span>`
+            : '<span style="display:block;font-weight:400;font-size:12.5px;color:#64748B;">No family email address on file.</span>'}</span>
+        </label>
+        ${lab('Other emails (optional)')}<textarea id="rfs-emails" rows="2" style="${inp}" placeholder="name@example.com, another@example.com"></textarea>
+        <div style="font-size:11.5px;color:#64748B;margin-top:4px;">Separate with commas or new lines. Up to 10. Each person gets their own email.</div>
+        ${lab('Note (optional)')}<textarea id="rfs-note" rows="3" maxlength="1000" style="${inp}" placeholder="Shown in the email above the refund details"></textarea>
+        <div id="rfs-msg" style="min-height:18px;margin-top:8px;font-size:12.5px;color:#991B1B;"></div>`;
+      const msg = body.querySelector('#rfs-msg');
+      KT.Shell.Modal.open({ title: '📧 Email refund receipt ' + d.number, body: body, actions: [
+        { label: 'Cancel' },
+        { label: '📧 Send', primary: true, busyLabel: 'Sending…', handler: () => {
+          msg.textContent = '';
+          const toParent = body.querySelector('#rfs-parent').checked;
+          const emails = body.querySelector('#rfs-emails').value.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
+          const bad = emails.filter((x) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
+          if (bad.length) { msg.textContent = '"' + bad[0] + '" is not an email address.'; return false; }
+          if (emails.length > 10) { msg.textContent = 'Add at most 10 other email addresses.'; return false; }
+          if (!toParent && !emails.length) { msg.textContent = 'Tick the family or add at least one email address.'; return false; }
+          return Api.post('/refunds/' + d.id + '/resend', { to_parent: toParent, emails: emails, note: body.querySelector('#rfs-note').value.trim() }).then((r) => {
+            (window.KT && KT.toast) && KT.toast('Refund receipt ' + d.number + ' sent to ' + (r.sent_to || []).join(', ')
+              + ((r.skipped || []).length ? ' · not sent to ' + r.skipped.join(', ') + ' (an earlier email bounced)' : ''), (r.skipped || []).length ? 'warning' : 'success');
+          }).catch((e) => { msg.textContent = (e && e.message) || 'The receipt could not be sent.'; return false; });
+        } },
       ] });
     }
     async function editRefund(id, d0) {
@@ -629,6 +671,18 @@
     async function loadPayment(pid) {
       if (!pid) return;
       const r = await Api.get(`/refunds/payment/${pid}`);
+      const det = document.getElementById('rf-detail');
+      if (det && !det.__rfpActs) {
+        det.__rfpActs = true;
+        det.addEventListener('click', (ev) => {
+          const b = ev.target.closest && ev.target.closest('[data-rfp]');
+          if (!b) return;
+          const id = b.getAttribute('data-id');
+          if (b.getAttribute('data-rfp') === 'view') viewRefund(id);
+          else if (b.getAttribute('data-rfp') === 'resend') resendRefund(id);
+          else if (b.getAttribute('data-rfp') === 'receipt') openRefundPdf(id, 'receipt', 'Refund receipt RF-' + String(id).padStart(6, '0'));
+        });
+      }
       document.getElementById('rf-detail').innerHTML = `
         <div class="kt-kpi-grid">
           <div class="kt-kpi"><div class="kt-kpi-label">Payment amount</div><div class="kt-kpi-value">${fmtMoney(r.payment.amount)}</div></div>
@@ -636,12 +690,17 @@
           <div class="kt-kpi kt-kpi-success"><div class="kt-kpi-label">Refundable</div><div class="kt-kpi-value">${fmtMoney(r.remaining_refundable)}</div></div>
         </div>
         <h3 style="margin-top:18px;font-size:15px;color:#0F172A;">Refund history</h3>
-        <table><thead><tr><th>Date</th><th>Amount</th><th>Reason</th><th>Status</th></tr></thead>
+        <table><thead><tr><th>Date</th><th>Amount</th><th>Reason</th><th>Status</th><th></th></tr></thead>
         <tbody>${(r.data || []).map(rf => `<tr>
           <td>${fmtDate(rf.refunded_at)}</td>
           <td>${fmtMoney(rf.amount)}</td>
           <td>${esc(rf.reason || '')}</td>
-          <td><span class="kt-pill ${rf.status === 'succeeded' ? 'kt-pill-success' : rf.status === 'failed' ? 'kt-pill-danger' : 'kt-pill-warning'}">${esc(rf.status)}</span></td></tr>`).join('') || '<tr><td colspan="4" style="text-align:center;padding:24px;color:#64748B;">No prior refunds.</td></tr>'}</tbody></table>
+          <td><span class="kt-pill ${rf.status === 'succeeded' ? 'kt-pill-success' : rf.status === 'failed' ? 'kt-pill-danger' : 'kt-pill-warning'}">${esc(rf.status)}</span></td>
+          <td style="text-align:center;white-space:nowrap;">
+            <button type="button" data-rfp="view" data-id="${rf.id}" title="View this refund and who signed it off">👁 View</button>
+            ${rf.status !== 'failed' ? `<button type="button" data-rfp="receipt" data-id="${rf.id}" title="The refund receipt">🧾 Refund receipt</button>
+            <button type="button" data-rfp="resend" data-id="${rf.id}" title="Email the refund receipt again, to the family or anyone else">📧 Email receipt again</button>` : ''}
+          </td></tr>`).join('') || '<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748B;">No prior refunds.</td></tr>'}</tbody></table>
         <div style="max-width:440px;">
         <h3 style="margin-top:18px;font-size:15px;color:#0F172A;">Issue new refund</h3>
         <label style="font-size:13px;font-weight:600;">Amount</label>
