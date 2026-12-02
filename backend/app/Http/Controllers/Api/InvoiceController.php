@@ -851,7 +851,15 @@ final class InvoiceController extends Controller
         $type = (string) ($res->header('Content-Type') ?: 'text/html; charset=utf-8');
         $ext = str_contains($type, 'pdf') ? 'pdf' : 'html';
 
-        return response((string) $res->body(), 200, [
+        /* Its refunds, on the document itself (InvoiceRefunds, 2026-12-02). */
+        $docBody = (string) $res->body();
+        $rb = self::extRefundBlock($inv);
+        if ($rb !== '') {
+            $docBody = $ext === 'pdf' ? \App\Support\InvoiceRefunds::appendPage($docBody, $rb, 'Invoice ' . $inv->number . ' - refunds')
+                : \App\Support\InvoiceRefunds::inject($docBody, $rb);
+        }
+
+        return response($docBody, 200, [
             'Content-Type' => $type,
             'Content-Disposition' => 'inline; filename="invoice-'
                 . preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) ($inv->number ?: $inv->id)) . '.' . $ext . '"',
@@ -882,6 +890,18 @@ final class InvoiceController extends Controller
     }
 
     /** An iLearn-synced invoice as a PDF, for emails (2026-10-31); $paid stamps it PAID (when it is built from HTML). */
+    /** The "Refunds on this invoice" block for an iLearn-synced invoice ('' when none). amount_paid is iLearn's, before refunds. */
+    private static function extRefundBlock(object $inv): string
+    {
+        try {
+            $rows = \App\Support\InvoiceRefunds::rows('external', (int) $inv->id, null, (int) $inv->agency_id);
+            return \App\Support\InvoiceRefunds::block($rows, $rows ? (float) $inv->amount_paid : null);
+        } catch (\Throwable $e) {
+            report($e);
+            return '';
+        }
+    }
+
     public static function externalPdfFor(object $inv, bool $paid = false, ?string $paidOn = null): ?string
     {
         return (new self())->externalPdfBytes($inv, $paid, $paidOn);
@@ -896,7 +916,8 @@ final class InvoiceController extends Controller
                     ->withOptions(['curl' => [CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4]])->get((string) $inv->pdf_url);
                 if ($res->successful() && $res->body() !== '') {
                     if (str_contains(strtolower((string) $res->header('Content-Type')), 'pdf') || str_starts_with($res->body(), '%PDF-')) {
-                        return $res->body();
+                        $rb = self::extRefundBlock($inv);
+                        return $rb === '' ? $res->body() : \App\Support\InvoiceRefunds::appendPage($res->body(), $rb, 'Invoice ' . $inv->number . ' - refunds');
                     }
                     $html = $res->body();
                 }
@@ -924,6 +945,7 @@ final class InvoiceController extends Controller
                 . '<tr><td style="font-weight:bold">' . ((float) $inv->balance_due <= 0.004 ? 'Paid in full' : 'Balance due') . '</td><td style="text-align:right;font-weight:bold">$' . number_format((float) $inv->balance_due, 2) . '</td></tr></table>'
                 . '<p style="margin-top:24px;color:#64748b;font-size:10px">Billed by ' . e($agency ?: 'your provider') . '.</p></body></html>';
         }
+        $html = \App\Support\InvoiceRefunds::inject($html, self::extRefundBlock($inv));   // its refunds (2026-12-02)
         /* As it prints, not as it shows on screen: the source page's own print rules (no "Print" button, no grey
            page), buttons hidden either way, and emoji taken out - the PDF fonts have none, so each became "?". */
         $html = preg_replace('/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{FE0F}\x{200D}]/u', '', $html) ?? $html;

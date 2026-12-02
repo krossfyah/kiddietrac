@@ -190,7 +190,8 @@ final class PaidMail
             if ($rp) $attach[] = ['data' => $rp, 'name' => 'Refund receipt ' . $rno . '.pdf'];
             $gid = ($native && $p->payer_guardian_id && BillingSplit::shareFor($inv, (int) $p->payer_guardian_id)) ? (int) $p->payer_guardian_id : null;
             $ip = self::invoicePdf($inv, $native ? 'native' : 'external', $gid);
-            if ($ip) $attach[] = ['data' => $ip, 'name' => 'Invoice ' . self::fileSafe($number !== '' ? $number : 'invoice') . '.pdf'];
+            // The invoice as it now stands: it carries this refund (InvoiceRefunds, 2026-12-02).
+            if ($ip) $attach[] = ['data' => $ip, 'name' => 'Invoice ' . self::fileSafe($number !== '' ? $number : 'invoice') . ' - updated with refund.pdf'];
             $method = trim((string) ($f['method'] ?? '')) ?: 'card';
             if (strcasecmp($method, 'card') === 0) $method = 'card';   // "to your card", but "to your Apple Pay"
             $lead = $back
@@ -200,7 +201,7 @@ final class PaidMail
                     . (RefundVia::words($rr->refund_method ?? null) ? 'send it to you ' . e(RefundVia::words($rr->refund_method)) . '.' : 'arrange the payment with you.');
             $rows = [['Refund', e($money) . ' &middot; ' . e($rwhen)], ['Refund receipt', e($rno)]];
             if (! $back && RefundVia::label($rr->refund_method ?? null)) $rows[] = ['Paid back by', e(RefundVia::label($rr->refund_method))];
-            if ($number !== '') $rows[] = ['Invoice refunded', '<strong>' . e($number) . '</strong>'];
+            if ($number !== '') $rows[] = ['Invoice refunded', '<strong>' . e($number) . '</strong>' . ($ip ? ' &middot; updated copy attached' : '')];
             $rows[] = ['Original payment', e((string) $f['amount']) . ' &middot; ' . e((string) $f['when']) . ' &middot; ' . e((string) $f['method'])];
             $rows[] = ['Original receipt', e((string) $f['receipt_no'])];
             if (! $reopen) $rows[] = ['Your invoice', e($money) . ' taken off it &middot; nothing more to pay for this refund'];

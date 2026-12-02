@@ -177,6 +177,10 @@ final class SplitInvoiceCopy
         $status = $c['balance'] <= 0.004 ? '<div class="paid">PAID</div>' : '';
         $pct = rtrim(rtrim(number_format($c['pct'], 2), '0'), '.');
         $payBlock = InvoicePayInfo::pdfHtml($agencyId, (string) $c['number'], (int) $inv->family_id, $guardianId, (float) $c['balance']);
+        // This payer's own refunds on their share (InvoiceRefunds, 2026-12-02).
+        $rfRows = InvoiceRefunds::rows('native', (int) $inv->id, $guardianId, $agencyId);
+        $payBlock = InvoiceRefunds::block($rfRows, $rfRows ? (float) DB::table('payments')->where('invoice_id', $inv->id)
+            ->where('payer_guardian_id', $guardianId)->where('status', 'succeeded')->sum('amount') : null) . $payBlock;
 
         /* THE AGENCY'S OWN INVOICE TEMPLATE (2026-10-31, Anthony: "why are you adding the provider's address at the top,
            we should be using the iLearn template for the header and colour branding and formatting"). An agency on the

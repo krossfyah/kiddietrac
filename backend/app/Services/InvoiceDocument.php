@@ -106,7 +106,27 @@ final class InvoiceDocument
     {
         $doc = self::render($invoiceId, $forPdf);
 
-        return $doc === null ? null : self::withPaidMark($invoiceId, self::withPayInfo($invoiceId, $doc));
+        return $doc === null ? null : self::withPaidMark($invoiceId, self::withRefunds($invoiceId, self::withPayInfo($invoiceId, $doc)));
+    }
+
+    /* THE REFUNDS ON THE INVOICE (2026-12-02, App\Support\InvoiceRefunds): each refund, the total and what was paid
+       once they are taken out, on every template. All the money given back = a REFUNDED stamp. */
+    private static function withRefunds(int $invoiceId, string $html): string
+    {
+        try {
+            $agencyId = self::agencyOfInvoice($invoiceId);
+            $rows = \App\Support\InvoiceRefunds::rows('native', $invoiceId, null, $agencyId);
+            if (! $rows) return $html;
+            $gross = (float) DB::table('payments')->where('invoice_id', $invoiceId)->where('status', 'succeeded')->sum('amount');
+            $html = \App\Support\InvoiceRefunds::inject($html, \App\Support\InvoiceRefunds::block($rows, $gross));
+            if ($gross > 0.005 && $gross - \App\Support\InvoiceRefunds::total($rows) <= 0.005) {
+                $html = \App\Support\InvoiceRefunds::stamp($html, end($rows)['date']);
+            }
+            return $html;
+        } catch (Throwable $e) {
+            report($e);
+            return $html;
+        }
     }
 
     /* HOW TO PAY + THE PARENT APP ON EVERY TEMPLATE (2026-10-31, Anthony). Added here, like the PAID mark, so the
