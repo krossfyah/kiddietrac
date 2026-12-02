@@ -313,8 +313,12 @@
       '.ec-cfoot .st{flex:1;min-width:0;font-size:12.5px;color:#B91C1C;}',
       '.ec-cfoot .st.ok{color:var(--ec-mute);}',
       '.ec-cfoot .lim{font-size:11.5px;color:var(--ec-mute);white-space:nowrap;}',
-      '.ec-sig-ed{min-height:110px;max-height:260px;border:1px solid var(--ec-line);border-radius:9px;padding:10px 12px;outline:none;font-size:13.5px;line-height:1.5;background:var(--ec-bg);color:var(--ec-ink);}',
-      '.ec-sig-ed:focus{border-color:var(--ec-acc);}'
+      /* Pasted signatures are email HTML: a cell's width there excludes its padding. The portal's global box-sizing:border-box
+         squeezed a 16px icon cell to 8px and the logo to 131px (Anthony, 2026-12-01: signature "looks squished up"). */
+      '.ec-editor :is(table,td,th,img),.ec-sig-ed :is(table,td,th,img){box-sizing:content-box;}',
+      '.ec-sig-ed{min-height:110px;max-height:440px;border:1px solid var(--ec-line);border-radius:9px;padding:10px 12px;outline:none;font-size:13.5px;line-height:1.5;background:var(--ec-bg);color:var(--ec-ink);}',
+      '.ec-sig-ed:focus{border-color:var(--ec-acc);}',
+      '.ec-sig-ed[data-placeholder]:empty::before{content:attr(data-placeholder);color:#94A3B8;pointer-events:none;}'
     ].join('\n');
     document.head.appendChild(s);
   }
@@ -2182,6 +2186,30 @@
     box.appendChild(note);
     var S = null, F = null;
     var taCss = 'width:100%;min-height:190px !important;height:190px;padding:10px 12px;border:1px solid #D5DCE4;border-radius:8px;font-size:13px;font-family:inherit;box-sizing:border-box;resize:vertical;background:#fff;';
+    /* A rich editor like the signature's: formatting bar + contenteditable box (ec-sig-ed lays pasted tables out the
+       way mail apps do). Starts from the reply as Outlook formats it, or its text when there is no HTML. */
+    function richBox(html, text, ph) {
+      var wrap = el('div');
+      var bar = el('div', 'ec-fmt'); bar.style.borderBottom = 'none';
+      var ed = el('div', 'ec-sig-ed ec-scroll'); ed.contentEditable = 'true'; ed.setAttribute('data-kt-scroll', '');
+      ed.setAttribute('role', 'textbox'); ed.setAttribute('aria-multiline', 'true'); ed.setAttribute('data-placeholder', ph || '');
+      ed.style.minHeight = '190px'; ed.style.background = '#fff';
+      ed.innerHTML = (html && String(html).trim()) ? String(html) : (text ? esc(String(text)).replace(/\n/g, '<br>') : '');
+      [['bold', '<b>B</b>'], ['italic', '<i>I</i>'], ['underline', '<u>U</u>'], ['link', '🔗'], ['removeFormat', 'T̸']].forEach(function (c) {
+        var b = el('button', '', c[1]); b.type = 'button'; b.setAttribute('data-kt-iconized', '1');
+        b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        b.addEventListener('click', function () { if (ed.contentEditable !== 'true') return; ed.focus(); if (c[0] === 'link') { var u = window.prompt('Link address (https://…)', 'https://'); if (u && /^(https?:|mailto:)/i.test(u)) document.execCommand('createLink', false, u); return; } document.execCommand(c[0], false, null); });
+        bar.appendChild(b);
+      });
+      wrap.appendChild(bar); wrap.appendChild(ed);
+      var start = ed.innerHTML;
+      return {
+        wrap: wrap,
+        html: function () { return (!(ed.innerText || '').trim() && !ed.querySelector('img')) ? '' : ed.innerHTML.trim(); },
+        changed: function () { return ed.innerHTML !== start; },
+        enable: function (on) { ed.contentEditable = on ? 'true' : 'false'; wrap.style.opacity = on ? '' : '.6'; }
+      };
+    }
     function selectOf(opts, val) {
       var s = el('select'); s.style.cssText = 'width:100%;height:32px;padding:0 8px;border:1px solid #D5DCE4;border-radius:8px;font-size:13px;background:#fff;font-family:inherit;';
       opts.forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; if (o[0] === val) op.selected = true; s.appendChild(op); });
@@ -2228,20 +2256,25 @@
         panes[t[0]] = el('div'); panes[t[0]].setAttribute('role', 'tabpanel'); panes[t[0]].style.cssText = 'padding-top:8px;' + (i === 0 ? '' : 'display:none;');
       });
       box.appendChild(tabs); box.appendChild(panes.in); box.appendChild(panes.out);
-      F.internal = el('textarea'); F.internal.style.cssText = taCss; F.internal.value = st.internal_message || ''; F.internal.placeholder = 'I’m away and will reply when I return.';
-      panes.in.appendChild(fld('Reply sent to people in my organisation', F.internal));
+      /* RICH TEXT WITH PICTURES (2026-12-02, Anthony: "copy and paste into the out of office messages with images just like
+         how i did this with the signature"). The same editor as the signature: paste from Outlook, Word or a signature page
+         and the formatting and pictures stay. The server hosts each pasted picture (MailImages) because an automatic reply
+         cannot carry attachments. */
+      F.internal = richBox(st.internal_html, st.internal_message, 'I’m away and will reply when I return.');
+      panes.in.appendChild(fld('Reply sent to people in my organisation', F.internal.wrap));
       F.audience = selectOf([['all', 'Reply to everyone outside my organisation'], ['contactsOnly', 'Reply only to my contacts outside'], ['none', 'Do not reply outside my organisation']], st.audience || 'all');
       panes.out.appendChild(fld('Who gets a reply', F.audience));
-      F.external = el('textarea'); F.external.style.cssText = taCss; F.external.value = st.external_message || ''; F.external.placeholder = 'Thank you for your email. I’m away and will reply when I return.';
-      var extWrap = fld('Reply sent to people outside', F.external); panes.out.appendChild(extWrap);
+      F.external = richBox(st.external_html, st.external_message, 'Thank you for your email. I’m away and will reply when I return.');
+      var extWrap = fld('Reply sent to people outside', F.external.wrap); panes.out.appendChild(extWrap);
       var hint = el('div'); hint.style.cssText = 'font-size:11.5px;color:#64748B;line-height:1.45;';
-      hint.textContent = 'A message you change here is saved as plain text; one you leave alone keeps the formatting it has in Outlook.';
+      hint.textContent = 'Paste from Outlook, Word or a signature page to keep the formatting and pictures. Pictures are stored by KiddieTrac so they show in every reply.';
       box.appendChild(hint);
       function sync() {
         var on = F.status.value !== 'disabled';
         times.style.display = F.status.value === 'scheduled' ? '' : 'none';
         extWrap.style.display = F.audience.value === 'none' ? 'none' : '';
-        [F.internal, F.external, F.audience].forEach(function (x) { x.disabled = !on; x.style.opacity = on ? '' : '.6'; });
+        F.audience.disabled = !on; F.audience.style.opacity = on ? '' : '.6';
+        [F.internal, F.external].forEach(function (x) { x.enable(on); });
       }
       F.status.addEventListener('change', sync); F.audience.addEventListener('change', sync); sync();
     }
@@ -2251,8 +2284,8 @@
       if (F.status.value !== S.status) c.status = 1;
       if (F.audience.value !== (S.audience || 'all')) c.audience = 1;
       if (F.status.value === 'scheduled' && (F.start.value !== (S.start || '') || F.end.value !== (S.end || ''))) c.times = 1;
-      if (F.internal.value.trim() !== (S.internal_message || '').trim()) c.internal = 1;
-      if (F.external.value.trim() !== (S.external_message || '').trim()) c.external = 1;
+      if (F.internal.changed()) c.internal = 1;
+      if (F.external.changed()) c.external = 1;
       return Object.keys(c).length ? c : null;
     }
     api().get(BASE + '/accounts/' + a.id + '/auto-replies').then(draw).catch(function (e) {
@@ -2271,8 +2304,8 @@
         if (!c) return Promise.resolve(false);
         var body = { status: F.status.value, audience: F.audience.value };
         if (F.status.value === 'scheduled') { body.start = F.start.value; body.end = F.end.value; }
-        if (c.internal) body.internal_message = F.internal.value;
-        if (c.external) body.external_message = F.external.value;
+        if (c.internal) body.internal_html = F.internal.html();
+        if (c.external) body.external_html = F.external.html();
         return api().put(BASE + '/accounts/' + a.id + '/auto-replies', body).then(function (st) { if (st) draw(st); return true; });
       }
     };

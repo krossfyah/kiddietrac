@@ -274,6 +274,9 @@ class EmailAccountController extends Controller
             'end'              => ['nullable', 'date'],
             'internal_message' => ['nullable', 'string', 'max:20000'],
             'external_message' => ['nullable', 'string', 'max:20000'],
+            // Rich text from the editor, pasted pictures included (2026-12-02); written into Microsoft 365 as HTML.
+            'internal_html'    => ['nullable', 'string', 'max:3000000'],
+            'external_html'    => ['nullable', 'string', 'max:3000000'],
         ]);
         $st = $this->autoState($a);
         if (empty($st['can_edit'])) return response()->json(['message' => $st['message'] ?? 'Automatic replies cannot be changed for this mailbox here.'], 422);
@@ -292,6 +295,16 @@ class EmailAccountController extends Controller
         // turns replies on or off. Typed text is sent as simple HTML, a line per line.
         foreach (['internal_message' => 'internalReplyMessage', 'external_message' => 'externalReplyMessage'] as $k => $g) {
             if ($request->has($k)) $set[$g] = $this->textToHtml((string) ($d[$k] ?? ''));
+        }
+        // The rich editor (2026-12-02): the same allowlist as a signature (MailHtml), and pasted pictures hosted at a
+        // public address (MailImages), because an automatic reply has no attachments to carry them.
+        foreach (['internal_html' => 'internalReplyMessage', 'external_html' => 'externalReplyMessage'] as $k => $g) {
+            if (! $request->has($k)) continue;
+            $clean = \App\Support\MailHtml::clean((string) ($d[$k] ?? ''));
+            if (trim(\App\Support\MailHtml::text($clean)) === '' && stripos($clean, '<img') === false) { $set[$g] = ''; continue; }
+            try { $clean = \App\Support\MailImages::host($clean); }
+            catch (\InvalidArgumentException $e) { return response()->json(['message' => $e->getMessage()], 422); }
+            $set[$g] = '<html><body><div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">' . $clean . '</div></body></html>';
         }
         try {
             MicrosoftMailbox::call($a, 'PATCH', '/mailboxSettings', [], ['automaticRepliesSetting' => $set]);
@@ -351,6 +364,9 @@ class EmailAccountController extends Controller
             'end_label' => $to ? $to->format('D M j, Y g:i A') : null,
             'internal_message' => $this->htmlToText((string) ($r['internalReplyMessage'] ?? '')),
             'external_message' => $this->htmlToText((string) ($r['externalReplyMessage'] ?? '')),
+            // As Outlook formats them, for the rich editor (2026-12-02).
+            'internal_html' => \App\Support\MailHtml::clean((string) ($r['internalReplyMessage'] ?? '')),
+            'external_html' => \App\Support\MailHtml::clean((string) ($r['externalReplyMessage'] ?? '')),
         ]);
     }
 
