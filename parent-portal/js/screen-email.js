@@ -420,9 +420,25 @@
     var ready = Promise.resolve();
     if (msRet && msRet.error) { setTimeout(function () { showMicrosoftProblem(msRet.error); }, 300); }
     else if (msRet && msRet.nonce) {
+      var whoP = msRet.nonce.charAt(0) === 'g' ? 'Google' : 'Microsoft';
+      var done = function (r) { toast('Mailbox connected with ' + whoP + ' ✓', 'success'); if (r && r.account) STATE.acct = r.account; };
       ready = api().post(BASE + '/microsoft/finish', { nonce: msRet.nonce })
-        .then(function (r) { toast('Mailbox connected with ' + (msRet.nonce.charAt(0) === 'g' ? 'Google' : 'Microsoft') + ' ✓', 'success'); if (r && r.account) STATE.acct = r.account; })
-        .catch(function (e) { setTimeout(function () { showMicrosoftProblem((e && e.message) || 'The sign-in could not be finished.'); }, 300); });
+        .then(done)
+        .catch(function (e) {
+          /* Signed in as another address than the saved one (2026-12-02, Safia: office@ saved, signed in as info@): offer to
+             switch the account to the address that signed in - no second sign-in. */
+          var d = (e && (e.data || e.body)) || {}, to = d.switch_to;
+          if (to) {
+            var ask = (window.KT && KT.confirm) ? KT.confirm({ title: 'Use ' + to + ' instead?', tone: 'info', okLabel: 'Use ' + to, description: ((e && e.message) || '') + ' Change this mailbox to ' + to + ' (the address you signed in as) and connect it now?' })
+              : Promise.resolve(window.confirm('Change this mailbox to ' + to + ' and connect it now?'));
+            return Promise.resolve(ask).then(function (yes) {
+              if (!yes) { setTimeout(function () { showMicrosoftProblem((e && e.message) || 'The sign-in could not be finished.'); }, 300); return; }
+              return api().post(BASE + '/microsoft/finish', { nonce: msRet.nonce, use_identity: 1 }).then(done)
+                .catch(function (e2) { setTimeout(function () { showMicrosoftProblem((e2 && e2.message) || 'The sign-in could not be finished.'); }, 300); });
+            });
+          }
+          setTimeout(function () { showMicrosoftProblem((e && e.message) || 'The sign-in could not be finished.'); }, 300);
+        });
     }
     R.tree.innerHTML = '<div class="ec-nav-msg">Loading mailboxes…</div>';
     R.list.innerHTML = '<div class="ec-empty">Loading…</div>';

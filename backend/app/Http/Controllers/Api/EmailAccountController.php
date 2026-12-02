@@ -469,15 +469,21 @@ class EmailAccountController extends Controller
         $nonce = (string) $request->input('nonce', '');
         if (! preg_match('/^g?[a-f0-9]{40}$/', $nonce)) return response()->json(['message' => 'This sign-in link is not valid.'], 422);
         [$ok, $msg, $accountId] = $nonce[0] === 'g'
-            ? \App\Support\GoogleMailbox::finish((int) $request->user()->id, $nonce)
-            : MicrosoftMailbox::finish((int) $request->user()->id, $nonce);
+            ? \App\Support\GoogleMailbox::finish((int) $request->user()->id, $nonce, $request->boolean('use_identity'))
+            : MicrosoftMailbox::finish((int) $request->user()->id, $nonce, $request->boolean('use_identity'));
         if (! $ok) {
             if ($accountId) {
                 DB::table('email_accounts')->where('id', $accountId)->update(['status' => 'error', 'status_detail' => mb_substr($msg, 0, 480), 'updated_at' => now()]);
             }
-            return response()->json(['message' => $msg, 'account_id' => $accountId], 422);
+            // Signed in as another address: the screen offers to switch the account to it (use_identity).
+            $offer = $nonce[0] === 'g' ? \App\Support\GoogleMailbox::offer() : MicrosoftMailbox::offer();
+            return response()->json(['message' => $msg, 'account_id' => $accountId, 'switch_to' => $offer], 422);
         }
         $a = DB::table('email_accounts')->find($accountId);
+        if ($request->boolean('use_identity')) {
+            \App\Support\Audit::write(['user_id' => (int) $request->user()->id, 'action' => 'email.account_switched', 'entity_type' => 'email_account', 'entity_id' => (int) $a->id,
+                'payload' => json_encode(['summary' => 'Changed a mailbox to ' . $a->email_address . ' (the address that signed in) and connected it']), 'created_at' => now()]);
+        }
         return response()->json(['ok' => true, 'account' => $this->present($a)]);
     }
 

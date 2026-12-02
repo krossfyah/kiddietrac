@@ -128,7 +128,15 @@ class GoogleMailbox
     }
 
     /** Called by the app, signed in. Returns [ok, message, account_id, calendar request (or null)]. */
-    public static function finish(int $userId, string $nonce): array
+    /* SIGNED IN AS ANOTHER ADDRESS (2026-12-02, Anthony: "safia is trying to reconnect info@ilearnhcc.com from the email
+       client but it shows up as office@ilearnhcc.com"). Her saved mailbox was office@ (added 2026-08-07); Reconnect signs
+       in for that address, she signed in as info@, and the only answer was an error - the address cannot be edited and
+       she was stuck. Now a sign-in that cannot open the saved address stays parked for a few minutes and the screen
+       offers to switch the account to the address that signed in (use_identity), with no second sign-in. */
+    private static ?string $offer = null;
+    public static function offer(): ?string { return self::$offer; }
+
+    public static function finish(int $userId, string $nonce, bool $useIdentity = false): array
     {
         $p = Cache::pull('kt_gmbx_done:' . hash('sha256', $nonce));
         if (! $p) {
@@ -146,6 +154,7 @@ class GoogleMailbox
         $tok = json_decode(Crypt::decryptString($p['tok']), true) ?: [];
         $identity = (string) $p['identity'];
         $mailbox = strtolower(trim((string) $a->email_address));
+        self::$offer = null;
         if (($a->shared_scope ?? null) === 'calendar') {
             // Calendar only: the calendar must open; the address is whoever signed in.
             try {
@@ -165,8 +174,21 @@ class GoogleMailbox
             self::cacheAccess((int) $a->id, $tok);
             return [true, 'Connected', (int) $a->id, $p['cal'] ?? null];
         }
+        $switched = false;
+        if ($useIdentity && $identity !== '' && $identity !== $mailbox) {
+            $twin = DB::table('email_accounts')->where('id', '!=', $a->id)->where('user_id', $a->user_id)->whereNull('deleted_at')
+                ->where(fn ($q) => ($a->shared_scope ?? null) === null ? $q->whereNull('shared_scope') : $q->where('shared_scope', $a->shared_scope))
+                ->whereRaw('LOWER(email_address) = ?', [$identity])->first();
+            if ($twin) {
+                return [false, $identity . ' is already one of your mailboxes here. Use Reconnect on that one, and remove ' . $mailbox . ' if you no longer need it.', (int) $a->id];
+            }
+            $mailbox = $identity;
+            $switched = true;
+        }
         // A Google sign-in opens only its own mailbox (Gmail has no "Full Access" to someone else's).
         if ($identity !== '' && $identity !== $mailbox) {
+            Cache::put('kt_gmbx_done:' . hash('sha256', $nonce), $p, self::DONE_TTL);   // kept for "switch to <identity>"
+            self::$offer = $identity;
             return [false, 'You signed in to Google as ' . $identity . ', not ' . $mailbox . '. Sign in as ' . $mailbox . ' (Google lets you pick the account).', (int) $a->id];
         }
         try {
@@ -177,7 +199,7 @@ class GoogleMailbox
         if (empty($tok['refresh_token'])) {
             return [false, 'Google did not allow KiddieTrac to stay signed in to this mailbox. Please try again.', (int) $a->id];
         }
-        DB::table('email_accounts')->where('id', $a->id)->update([
+        DB::table('email_accounts')->where('id', $a->id)->update(($switched ? ['email_address' => $identity, 'username' => $identity] : []) + [
             'provider' => 'google',
             'auth_type' => 'google',
             'oauth_token' => Crypt::encryptString(json_encode(['refresh_token' => $tok['refresh_token']] + (str_contains((string) ($tok['scope'] ?? ''), 'calendar.events') ? ['cal' => 1] : []))),
