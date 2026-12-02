@@ -43,7 +43,11 @@
      Carrier settings half a second later, which put it back on the Text messages
      tab and wiped the test message being typed. Reported as "when testing voice
      calls the screen keeps jumping back to text messages". */
-  var IGNORE = /([\/-]read\b|\bmark[-_]?read\b|\bread[-_]?all\b|[\/-]seen\b|typing|heartbeat|presence|ping|push\/device|push\/subscribe|diag\/|auth\/refresh|\/view\b|track|admin\/voice\/test-call|admin\/sms-settings\/test(-send)?\b|\/me\/markers\b|\/me\/ui-prefs\b|\/me\/notification-(sounds|prefs)\b|\/me\/contact-prefs\b)/i;
+  var IGNORE = /([\/-]read\b|\bmark[-_]?read\b|\bread[-_]?all\b|[\/-]seen\b|typing|heartbeat|presence|ping|push\/device|push\/subscribe|diag\/|auth\/refresh|\/view\b|track|admin\/voice\/test-call|admin\/sms-settings\/test(-send)?\b|\/me\/markers\b|\/me\/ui-prefs\b|\/me\/notification-(sounds|prefs)\b|\/me\/contact-prefs\b|\/me\/saved-signatures\b)/i;
+  /* /me/saved-signatures (2026-12-02, Anthony: "refund page keeps closing after i click to use my signature and before
+     I can click to submit the refund"). "Use my saved signature" records the use (a POST) half-way through a form;
+     as a write it rang the bus and rebuilt the screen 600 ms later, and the half-filled refund went with it. Saving
+     one "for next time" is the same: a personal store, not the screen's data. The document itself saves on submit. */
   /* /me/notification-sounds, /me/notification-prefs, /me/contact-prefs (2026-10-21): a
      person's own notification choices, saved from Settings, which already shows them. As
      a write each rang the bus and rebuilt Settings 600 ms later — on its first tab — so

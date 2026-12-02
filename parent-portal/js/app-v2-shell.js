@@ -2463,6 +2463,8 @@
       // 4. A screen that says it updates itself, or asks not to be refreshed.
       //    On the screen being shown, not on a docked widget beside it (live1201, see KT.onScreen).
       if (window.KT.onScreen('[data-kt-no-autorefresh], [data-kt-self-live]')) return true;
+      // 5. Signed but not yet submitted (kt-signature-pad marks the pad): never rebuild it away (2026-12-02).
+      if (window.KT.onScreen('[data-kt-sig-dirty]')) return true;
     } catch (e) { /* never let this throw and block a refresh forever */ }
     return false;
   };

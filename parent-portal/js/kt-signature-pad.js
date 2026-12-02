@@ -301,7 +301,12 @@
       savedHash = key;
       Saved.save(kind, url).catch(function () { toastSaveFailed(kind); });
     }
-    function changed() { try { if (opts.onChange) { opts.onChange(!drawn); } } catch (e) {} }
+    function changed() {
+      /* A signed pad is work in progress (2026-12-02): KT.uiBusy and the app's update reload wait while one is on
+         screen, so a refund, form or agreement half-way to Submit is never rebuilt or reloaded away. */
+      try { if (drawn) host.setAttribute('data-kt-sig-dirty', '1'); else host.removeAttribute('data-kt-sig-dirty'); } catch (e) {}
+      try { if (opts.onChange) { opts.onChange(!drawn); } } catch (e) {}
+    }
     function wipe() {
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.restore();
       var was = drawn;

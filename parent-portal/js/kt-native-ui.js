@@ -42,6 +42,8 @@
   }
   function busy() {
     try {
+      // A signature drawn or applied and not yet submitted (kt-signature-pad, 2026-12-02): reloading throws it away.
+      if (document.querySelector('[data-kt-sig-dirty]')) return true;
       // A dialog, sheet, lightbox or menu is open — reloading discards it.
       var mr = document.getElementById('modalRoot');
       if (mr && mr.firstElementChild) return true;
@@ -118,7 +120,7 @@
        busy() also made this branch unreachable, which is how a deferred update stopped
        landing entirely. */
     /* ...unless the page is hidden because an iPhone's full-screen video player is covering it (ticket #223). */
-    if (document.hidden && !(window.KT_mediaBusy && window.KT_mediaBusy())) {
+    if (document.hidden && !(window.KT_mediaBusy && window.KT_mediaBusy()) && !document.querySelector('[data-kt-sig-dirty]')) {
       mark();
       try { location.reload(); } catch (e) {}
       return;
@@ -205,6 +207,7 @@
           var tries = 0;
           function unsafe() {
             try {
+              if (document.querySelector('[data-kt-sig-dirty]')) return true;   // signed, not yet submitted (2026-12-02)
               // A dialog, sheet, lightbox or menu is open.
               var mr = document.getElementById('modalRoot');
               if (mr && mr.firstElementChild) return true;
