@@ -750,7 +750,7 @@
     dock.classList.remove('kt-cd-narrow');
     setSideWidth(false);
 
-    list.innerHTML = '<button type="button" class="kt-cd-back">\u2190 Back</button>'
+    list.innerHTML = '<button type="button" class="kt-cd-back" data-kt-screen-back="1" >\u2190 Back</button>'
       + '<input class="kt-cd-pick-search" type="search" placeholder="Search colleagues\u2026">'
       + '<div class="kt-cd-pick-body" style="padding:10px;font-size:12px;color:#94A3B8;">Loading\u2026</div>';
     list.querySelector('.kt-cd-back').onclick = function () { fillSideList(); };
@@ -793,7 +793,7 @@
       });
 
     function compose(person) {
-      list.innerHTML = '<button type="button" class="kt-cd-back">\u2190 Back</button>'
+      list.innerHTML = '<button type="button" class="kt-cd-back" data-kt-screen-back="1" >\u2190 Back</button>'
         + '<div class="kt-cd-compose">'
         + '<div style="font-size:12px;font-weight:800;color:#0D1B2A;">' + esc(person.name) + '</div>'
         /* THE ONE COMPOSER ROW (.kt-compose-row, kt-chat-composer.css): the round box, the ➤ beside it */

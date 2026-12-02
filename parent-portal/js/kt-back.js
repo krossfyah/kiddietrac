@@ -45,6 +45,20 @@
     if (document.body.classList.contains('kt-mnav-open')) { document.body.classList.remove('kt-mnav-open'); return true; }
     // An open popup closes first, the screen stays (2026-12-02 back sweep; KT.closeTopDialog in app-v2-shell.js).
     try { if (KT.closeTopDialog && KT.closeTopDialog()) return true; } catch (e) {}
+    /* A view inside the screen steps back first (2026-12-02, Anthony: "if I am in the email client and in an email
+       and i hit the back button it should go back to the email client - full sweep"). Screens mark the control that
+       returns to their list with data-kt-screen-back; the one on show is pressed, so its own logic runs. */
+    try {
+      var sbs = document.querySelectorAll('[data-kt-screen-back]');
+      for (var i = sbs.length - 1; i >= 0; i--) {
+        var b = sbs[i];
+        if (!b.isConnected || b.disabled || !b.getClientRects().length) continue;
+        var cs = getComputedStyle(b);
+        if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+        b.click();
+        return true;
+      }
+    } catch (e) {}
     var h = (window.location.hash || '').replace('#', '').split('?')[0];
     var homes = { '': 1, home: 1, dashboard: 1 };  // today is a parent sub-screen: back from it goes home, not a no-op
     // The role's own home (an educator's first screen, a phone's launcher) is home too: Back there puts the app away.

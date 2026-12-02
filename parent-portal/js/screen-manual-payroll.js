@@ -344,7 +344,7 @@
     function paintDetail(row) {
       var total = (row.lines || []).reduce(function (a, l) { return a + (Number(l.amount) || 0); }, 0);
       wrap.innerHTML =
-        '<button type="button" id="mp-back" style="border:1px solid ' + C.rule + ';background:#fff;color:#334155;'
+        '<button type="button" id="mp-back" data-kt-screen-back="1" style="border:1px solid ' + C.rule + ';background:#fff;color:#334155;'
         + 'border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:700;cursor:pointer;margin-bottom:12px;">'
         + '\u2039 Return to the run</button>'
         + '<p style="margin:0 0 12px;font-size:13.5px;color:#334155;"><strong>' + esc(row.name) + '</strong>'

@@ -1027,6 +1027,7 @@
       back.style.marginRight = '8px';
       back.dataset.ktIconized = '1';
       back.dataset.ktInpage = '1';   // see the note on the twin below
+      if (!_modal) back.dataset.ktScreenBack = '1';   // phone Back: report -> incidents (2026-12-02)
       back.textContent = _modal ? 'Done' : '← Back to incidents';
       back.addEventListener('click', function () {
         if (_modal) { Shell.Modal.close(); return; }
@@ -1075,6 +1076,7 @@
     // Moves between views in THIS screen; the shell's capture-phase back listener
     // would otherwise claim the word "back" and cancel the handler below.
     back.dataset.ktInpage = '1';
+    if (!_modal) back.dataset.ktScreenBack = '1';   // phone Back: report -> incidents (2026-12-02)
     back.textContent = _modal ? 'Done' : '← Back to incidents';
     back.addEventListener('click', function () {
       if (_modal) { Shell.Modal.close(); return; }

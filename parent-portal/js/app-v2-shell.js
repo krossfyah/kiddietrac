@@ -2483,6 +2483,9 @@
      previous-day, notifications' '‹ Newer' — and '← OUT', which checks a child out.
      kt-icon-buttons.js had already solved the same problem; this matches its reasoning. */
   function isBackControl(el, t) {
+    /* AN IN-SCREEN BACK (data-kt-screen-back) steps back WITHIN the screen: message -> inbox, thread -> texts,
+       unit -> all units. Its own handler runs, and the phone's Back presses it (kt-back.js). 2026-12-02. */
+    if (el.hasAttribute && el.hasAttribute('data-kt-screen-back')) return false;
     if (el.hasAttribute && el.hasAttribute('data-back')) return true;
     if (el.classList && el.classList.contains('kt-back')) return true;
 

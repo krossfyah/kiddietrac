@@ -356,7 +356,7 @@
     });
     var btn = function (k, label, p) { return '<button type="button" class="hr-b' + (p ? ' p' : '') + '" data-ra="' + k + '" data-kt-iconized="1">' + esc(label) + '</button> '; };
     host.innerHTML = '<div class="kt-card" style="padding:12px 14px;" data-kt-nogrid>'
-      + '<div class="hr-bar" style="margin:0 0 6px;"><button type="button" class="hr-b" data-ra="list" data-kt-iconized="1">‹ All pay runs</button><span style="flex:1"></span>'
+      + '<div class="hr-bar" style="margin:0 0 6px;"><button type="button" class="hr-b" data-ra="list" data-kt-iconized="1" data-kt-screen-back="1">‹ All pay runs</button><span style="flex:1"></span>'
       + (can.edit ? btn('refresh', 'Recalculate') : '') + (can.submit ? btn('submit', 'Send for review', true) : '') + (can.send_back ? btn('return', 'Send to draft') : '')
       + (can.approve ? btn('approve', 'Approve', true) : '') + (can.finalize ? btn('finalize', 'Finalize and issue payslips', true) : '')
       + (can.adjust ? btn('adjust', 'Make an adjustment') : '') + btn('print', 'Print') + '</div>'
@@ -881,7 +881,7 @@
         + td(d.role_label || '') + td(docPill(d), false, true) + td(money(d.gross), true) + td(money(d.net == null ? d.gross : d.net), true) + td(kebabBtn('d' + d.id), true, true) + '</tr>';
     });
     host.innerHTML = '<div class="kt-card" style="padding:12px 14px;" data-kt-nogrid>'
-      + '<div class="hr-bar" style="margin:0 0 6px;flex-wrap:wrap;gap:6px;"><button type="button" class="hr-b" data-sy-back>‹ All pay runs</button><b style="font-size:14px;">' + esc(period(x.start, x.end)) + '</b>'
+      + '<div class="hr-bar" style="margin:0 0 6px;flex-wrap:wrap;gap:6px;"><button type="button" class="hr-b" data-sy-back data-kt-screen-back="1">‹ All pay runs</button><b style="font-size:14px;">' + esc(period(x.start, x.end)) + '</b>'
       + '<span style="flex:1"></span><span class="hr-sub">' + plural(docs.length, 'payslip') + ' · gross ' + money(x.gross) + ' · net ' + money(x.net) + '</span></div>'
       + '<div class="hr-sub" style="margin:0 0 8px;">Synced from iLearn. Read-only here.</div>'
       + table(['Person', 'Role', 'Status', { t: 'Gross', r: 1 }, { t: 'Net', r: 1 }, ''], rows) + '</div>';

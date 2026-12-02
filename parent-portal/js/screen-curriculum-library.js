@@ -261,7 +261,7 @@
     var r;
     try { r = await Api().get('/curriculum/units/' + id); }
     catch (e) {
-      main.innerHTML = '<div class="kcl"><button type="button" data-kt-inpage data-kt-iconized="1" class="kcl-btn" id="kcl-back">← All units</button><div class="kcl-empty" style="margin-top:12px;">' + esc((e && e.message) || 'That unit could not be opened.') + '</div></div>';
+      main.innerHTML = '<div class="kcl"><button type="button" data-kt-inpage data-kt-iconized="1" class="kcl-btn" id="kcl-back" data-kt-screen-back="1">← All units</button><div class="kcl-empty" style="margin-top:12px;">' + esc((e && e.message) || 'That unit could not be opened.') + '</div></div>';
       main.querySelector('#kcl-back').onclick = function () { setHash('#curriculum'); render(main); };
       return;
     }
@@ -300,7 +300,7 @@
     };
     var fr = d.french || {};
     main.innerHTML = '<div class="kcl">'
-      + '<div class="kcl-top"><button type="button" data-kt-inpage data-kt-iconized="1" class="kcl-btn" id="kcl-back">← All units</button>'
+      + '<div class="kcl-top"><button type="button" data-kt-inpage data-kt-iconized="1" class="kcl-btn" id="kcl-back" data-kt-screen-back="1">← All units</button>'
       + '<h2>' + esc(u.title) + '</h2><div class="kcl-acts">' + actions + '</div></div>'
       + '<div class="kcl-meta" style="margin:0 0 10px;"><span class="kcl-pill">' + (AGE_ICON[u.age_group] || '') + ' ' + esc(AGES[u.age_group] || '') + (d.age_label ? ' · ' + esc(d.age_label) : '') + '</span>'
       + '<span class="kcl-pill">🗓 ' + u.weeks + ' week' + (u.weeks === 1 ? '' : 's') + '</span><span class="kcl-pill">' + esc(SEASONS[u.season] || 'Any time') + '</span>'
@@ -501,7 +501,7 @@
     };
     var draw = function () {
       main.innerHTML = '<div class="kcl kcl-f-dlg">'
-        + '<div class="kcl-top"><button type="button" data-kt-inpage data-kt-iconized="1" class="kcl-btn" id="kcl-ed-back">← Back</button><h2>✏️ Edit our copy</h2>'
+        + '<div class="kcl-top"><button type="button" data-kt-inpage data-kt-iconized="1" class="kcl-btn" id="kcl-ed-back" data-kt-screen-back="1">← Back</button><h2>✏️ Edit our copy</h2>'
         + '<div class="kcl-acts"><button type="button" data-kt-inpage data-kt-iconized="1" class="kcl-btn kcl-btn-p" id="kcl-ed-save">💾 Save unit</button></div></div>'
         + '<div class="kcl-layout"><div>'
         + '<div class="kcl-box"><h3>About</h3><label>Title</label><input id="e-title" value="' + esc(d.title || '') + '" maxlength="120">'

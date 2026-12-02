@@ -310,7 +310,7 @@
     var people = data.participants || [];
     var others = people.filter(function (p) { return ! p.me; });
     body.innerHTML = '<div style="display:flex;align-items:center;gap:10px;margin-bottom:4px;">'
-      + '<button id="tc-back" style="background:#fff;border:1px solid #D1D5DB;border-radius:8px;padding:7px 12px;font-weight:600;cursor:pointer;">← Back</button>'
+      + '<button id="tc-back" data-kt-screen-back="1" style="background:#fff;border:1px solid #D1D5DB;border-radius:8px;padding:7px 12px;font-weight:600;cursor:pointer;">← Back</button>'
       /* Bounded, not flex:1. #appMain is deliberately full-width portal-wide
          (kt-desktop-fluid), so flex:1 pushed the Add button ~1800px away from the
          title it belongs to on a wide screen. */

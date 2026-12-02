@@ -158,7 +158,7 @@
         state.view = 'article';
         state.article = a;
         host.innerHTML =
-          '<button id="kb-back" type="button" style="background:none;border:0;color:#1F6FB2;font-weight:700;font-size:13.5px;cursor:pointer;padding:0;margin-bottom:12px;">← All articles</button>'
+          '<button id="kb-back" type="button" data-kt-screen-back="1" style="background:none;border:0;color:#1F6FB2;font-weight:700;font-size:13.5px;cursor:pointer;padding:0;margin-bottom:12px;">← All articles</button>'
           + '<div style="' + CARD + '">'
           +   '<div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:6px;">'
           +     '<h2 style="flex:1;margin:0;font-size:21px;font-weight:800;color:#0F172A;">' + esc(a.title) + '</h2>'
@@ -213,7 +213,7 @@
       state.view = 'editor';
       var a = existing || { title: '', body: '', category: '', tags: '' };
       host.innerHTML =
-        '<button id="kb-back" type="button" style="background:none;border:0;color:#1F6FB2;font-weight:700;font-size:13.5px;cursor:pointer;padding:0;margin-bottom:12px;">← All articles</button>'
+        '<button id="kb-back" type="button" data-kt-screen-back="1" style="background:none;border:0;color:#1F6FB2;font-weight:700;font-size:13.5px;cursor:pointer;padding:0;margin-bottom:12px;">← All articles</button>'
         + '<div style="' + CARD + '">'
         +   '<div style="font-weight:800;font-size:17px;color:#0F172A;margin-bottom:16px;">'
         +     (existing ? 'Edit article' : 'New article') + '</div>'

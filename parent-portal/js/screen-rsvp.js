@@ -933,7 +933,7 @@
     var footHint = ev.status === 'draft' ? 'Draft — the RSVP link isn’t live yet.'
       : ev.status === 'closed' ? 'Closed — no more RSVPs.'
       : (s.pending ? s.pending + ' waiting for an invitation.' : 'Open — taking RSVPs.');
-    body.innerHTML = '<div class="rv-bar">' + btn('data-back', '← All events', 'ghost') + '<span style="flex:1"></span>'
+    body.innerHTML = '<div class="rv-bar">' + btn('data-back data-kt-screen-back="1"', '← All events', 'ghost') + '<span style="flex:1"></span>'
       + btn('data-refresh title="Refresh"', '↻ Refresh') + '<button type="button" class="kt-ka-kebab" data-kt-iconized="1" data-menu title="More actions" aria-label="More actions">⋮</button></div>'
       + '<div class="rv-head">' + (ev.image_url ? '<img src="' + esc(ev.image_url) + '" alt="">' : '')
       + '<div style="flex:1;min-width:220px"><h3>' + esc(ev.title) + ' ' + statusPill(ev.status) + (ev.branding === 'none' ? ' <span class="rv-pill" style="background:#F1F5F9;color:#475569">Unbranded</span>' : '') + '</h3>'
@@ -958,7 +958,7 @@
       + sec('Reminders', btn('data-remnow', '🔔 Send a reminder now'), '<div data-remhost><div class="rv-hint">Loading reminders…</div></div>', true)
       + sec('Invitees', btn('data-add', '＋ Add invitees') + btn('data-report', 'Full report'), inviteTable(rep.rows || []), true)
       + '</div>'
-      + '<div class="rv-foot"><span class="hint">' + esc(footHint) + '</span>' + btn('data-back', 'Back', 'ghost') + btn('data-preview', '👁 Preview')
+      + '<div class="rv-foot"><span class="hint">' + esc(footHint) + '</span>' + btn('data-back data-kt-screen-back="1"', 'Back', 'ghost') + btn('data-preview', '👁 Preview')
       + btn('data-pa="' + pa[0] + '"', esc(pa[1]), 'pri') + '</div>';
     pinFooter(main);
     var remHost = body.querySelector('[data-remhost]');

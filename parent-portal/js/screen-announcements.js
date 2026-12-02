@@ -633,6 +633,8 @@
           ab.textContent = state.archived ? '← Back to the list' : '🗄 Archived (' + archCount() + ')';
           ab.style.display = (state.archived || archCount()) ? 'inline-flex' : 'none';
           ab.setAttribute('aria-pressed', state.archived ? 'true' : 'false');
+          // Archived view: "← Back to the list" is this screen's own back, for the phone's Back too (2026-12-02).
+          if (state.archived) ab.setAttribute('data-kt-screen-back', '1'); else ab.removeAttribute('data-kt-screen-back');
         }
         const ar = $('#kt-ann-allread', container);
         if (ar) ar.style.display = (!state.archived && items.filter((a) => !a.archived && a.key && a.read === false).length > 1) ? 'inline-flex' : 'none';

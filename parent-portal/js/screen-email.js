@@ -704,7 +704,7 @@
   function toolbar(m, d) {
     var a = STATE.acct;
     var tb = el('div', 'ec-tb');
-    var back = el('button', 'ec-tbtn ec-back', '‹ <span class="tl">Back</span>'); back.type = 'button'; back.title = 'Back to the list';
+    var back = el('button', 'ec-tbtn ec-back', '‹ <span class="tl">Back</span>'); back.type = 'button'; back.title = 'Back to the list'; back.setAttribute('data-kt-screen-back', '1');   // phone Back: message -> list
     back.addEventListener('click', function () { setPane('list'); });
     tb.appendChild(back);
     function btn(icon, label, fn, dis) {

@@ -150,7 +150,7 @@
     root.innerHTML = '';
     var bMail = el(btn('✉ Email selected', true)); bMail.onclick = function () { openBulkEmail(root); };
     bar.insertBefore(bMail, bar.firstChild);
-    var back = el('<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;"><a href="javascript:void 0" class="cr-back" data-kt-inpage="1" style="font-size:13px;font-weight:700;color:#0E7C90;text-decoration:none;">← All batches</a>'
+    var back = el('<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;"><a href="javascript:void 0" class="cr-back" data-kt-inpage="1" data-kt-screen-back="1" style="font-size:13px;font-weight:700;color:#0E7C90;text-decoration:none;">← All batches</a>'
       + '<b style="font-size:17px;color:#0F172A;">' + esc(S.batchName) + '</b><span style="font-size:12.5px;color:#64748B;">' + (S.data.total || 0).toLocaleString() + ' prospect' + (S.data.total === 1 ? '' : 's') + (S.status || S.q ? ' match' : '') + '</span></div>');
     back.querySelector('.cr-back').onclick = function () { S.batch = null; S.sel = {}; S.selAll = false; S.status = ''; S.q = ''; S.page = 1; draw(root); };
     root.appendChild(back);

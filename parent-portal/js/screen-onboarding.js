@@ -331,7 +331,7 @@
           '<div id="kt-step-body"></div>' +
           '<div id="kt-step-msg" style="font-size:13px;min-height:20px;margin-top:12px;"></div>' +
           '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:24px;padding-top:18px;border-top:1px solid #E5E7EB;">' +
-            '<button id="kt-back" type="button" style="padding:10px 18px;background:white;color:#475569;border:1.5px solid #CBD5E1;border-radius:10px;font-weight:600;cursor:pointer;">Back</button>' +
+            '<button id="kt-back" type="button" data-kt-screen-back="1" style="padding:10px 18px;background:white;color:#475569;border:1.5px solid #CBD5E1;border-radius:10px;font-weight:600;cursor:pointer;">Back</button>' +
             '<div style="font-size:12px;color:#64748B;">Step <span id="kt-step-n">1</span> of ' + steps.length + '</div>' +
             '<button id="kt-next" type="button" style="padding:10px 24px;background:linear-gradient(135deg,#081C41,#1F6080);color:white;border:none;border-radius:10px;font-weight:700;cursor:pointer;">Next</button>' +
           '</div>' +

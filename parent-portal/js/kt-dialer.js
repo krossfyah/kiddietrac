@@ -984,7 +984,7 @@
       function openCompose() {
         var PHONE_PICK = canPickPhone();
         if (full) wrapTx.classList.add('thread');
-        th.innerHTML = '<div class="kt-tx-hd">' + (full ? '<button type="button" class="kt-tx-back">‹ Back</button>' : '') + '<strong style="font-size:15px;color:#0F172A;">✏️ New text</strong></div>'
+        th.innerHTML = '<div class="kt-tx-hd">' + (full ? '<button type="button" class="kt-tx-back" data-kt-screen-back="1" >‹ Back</button>' : '') + '<strong style="font-size:15px;color:#0F172A;">✏️ New text</strong></div>'
           + '<div style="padding:12px 14px;border-bottom:1px solid #E2E8F0;position:relative;">'
           + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;"><label for="kt-tx-to" style="font-size:12.5px;font-weight:800;color:#475569;">To</label>'
           + '<input id="kt-tx-to" type="search" autocomplete="off" placeholder="Name, company or phone number" style="flex:1;min-width:180px;height:36px;border:1px solid #CBD5E1;border-radius:9px;padding:0 10px;font:inherit;font-size:14px;">'
@@ -1061,7 +1061,7 @@
           textsUnread = +t.unread || 0; paintBadge();
           cs.forEach(function (c) { if (c.digits === cur) c.unread = 0; }); paintList();
           var canReply = !t.stopped;
-          th.innerHTML = '<div class="kt-tx-hd">' + (full ? '<button type="button" class="kt-tx-back">‹ Back</button>' : '') + '<strong style="font-size:15px;color:#0F172A;">' + esc(t.name || t.pretty) + '</strong>'
+          th.innerHTML = '<div class="kt-tx-hd">' + (full ? '<button type="button" class="kt-tx-back" data-kt-screen-back="1" >‹ Back</button>' : '') + '<strong style="font-size:15px;color:#0F172A;">' + esc(t.name || t.pretty) + '</strong>'
             + (t.name ? '<span style="color:#64748B;font-size:12.5px;">' + esc(t.pretty) + (t.company && t.company !== t.name ? ' · ' + esc(t.company) : '') + '</span>' : '')
             + '<span style="flex:1"></span>'
             + (t.lead_id ? '<a href="#sales-lead?id=' + t.lead_id + '" style="font-size:12.5px;font-weight:700;color:#1F6080;">🎯 Open lead</a>' : '')
