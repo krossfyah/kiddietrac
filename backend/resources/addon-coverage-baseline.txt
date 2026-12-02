@@ -820,3 +820,8 @@ job walks:nudge-quiet
 route app/min-version
 job kt:dark-mode-check
 job kt:safe-arrival-names-check
+# 2026-12-02 (tickets #419-#422): sign-in session rule, "Sent to my phone" history, personal booking links. Core.
+route auth/session
+route auth/heartbeat
+route notifications/phone-history
+route sales/booking-link

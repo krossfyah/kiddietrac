@@ -1030,6 +1030,9 @@ final class PermissionRoutes
         'GET api/v1/auth/agencies' => true,
         'GET api/v1/auth/agreement' => true,
         'GET api/v1/auth/me' => true,
+        'GET api/v1/auth/session' => true,   // my own sign-in time left (SessionRule, 2026-12-01)
+        'GET api/v1/notifications/phone-history' => true,   // my own "Sent to my phone" list (2026-12-01)
+        'POST api/v1/auth/heartbeat' => true,   // my own session heartbeat (SessionRule, 2026-12-01)
         'GET api/v1/auth/me/auto-signoff-notice' => true,
         'GET api/v1/auth/me/documents' => true,
         'GET api/v1/auth/me/documents/{doc}/download' => true,
@@ -1231,6 +1234,7 @@ final class PermissionRoutes
         'DELETE api/v1/sales/activity-files/{file}' => true,
         'DELETE api/v1/sales/announcements/{announcement}' => true,
         'DELETE api/v1/sales/calendar/events/{id}' => true,
+        'GET api/v1/sales/booking-link' => true,   // personal booking link: platform sales team only (2026-12-01)
         'DELETE api/v1/sales/campaign-templates/{id}' => true,
         'DELETE api/v1/sales/campaigns/{id}' => true,
         'DELETE api/v1/sales/campaigns/{id}/recipients/{rid}' => true,

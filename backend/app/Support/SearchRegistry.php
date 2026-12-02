@@ -283,6 +283,8 @@ final class SearchRegistry
         'drill_staff_dates' => 'each educator\'s fire drill renewal and expiry dates and schedule, shown on the Drill log Educators tab; never surfaced in a global box',
         'pickup_alarms' => 'a parent\'s own pickup countdown and alarm for their child, private to that parent; never surfaced in a global box',
         'privacy_request_events' => 'the timeline of a privacy request, shown inside that request on Privacy requests; never surfaced in a global box',
+        'family_credits' => 'credit on account: the unplaced part of one partner payment (FamilyCredits); shown on the family statement as "Credit on account", the payment itself is what people look up',
+        'sales_booking_links' => 'a sales person\'s own booking link (a name and a web address), shown on their Sales screens; never looked up',
         'sales_customers' => 'KiddieTrac\'s own customers, listed and searched on Sales > Customers (platform/sales roles only)',
         'sign_in_lock_revoked_tokens' => 'hashes of sessions a sign-in lock ended, so an open screen is told why; internal, never searched',
         'sign_in_lock_exceptions' => 'one person let in past a centre sign-in lock, shown on that lock and on their page; never surfaced in a global box',

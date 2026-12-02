@@ -81,6 +81,7 @@ final class NotifyAudience
         'shift' => 'staff',   // KiddieTrac HR phase 4: your shifts added / changed / cancelled, open shifts (2026-11-27)
         'walkie_channel' => 'staff',   // someone added you to a custom walkie-talkie channel (2026-11-28, WalkieController::notifyAdded)
         'hr_document' => 'staff', 'hr_document_read' => 'staff',   // HR company document library: approvals / reviews, and "please read" (2026-11-29)
+        'platform' => 'staff',   // platform-admin notices, e.g. PayrollTablesCheckCommand (mapped 2026-12-02, ticket #420)
         'hr_injury' => 'staff',   // KiddieTrac HR: a staff injury or near miss was reported, to the centre's managers (2026-11-27)
         // family: their own children and account
         'checkin' => 'family', 'checkin_reminder' => 'family', 'pickup_alarm' => 'family', 'moment' => 'family', 'photo' => 'family',
