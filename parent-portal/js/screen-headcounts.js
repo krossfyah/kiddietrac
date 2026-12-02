@@ -424,18 +424,10 @@
     });
     h += '</div>';
 
-    // log
-    var ctxOpts = Object.keys(lg.contexts || {}).map(function (k) { return '<option value="' + k + '"' + (state.context === k ? ' selected' : '') + '>' + esc(lg.contexts[k]) + '</option>'; }).join('');
-    h += '<div class="hcs-card" data-hc-pane="logs"><div class="hcs-row" style="margin-bottom:8px;"><div style="font-weight:800;font-size:15px;flex:1;min-width:120px;">Logs' + (params.id ? ' — one headcount <a href="#headcounts" style="font-size:12px;">show all</a>' : '') + '</div>'
-      + '<input class="hcs-i" type="date" data-f="from" value="' + esc(lg.from) + '" title="From"><input class="hcs-i" type="date" data-f="to" value="' + esc(lg.to) + '" title="To">'
-      + '<select class="hcs-i" data-f="centre"><option value="">All centres</option>' + (lg.centres || []).map(function (c) { return '<option value="' + c.id + '"' + (String(c.id) === String(state.centre) ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>'
-      + '<select class="hcs-i" data-f="room"><option value="">All rooms</option>' + (lg.rooms || []).filter(function (r) { return !state.centre || String(r.centre_id) === String(state.centre); }).map(function (r) { return '<option value="' + r.id + '"' + (String(r.id) === String(state.room) ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('') + '</select>'
-      + '<select class="hcs-i" data-f="context"><option value="">Any moment</option>' + ctxOpts + '</select>'
-      + '<select class="hcs-i" data-f="result"><option value="">Any result</option><option value="missed"' + (state.result === 'missed' ? ' selected' : '') + '>Someone not seen</option><option value="ok"' + (state.result === 'ok' ? ' selected' : '') + '>All accounted for</option></select></div>'
-      + '<div style="font-size:12.5px;color:#475569;margin-bottom:6px;">' + lg.summary.total + ' headcount' + (lg.summary.total === 1 ? '' : 's') + (lg.summary.missed ? ' · <b style="color:#B91C1C;">' + lg.summary.missed + ' with someone not seen</b>' : '') + '</div>'
-      + ((lg.headcounts || []).length
-        ? '<div style="overflow-x:auto;"><table class="hcs-t" data-kt-no-bulk><thead><tr><th>When</th><th>Where</th><th>Moment</th><th>Result</th><th>Not seen</th><th>Counted by</th><th>Follow-up</th><th></th></tr></thead><tbody>'
-          + lg.headcounts.map(function (r) {
+    /* ONE PAGE IN THE PAGE (2026-12-02, sweep after ticket #414). Logs built every headcount in the range as a row
+       (up to 500 for a few weeks on iLearn) and the pager only hid them, the pattern that froze phones on Forms ›
+       Completed. Now only the page on screen is built: 25 by default, at most 100, no All. Export covers every row. */
+    function hcRow(r) {
               var res = r.all_accounted ? '<span class="hcs-chip" data-kt-no-tone style="background:#ECFDF5;color:#047857;">' + r.counted + '/' + r.expected + ' ✓</span>'
                 : '<span class="hcs-chip" data-kt-no-tone style="background:#FEF2F2;color:#B91C1C;">' + r.counted + '/' + r.expected + '</span>';
               var fu = [];
@@ -446,7 +438,19 @@
                 + '<td>' + esc(r.context_label) + (r.note ? '<div style="font-size:11.5px;color:#64748B;">' + esc(r.note) + '</div>' : '') + '</td><td>' + res + '</td>'
                 + '<td>' + (r.missing.length ? '<b style="color:#B91C1C;">' + esc(r.missing.join(', ')) + '</b>' : '—') + '</td><td>' + esc(r.taken_by) + '</td><td style="font-size:12.5px;">' + (fu.join('<br>') || '—') + '</td>'
                 + '<td style="white-space:nowrap;">' + (r.can_act ? '<button class="hcs-b" data-alert="' + r.id + '" type="button">Alert director</button> <button class="hcs-b" data-found="' + r.id + '" type="button">Mark found</button>' : '') + '</td></tr>';
-            }).join('') + '</tbody></table></div>'
+    }
+    // log
+    var ctxOpts = Object.keys(lg.contexts || {}).map(function (k) { return '<option value="' + k + '"' + (state.context === k ? ' selected' : '') + '>' + esc(lg.contexts[k]) + '</option>'; }).join('');
+    h += '<div class="hcs-card" data-hc-pane="logs"><div class="hcs-row" style="margin-bottom:8px;"><div style="font-weight:800;font-size:15px;flex:1;min-width:120px;">Logs' + (params.id ? ' — one headcount <a href="#headcounts" style="font-size:12px;">show all</a>' : '') + '</div>'
+      + '<input class="hcs-i" type="date" data-f="from" value="' + esc(lg.from) + '" title="From"><input class="hcs-i" type="date" data-f="to" value="' + esc(lg.to) + '" title="To">'
+      + '<select class="hcs-i" data-f="centre"><option value="">All centres</option>' + (lg.centres || []).map(function (c) { return '<option value="' + c.id + '"' + (String(c.id) === String(state.centre) ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select>'
+      + '<select class="hcs-i" data-f="room"><option value="">All rooms</option>' + (lg.rooms || []).filter(function (r) { return !state.centre || String(r.centre_id) === String(state.centre); }).map(function (r) { return '<option value="' + r.id + '"' + (String(r.id) === String(state.room) ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('') + '</select>'
+      + '<select class="hcs-i" data-f="context"><option value="">Any moment</option>' + ctxOpts + '</select>'
+      + '<select class="hcs-i" data-f="result"><option value="">Any result</option><option value="missed"' + (state.result === 'missed' ? ' selected' : '') + '>Someone not seen</option><option value="ok"' + (state.result === 'ok' ? ' selected' : '') + '>All accounted for</option></select></div>'
+      + '<div style="font-size:12.5px;color:#475569;margin-bottom:6px;">' + lg.summary.total + ' headcount' + (lg.summary.total === 1 ? '' : 's') + (lg.summary.missed ? ' · <b style="color:#B91C1C;">' + lg.summary.missed + ' with someone not seen</b>' : '') + '</div>'
+      + ((lg.headcounts || []).length
+        ? '<div style="overflow-x:auto;"><table class="hcs-t" id="hc-log-table" data-kt-no-bulk data-kt-server-paged="1" data-kt-rows-key="hc-logs"><thead><tr><th>When</th><th>Where</th><th>Moment</th><th>Result</th><th>Not seen</th><th>Counted by</th><th>Follow-up</th><th></th></tr></thead><tbody id="hc-log-body">'
+          + '</tbody></table></div><div id="hc-log-pager"></div>'
         : '<div style="color:#64748B;font-size:13px;">No headcounts in this period.</div>')
       + '</div>';
     h += '<div class="hcs-card" data-hc-pane="logs" style="font-size:13.5px;color:#475569;">📄 Need it as a document? <a href="#reports" style="font-weight:700;">Reports → Headcounts</a> gives one day (or any range) as PDF or Excel, and can email it to you daily.</div>';
@@ -478,8 +482,9 @@
     main.querySelectorAll('[data-take]').forEach(function (b) { b.onclick = function () { open({ room_id: +b.getAttribute('data-take'), onSaved: function () { setTimeout(reload, 400); } }); }; });
     main.querySelectorAll('[data-acting]').forEach(function (b) { b.onclick = function () { editActing(+b.getAttribute('data-acting'), reload); }; });
     main.querySelectorAll('[data-f]').forEach(function (el) {
-      el.addEventListener('change', function () { var k = el.getAttribute('data-f'); state[k] = el.value; if (k === 'centre') state.room = ''; if (params.id) location.hash = '#headcounts'; else reload(); });
+      el.addEventListener('change', function () { var k = el.getAttribute('data-f'); state[k] = el.value; state.hcPage = 1; if (k === 'centre') state.room = ''; if (params.id) location.hash = '#headcounts'; else reload(); });
     });
+    function wireRows() {
     main.querySelectorAll('[data-alert]').forEach(function (b) {
       b.addEventListener('click', async function () {
         var ok = KT.confirm ? await KT.confirm({ title: 'Send the missing-child alert?', description: 'Bells and pushes this centre\'s director(s), the agency admins and the acting supervisors now.', okLabel: 'Send alert' }) : true;
@@ -495,6 +500,30 @@
         try { await Api.post('/headcounts/' + b.getAttribute('data-found') + '/resolve', { note: String(note || '').trim() || null }); toast('✅', 'Marked as found', '', '#16A34A'); reload(); } catch (e) { toast('⚠️', 'Could not save', errMsg(e), '#DC2626'); }
       });
     });
+    }
+    function drawHc() {
+      var tb = main.querySelector('#hc-log-body'), pg = main.querySelector('#hc-log-pager'), tbl = main.querySelector('#hc-log-table');
+      if (!tb || !tbl) return;
+      var all = lg.headcounts || [], RPP = KT.rowsPerPage || null, key = RPP && RPP.keyFor ? RPP.keyFor(tbl) : 'hc-logs';
+      var n = RPP ? RPP.get(key) : null, per = (n === null || n === undefined) ? 25 : (!n || n > 100) ? 100 : n;
+      var pages = Math.max(1, Math.ceil(all.length / per));
+      state.hcPage = Math.min(Math.max(1, state.hcPage || 1), pages);
+      tb.innerHTML = all.slice((state.hcPage - 1) * per, state.hcPage * per).map(hcRow).join('');
+      tbl.__ktRecordTotal = all.length;
+      tbl.__ktExportAll = function () {
+        return { headers: ['When', 'Where', 'Centre', 'Moment', 'Counted', 'Expected', 'Not seen', 'Counted by', 'Alerted', 'Found'],
+          rows: all.map(function (r) { return [r.local, r.where, r.centre_name, r.context_label, r.counted, r.expected, (r.missing || []).join(', '), r.taken_by, r.alerted || '', r.resolved ? (r.resolved + (r.resolution_note ? ' - ' + r.resolution_note : '')) : '']; }) };
+      };
+      if (pg && KT.pagerBar) {
+        KT.pagerBar(pg, state.hcPage, pages, function (x) { state.hcPage = x; drawHc(); }, {
+          size: per, total: all.length, allowAll: false, max: 100,
+          onSize: function (x) { if (RPP) RPP.set(key, x); state.hcPage = 1; drawHc(); },
+        });
+      }
+      wireRows();
+      if (KT.enhanceTables) KT.enhanceTables();
+    }
+    drawHc();
     var rem = main.querySelector('[data-rem]'), remMin = main.querySelector('[data-rem-min]');
     function saveRem() {
       Api.post('/headcounts/settings', { enabled: rem.checked, minutes: +remMin.value })

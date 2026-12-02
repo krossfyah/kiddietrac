@@ -186,6 +186,11 @@
     catch (e) { if (root.isConnected) { root.innerHTML = tabsHtml() + '<div style="color:#B91C1C;">' + esc(e.message) + '</div>'; wireTabs(main, root); } return; }
     if (!root.isConnected || view !== 'history') return;
     hist.from = d.from; hist.to = d.to;
+    /* ONE PAGE IN THE PAGE (2026-12-02, sweep after ticket #414). Every check in the range was built as a card
+       (526 for 92 days on iLearn, up to 2,000), the pattern that froze phones on Forms › Completed. Now only the
+       page on screen is built: 25 checks by default, at most 100, still grouped by day with each day's full count.
+       A new search or filter starts again at page 1. */
+    var qs = q.join('&'); if (hist._qs !== qs) { hist._qs = qs; hist.page = 1; }
 
     var byDate = {};
     (d.rows || []).forEach(function (r) { (byDate[r.date] = byDate[r.date] || []).push(r); });
@@ -222,9 +227,30 @@
       + '<label style="font-size:13px;color:#334155;display:flex;gap:6px;align-items:center;cursor:pointer;height:32px;"><input type="checkbox" id="sah-alerted"' + (hist.alerted ? ' checked' : '') + '> Only ones that alerted staff</label>'
       + '</div>'
       + '<div style="font-size:12.5px;color:#64748B;margin-bottom:10px;">' + (d.counts.checks || 0) + ' check' + (d.counts.checks === 1 ? '' : 's') + ', ' + (d.counts.alerted || 0) + ' alerted staff · up to 92 days at a time</div>'
-      + (Object.keys(byDate).length ? Object.keys(byDate).map(function (day) {
-          return '<h3 style="margin:16px 0 8px;font-size:14px;color:#0F172A;">' + esc(dayLabel(day)) + ' <span style="color:#94A3B8;font-weight:600;">· ' + byDate[day].length + '</span></h3>' + byDate[day].map(card).join('');
-        }).join('') : '<div style="padding:18px;color:#64748B;text-align:center;background:#F8FAFC;border-radius:12px;">No Safe Arrival checks in these dates.</div>');
+      + ((d.rows || []).length ? '<div id="sah-list"></div><div id="sah-pager"></div>'
+        : '<div style="padding:18px;color:#64748B;text-align:center;background:#F8FAFC;border-radius:12px;">No Safe Arrival checks in these dates.</div>');
+
+    var all = d.rows || [], RPP = KT.rowsPerPage || null, rppKey = 'safe-arrival:history';
+    function drawPage() {
+      var list = root.querySelector('#sah-list'), pg = root.querySelector('#sah-pager');
+      if (!list) return;
+      var n = RPP ? RPP.get(rppKey) : null, per = (n === null || n === undefined) ? 25 : (!n || n > 100) ? 100 : n;
+      var pages = Math.max(1, Math.ceil(all.length / per));
+      hist.page = Math.min(Math.max(1, hist.page || 1), pages);
+      var slice = all.slice((hist.page - 1) * per, hist.page * per), seen = {}, h = '';
+      slice.forEach(function (r) {
+        if (!seen[r.date]) { seen[r.date] = 1; h += '<h3 style="margin:16px 0 8px;font-size:14px;color:#0F172A;">' + esc(dayLabel(r.date)) + ' <span style="color:#94A3B8;font-weight:600;">· ' + byDate[r.date].length + '</span></h3>'; }
+        h += card(r);
+      });
+      list.innerHTML = h;
+      if (pg && KT.pagerBar) {
+        KT.pagerBar(pg, hist.page, pages, function (x) { hist.page = x; drawPage(); try { list.scrollIntoView({ block: 'start' }); } catch (e) {} }, {
+          size: per, total: all.length, allowAll: false, max: 100,
+          onSize: function (x) { if (RPP) RPP.set(rppKey, x); hist.page = 1; drawPage(); },
+        });
+      }
+    }
+    drawPage();
 
     wireTabs(main, root);
     var reload = function () { root.querySelector('#sah-from') && render(main); };
