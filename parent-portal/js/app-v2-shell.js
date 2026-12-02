@@ -2345,11 +2345,49 @@
     return changed;
   }
 
+  /* BACK GOES TO THE PREVIOUS SCREEN, ALSO AFTER THE APP RELOADS (2026-12-02, Anthony: "on the mobile apps when you
+     hit back it should go back to the previous screen and not jump to the home screen - full sweep").
+     The trail of screens lived only in memory, and the apps reload the page on their own: coming back to the front
+     with a new build waiting (kt-native-ui), a fingerprint / PIN unlock (kt-biometric, kt-pin), an update. Each
+     reload emptied it, so the next Back had nowhere to go but home. It also kept only the screen's name, so Back to
+     "sales-lead?id=5" or "child?id=3" landed on the screen with no record, which sends you home too. Now:
+       - the trail is kept in sessionStorage (per signed-in person, last 30), so it survives a reload;
+       - each step keeps its full address (the ?id=...);
+       - the same screen with a different filter / tab / record replaces its step instead of adding one, so Back
+         leaves the screen rather than stepping through its tabs;
+       - a screen that rewrites its own address (history.replaceState, e.g. New lead -> Leads) updates its step. */
+  var _NAV_KEY = 'kt_nav_stack', _navLoaded = false;
   var _hashStack = [];
+  function _navBase(h) { return String(h || '').replace(/^#/, '').split('?')[0]; }
+  function _navUser() { try { var u = Auth.user(); return String((u && u.id) || ''); } catch (e) { return ''; } }
+  function _navSave() { try { sessionStorage.setItem(_NAV_KEY, JSON.stringify({ u: _navUser(), h: _hashStack })); } catch (e) {} }
   function _trackNav(h) {
-    if (_hashStack.length > 1 && _hashStack[_hashStack.length - 2] === h) { _hashStack.pop(); }
-    else if (_hashStack[_hashStack.length - 1] !== h) { _hashStack.push(h); }
+    h = String(h || '').replace(/^#/, '');
+    if (!h) return;
+    if (!_navLoaded) {
+      _navLoaded = true;
+      try {
+        var s = JSON.parse(sessionStorage.getItem(_NAV_KEY) || 'null');
+        if (s && Array.isArray(s.h) && s.u === _navUser()) _hashStack = s.h.filter(function (x) { return typeof x === 'string' && x; }).slice(-30);
+      } catch (e) {}
+    }
+    var n = _hashStack.length, b = _navBase(h);
+    if (n > 1 && _navBase(_hashStack[n - 2]) === b) { _hashStack.pop(); _hashStack[n - 2] = h; }   // went back a step
+    else if (n && _navBase(_hashStack[n - 1]) === b) { _hashStack[n - 1] = h; }                       // same screen, new view
+    else { _hashStack.push(h); if (_hashStack.length > 30) _hashStack = _hashStack.slice(-30); }
+    _navSave();
   }
+  try {
+    var _rs = history.replaceState;
+    history.replaceState = function (st, t, url) {
+      var r = _rs.apply(this, arguments);
+      try {
+        var n = _hashStack.length, h = (location.hash || '').replace(/^#/, '');
+        if (url != null && n && h && _hashStack[n - 1] !== h) { _hashStack[n - 1] = h; _navSave(); }
+      } catch (e) {}
+      return r;
+    };
+  } catch (e) {}
   /* Is the user in the middle of something a screen teardown would destroy?
      ONE answer, shared by kt-auto-refresh and kt-live, which each had their own partial
      selector list. Returns true to DEFER a refresh, never to cancel it. */
@@ -2429,6 +2467,9 @@
     return false;
   };
 
+  /* The hash this person's Home button goes to (phones: the launcher; desktop: the role's first screen). kt-back.js
+     treats it as home, so Back there puts the app away instead of "going home" to itself. */
+  window.KT.homeHash = function () { try { return homeHashForRole(Roles.primaryRoleOf(Auth.user())); } catch (e) { return 'dashboard'; } };
   window.ktBack = function () {
     if (_hashStack.length > 1) { var prev = _hashStack[_hashStack.length - 2]; window.location.hash = (prev.charAt(0) === '#' ? prev : '#' + prev); }
     else { try { window.location.hash = '#' + homeHashForRole(Roles.primaryRoleOf(Auth.user())); } catch (e) { window.location.hash = '#dashboard'; } }
@@ -3822,7 +3863,7 @@
       try { history.replaceState(null, '', location.pathname + location.search + '#external-billing'); } catch (e) { location.hash = '#external-billing'; }
     }
     const hash = (window.location.hash || ('#' + homeHashForRole(role))).replace('#', '').split('?')[0];
-    _trackNav(hash);
+    _trackNav((window.location.hash || ('#' + homeHashForRole(role))).replace('#', ''));   // full address, ?id= and all
 
     /* NO LICENCE, NO OPERATION (2026-10-25, Anthony's rule). /auth/me licence_lapsed is set
        when the agency's plan licence has ended past its grace; the API refuses everything but
@@ -4419,6 +4460,22 @@
       new MutationObserver(() => { modalHash = mr.children.length ? (modalHash || location.hash) : null; })
         .observe(mr, { childList: true });
     }
+    /* BACK CLOSES THE POPUP FIRST (2026-12-02 back sweep). The phone's Back with a popup open went to the previous
+       screen and the popup closed with it. Now it closes only the popup, through its own ✕ / Cancel so its own
+       close logic runs; never a gate (terms, MFA, PIN, biometric, session, urgent, onboarding). kt-back.js asks. */
+    const closer = (el) => Array.from(el.querySelectorAll('button,[role=button],a')).reverse()
+      .find((b) => /^(cancel|close|×|✕|✖|x|done|not now)$/i.test((b.textContent || '').trim() || (b.getAttribute('aria-label') || '').trim()) && b.getClientRects().length);
+    window.KT.closeTopDialog = () => {
+      const m = modalRoot();
+      if (m && m.children.length && !m.querySelector(GATE)) { const b = closer(m); if (b) b.click(); else Modal.close(); return true; }
+      const kids = Array.from(document.body.children).reverse();
+      for (const el of kids) {
+        if (el.id === 'appShell' || el.id === 'modalRoot' || el.id === 'appMain') continue;
+        if (!isOverlay(el) || el.matches(GATE) || el.querySelector(GATE)) continue;
+        const b = closer(el); if (b) { b.click(); return true; }
+      }
+      return false;
+    };
     window.addEventListener('hashchange', () => {
       const now = location.hash;
       let closed = 0;

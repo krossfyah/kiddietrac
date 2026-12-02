@@ -94,7 +94,7 @@
     var head = el('div', 'position:relative;z-index:3;display:flex;align-items:center;gap:10px;padding:calc(var(--kt-safe-top, env(safe-area-inset-top,0px)) + 12px) 14px 12px;color:#fff;');
     var close = el('button', 'background:rgba(255,255,255,.16);color:#fff;border:none;width:38px;height:38px;border-radius:50%;font-size:22px;line-height:1;cursor:pointer;flex-shrink:0;', '‹');
     close.setAttribute('aria-label', 'Back');
-    close.addEventListener('click', function () { stopCamera(); location.hash = '#home'; });
+    close.addEventListener('click', function () { stopCamera(); (window.ktBack ? window.ktBack() : (location.hash = '#home')); });   // back to where you came from (2026-12-02)
     head.appendChild(close);
     head.appendChild(el('div', 'font-weight:800;font-size:16px;', 'One-Tap check-in / out'));
     ov.appendChild(head);
@@ -224,14 +224,14 @@
     }).then(function (res) {
       var v = (res && res.ScanResult) || '';
       if (/^KTCHK\./.test(v)) { submit(v, status, foot); return; }
-      if (!v) { location.hash = '#home'; return; }  // dismissed without scanning
+      if (!v) { (window.ktBack ? window.ktBack() : (location.hash = '#home')); return; }  // dismissed without scanning: back to where you came from
       fail(status, 'That isn’t a KiddieTrac check-in code.', foot);
       retryBtn(foot);
       manualFallback(status, foot, 'Or enter the code shown under the centre’s One-Tap QR:');
     }).catch(function (err) {
       // Cancelling rejects rather than resolving empty on some platforms.
       if (/cancel/i.test(String((err && (err.message || err.errorMessage)) || ''))) {
-        location.hash = '#home'; return;
+        (window.ktBack ? window.ktBack() : (location.hash = '#home')); return;
       }
       fail(status, 'Could not start the camera.', foot);
       retryBtn(foot);
@@ -344,7 +344,7 @@
         .catch(function (e) { confirm.disabled = false; confirm.textContent = 'Confirm'; alert((e && e.message) || 'Could not save — please try again.'); });
     });
     var cancel = el('button', 'background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.5);border-radius:14px;padding:13px;font-size:15px;font-weight:700;cursor:pointer;', 'Cancel');
-    cancel.addEventListener('click', function () { location.hash = '#home'; });
+    cancel.addEventListener('click', function () { (window.ktBack ? window.ktBack() : (location.hash = '#home')); });
     btns.appendChild(confirm); btns.appendChild(cancel);
     sheet.appendChild(btns);
     wrap.appendChild(sheet);

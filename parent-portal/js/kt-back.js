@@ -43,8 +43,12 @@
     prune();
     if (overlays.length) { var o = overlays.pop(); try { o.dismiss(); } catch (e) {} return true; }
     if (document.body.classList.contains('kt-mnav-open')) { document.body.classList.remove('kt-mnav-open'); return true; }
+    // An open popup closes first, the screen stays (2026-12-02 back sweep; KT.closeTopDialog in app-v2-shell.js).
+    try { if (KT.closeTopDialog && KT.closeTopDialog()) return true; } catch (e) {}
     var h = (window.location.hash || '').replace('#', '').split('?')[0];
     var homes = { '': 1, home: 1, dashboard: 1 };  // today is a parent sub-screen: back from it goes home, not a no-op
+    // The role's own home (an educator's first screen, a phone's launcher) is home too: Back there puts the app away.
+    try { if (KT.homeHash) homes[String(KT.homeHash()).split('?')[0]] = 1; } catch (e) {}
     if (!homes[h]) {
       if (typeof window.ktBack === 'function') window.ktBack();
       else window.location.hash = '#home';
