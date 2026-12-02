@@ -703,6 +703,7 @@ class RsvpController extends Controller
         if (! RsvpGmail::configured()) {
             return response()->json(['message' => 'Gmail connection isn’t set up yet — the platform admin needs to add a Google client.', 'not_configured' => true], 422);
         }
+        \App\Support\AppReturn::begin($request, (int) $request->user()->id);   // started in the phone app: come back to it
         $this->audit($request, $agencyId, 'rsvp.sender_connect_started', 'agency', $agencyId, 'Started connecting Gmail for RSVP sender "' . $s->label . '"');
 
         return response()->json(['url' => RsvpGmail::authUrl($s, $agencyId, (int) $request->user()->id), 'redirect_uri' => RsvpGmail::redirectUri()]);
@@ -721,8 +722,9 @@ class RsvpController extends Controller
         if (\App\Support\GoogleMailbox::isOurs($request->query('state'))) {
             return \App\Support\GoogleMailbox::callback($request);
         }
-        $back = fn (string $r, string $extra = '') => redirect()->away(RsvpMail::APP . '/dashboard.html?rsvp_gmail=' . $r . $extra . '#rsvp');
         $st = RsvpGmail::readState($request->query('state'));
+        $who = $st ? ((int) ($st['u'] ?? 0) ?: null) : null;
+        $back = fn (string $r, string $extra = '') => \App\Support\AppReturn::away($who, RsvpMail::APP . '/dashboard.html?rsvp_gmail=' . $r . $extra . '#rsvp');
         if (! $st) return $back('state');
         if ($request->query('error')) return $back($request->query('error') === 'access_denied' ? 'denied' : 'google');
         $code = (string) $request->query('code', '');

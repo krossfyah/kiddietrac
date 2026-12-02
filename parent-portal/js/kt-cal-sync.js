@@ -165,8 +165,9 @@
         if (co && scope === 'personal') {
           var start = function (prov) {
             b.disabled = true; b.textContent = 'Opening…';
-            Api.post('/me/calendar-connections/connect', { provider: prov, scope: 'personal' }).then(function (r) {
-              if (r && r.url) { window.location.href = r.url; return; }
+            var back = KT.appReturnKey ? KT.appReturnKey() : null;   // phone app: secure tab, then back here (2026-12-02)
+            Api.post('/me/calendar-connections/connect', { provider: prov, scope: 'personal', app_return: back || undefined }).then(function (r) {
+              if (r && r.url) { if (back && KT.openSignIn) { KT.openSignIn(r.url, back); b.disabled = false; b.textContent = label; return; } window.location.href = r.url; return; }
               throw new Error('Could not start the sign-in.');
             }).catch(function (e) { b.disabled = false; b.textContent = label; toast('⚠️', 'Could not start', said(e, 'Please try again.'), '#B91C1C'); });
           };
@@ -183,8 +184,9 @@
         }
         var go = function (id) {
           b.disabled = true; b.textContent = 'Opening…';
-          Api.post('/me/calendar-connections/connect', { account_id: id, scope: scope }).then(function (r) {
-            if (r && r.url) { window.location.href = r.url; return; }
+          var back = KT.appReturnKey ? KT.appReturnKey() : null;   // phone app: secure tab, then back here (2026-12-02)
+          Api.post('/me/calendar-connections/connect', { account_id: id, scope: scope, app_return: back || undefined }).then(function (r) {
+            if (r && r.url) { if (back && KT.openSignIn) { KT.openSignIn(r.url, back); b.disabled = false; b.textContent = label; return; } window.location.href = r.url; return; }
             throw new Error('Could not start the sign-in.');
           }).catch(function (e) { b.disabled = false; b.textContent = label; toast('⚠️', 'Could not start', said(e, 'Please try again.'), '#B91C1C'); });
         };

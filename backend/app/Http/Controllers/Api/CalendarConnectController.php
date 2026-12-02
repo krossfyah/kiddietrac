@@ -94,6 +94,7 @@ class CalendarConnectController extends Controller
             'scope' => ['required', 'in:personal,agency']]);
         if (! $this->may($r, self::PERSONAL_ROLES)) return response()->json(['message' => 'Calendar connections are for admins, directors and the KiddieTrac team.'], 403);
         $uid = (int) $r->user()->id;
+        \App\Support\AppReturn::begin($r, $uid);   // started in the phone app: come back to it (2026-12-02)
         if (empty($d['account_id'])) return $this->connectCalendarOnly($r, $uid, (string) $d['provider'], $d['scope']);
         if (! $this->may($r, self::EMAIL_ROLES)) return response()->json(['message' => 'Connect your calendar with Microsoft or Google instead.'], 403);
         $aid = null;

@@ -246,6 +246,7 @@ class EmailAccountController extends Controller
         if (! $a) return response()->json(['message' => 'Not found'], 404);
         if ($a->provider !== 'microsoft') return response()->json(['message' => 'Only Microsoft 365 / Outlook mailboxes use Microsoft sign-in.'], 422);
         if (! MicrosoftMailbox::configured()) return response()->json(['message' => 'Microsoft sign-in is not set up on this server. Please contact KiddieTrac support.'], 422);
+        \App\Support\AppReturn::begin($request, (int) $request->user()->id);   // started in the phone app: come back to it
         return response()->json(['url' => MicrosoftMailbox::authorizeUrl($a, (int) $request->user()->id, \App\Support\SalesMailbox::on($request) ? 'sales-email' : 'email')]);
     }
 
@@ -397,6 +398,7 @@ class EmailAccountController extends Controller
         if (! $a) return response()->json(['message' => 'Not found'], 404);
         if ($a->provider !== 'google') return response()->json(['message' => 'Only Gmail / Google Workspace mailboxes use Google sign-in.'], 422);
         if (! \App\Support\GoogleMailbox::configured()) return response()->json(['message' => 'Google sign-in is not set up on this server. Please contact KiddieTrac support.'], 422);
+        \App\Support\AppReturn::begin($request, (int) $request->user()->id);
         return response()->json(['url' => \App\Support\GoogleMailbox::authorizeUrl($a, (int) $request->user()->id, \App\Support\SalesMailbox::on($request) ? 'sales-email' : 'email')]);
     }
 

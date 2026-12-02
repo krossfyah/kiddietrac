@@ -1310,11 +1310,13 @@
     var gm = state.gmail || {};
     if (!gm.configured) { toast(GMAIL_REASONS.not_configured, 'error'); return; }
     var r;
-    try { r = await Api.get('/admin/rsvp/senders/' + s.id + '/google/start'); }
+    var back = window.KT && KT.appReturnKey ? KT.appReturnKey() : null;   // phone app: comes back to the app (2026-12-02)
+    try { r = await Api.get('/admin/rsvp/senders/' + s.id + '/google/start' + (back ? '?app_return=' + back : '')); }
     catch (e) { toast(e.message || 'Could not start the Google sign-in', 'error'); return; }
     /* Google refuses to sign in inside an app's embedded browser, so in the phone app the
        sign-in opens in the system browser tab; on a computer it is this tab. */
     var C = window.Capacitor, B = C && C.Plugins && C.Plugins.Browser;
+    if (back && KT.openSignIn) { KT.openSignIn(r.url, back); return; }
     if (window.KT && KT.isNativeApp && KT.isNativeApp() && B && B.open) { B.open({ url: r.url }); return; }
     location.href = r.url;
   }

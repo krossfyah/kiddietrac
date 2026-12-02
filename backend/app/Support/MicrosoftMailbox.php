@@ -64,6 +64,8 @@ class MicrosoftMailbox
             : self::SCOPES . ' ' . self::SETTINGS_SCOPE . ' ' . self::SEND_SCOPE . ($withCal ? ' ' . \App\Support\ExternalCalendar::MS_SCOPE : '');
     }
     private const STATE_TTL = 900;
+    /** Who the sign-in coming back belongs to (set in callback, read by back() for AppReturn). */
+    private static ?int $backUser = null;
     private const DONE_TTL = 600;
     private const GRAPH = 'https://graph.microsoft.com/v1.0';
     private const FRONTEND = 'https://app.kiddietrac.com';
@@ -123,6 +125,7 @@ class MicrosoftMailbox
     public static function callback(Request $r)
     {
         $st = Cache::pull('kt_mbx_state:' . hash('sha256', (string) $r->query('state')));
+        self::$backUser = $st ? ((int) ($st['user_id'] ?? 0) ?: null) : null;   // started in the phone app? (AppReturn)
         if (! $st) {
             return self::back(null, 'This Microsoft sign-in link has expired or was already used. Start again from Email, Manage accounts.');
         }
@@ -157,10 +160,10 @@ class MicrosoftMailbox
     {
         // A calendar connect returns to Settings > Calendar with its own key, so the Email screen does not take it.
         if ($to === 'calendar') {
-            return redirect()->away(self::FRONTEND . '/dashboard.html?' . ($nonce ? 'kcal=' . $nonce : 'kcal_error=' . rawurlencode((string) $err)) . '#settings/calendar');
+            return \App\Support\AppReturn::away(self::$backUser, self::FRONTEND . '/dashboard.html?' . ($nonce ? 'kcal=' . $nonce : 'kcal_error=' . rawurlencode((string) $err)) . '#settings/calendar');
         }
         $q = $nonce ? 'mbx=' . $nonce : 'mbx_error=' . rawurlencode((string) $err);
-        return redirect()->away(self::FRONTEND . '/dashboard.html?' . $q . '#' . (in_array($to, ['email', 'sales-email'], true) ? $to : 'email'));
+        return \App\Support\AppReturn::away(self::$backUser, self::FRONTEND . '/dashboard.html?' . $q . '#' . (in_array($to, ['email', 'sales-email'], true) ? $to : 'email'));
     }
 
     /** Called by the app, signed in. Returns [ok, message, account_id, calendar request (or null)]. */

@@ -1708,8 +1708,13 @@
     var who = prov === 'google' ? 'Google' : 'Microsoft';
     var label = btn ? btn.innerHTML : '';
     if (btn) { btn.disabled = true; btn.textContent = 'Opening ' + who + '…'; }
-    api().post(BASE + '/accounts/' + id + (prov === 'google' ? '/google' : '/microsoft'), {}).then(function (r) {
-      if (r && r.url) { window.location.href = r.url; return; }
+    // In the phone app the sign-in opens in the app's secure tab and comes back here (KT.openSignIn, 2026-12-02).
+    var back = window.KT && KT.appReturnKey ? KT.appReturnKey() : null;
+    api().post(BASE + '/accounts/' + id + (prov === 'google' ? '/google' : '/microsoft'), back ? { app_return: back } : {}).then(function (r) {
+      if (r && r.url) {
+        if (back && KT.openSignIn) { KT.openSignIn(r.url, back); if (btn) { btn.disabled = false; btn.innerHTML = label; } return; }
+        window.location.href = r.url; return;
+      }
       throw new Error(who + ' sign-in could not be started.');
     }).catch(function (e) {
       if (btn) { btn.disabled = false; btn.innerHTML = label; }

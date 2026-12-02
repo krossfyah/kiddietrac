@@ -566,6 +566,8 @@
       }
       var path = m[1] || '/', hash = m[3] || '';
       if (/^\/(index\.html|dashboard\.html)?$/i.test(path)) {
+        // A Microsoft / Google sign-in's way back (?mbx= ?kcal= ?rsvp_gmail=) is finished here, so it loads as it is (2026-12-02).
+        if (/[?&](mbx|mbx_error|kcal|kcal_error|rsvp_gmail)=/.test(m[2] || '')) { location.href = url; return; }
         if (hash.indexOf('kt_sso=') !== -1 || hash.indexOf('__demo=') !== -1) { location.href = url; return; }
         if (hash.length > 1) { rememberLink(hash); }
         return;                                             // no #screen: the app opening is the whole job
@@ -586,4 +588,87 @@
       if (n++ < 40) setTimeout(attempt, 250);
     })();
   })();
+})();
+
+/* ═══════════════════════════════════════════════════════════════════
+   SIGN-INS ELSEWHERE COME BACK TO THE APP (2026-12-02, Anthony: "when trying to enter the new credentials for mail
+   client for ilearn it suddenly asks you to login to the web version of kiddietrac when we are trying this from the
+   mobile app").
+
+   Connecting a mailbox (Email > Manage accounts), a calendar (Settings > Calendar) or an RSVP Gmail sender goes to
+   Microsoft's or Google's sign-in page. In the app that page is outside the app, so the phone opened it in Chrome /
+   Safari, and the way back - app.kiddietrac.com/dashboard.html?mbx=... - landed there too, signed out: the KiddieTrac
+   web sign-in, and the mailbox never connected.
+
+   Now, in the app, the start call carries a one-time key (KT.appReturnKey) and the page opens in the app's secure tab
+   (KT.openSignIn). The server (App\Support\AppReturn) parks the way back under that key and shows /app-return.html,
+   which on Android hands straight back to the app (com.kiddietrac.app://auth?back=1); on an iPhone the person taps
+   Done. Either way the app asks POST /me/app-return for the address and opens it here, signed in, where the usual
+   finish (?mbx= / ?kcal= / ?rsvp_gmail=) runs. In a browser none of this happens: no key, the tab goes as before.
+   ═══════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  var KEY = 'kt_app_return';
+  var KT = window.KT = window.KT || {};
+  function plugins() {
+    var C = window.Capacitor;
+    return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins ? C.Plugins : null;
+  }
+  function inApp() { var P = plugins(); return !!(P && P.Browser && P.Browser.open); }
+  function newKey() {
+    var a = new Uint8Array(24);
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  function held() { try { return sessionStorage.getItem(KEY); } catch (e) { return null; } }
+  function drop() { try { sessionStorage.removeItem(KEY); } catch (e) {} }
+
+  var asking = false;
+  // giveUp: the tab was closed - nothing parked by now means the person cancelled, so the key is let go.
+  function claim(giveUp) {
+    var k = held();
+    if (!k || asking || !KT.Api || !KT.Api.post) { return; }
+    asking = true;
+    KT.Api.post('/me/app-return', { app_return: k }).then(function (r) {
+      asking = false;
+      if (r && r.url && r.url.charAt(0) === '/' && r.url.charAt(1) !== '/') { drop(); location.href = r.url; return; }
+      if (giveUp) { drop(); }
+    }).catch(function () { asking = false; });
+  }
+
+  var wired = false;
+  function wire() {
+    var P = plugins();
+    if (wired || !P) { return; }
+    wired = true;
+    try { if (P.Browser.addListener) { P.Browser.addListener('browserFinished', function () { setTimeout(function () { claim(true); }, 400); }); } } catch (e) {}
+    try {
+      if (P.App && P.App.addListener) {
+        P.App.addListener('appUrlOpen', function (ev) {
+          if (!/^com\.kiddietrac\.app:\/\/auth\?back=1/.test((ev && ev.url) || '')) { return; }
+          try { P.Browser.close(); } catch (e) {}
+          claim(false);
+        });
+        P.App.addListener('resume', function () { if (held()) { setTimeout(function () { claim(false); }, 700); } });
+      }
+    } catch (e) {}
+  }
+
+  /** In the app: a new one-time key to send with the start call. In a browser: null (nothing changes). */
+  KT.appReturnKey = function () {
+    if (!inApp()) { return null; }
+    var k = newKey();
+    try { sessionStorage.setItem(KEY, k); } catch (e) { return null; }
+    wire();
+    return k;
+  };
+  /** Open a Microsoft / Google sign-in page: the app's secure tab when started with a key, else this tab. */
+  KT.openSignIn = function (url, key) {
+    var P = plugins();
+    if (!key || !P || !P.Browser || !P.Browser.open) { location.href = url; return; }
+    wire();
+    P.Browser.open({ url: url });
+  };
+  // Back in the app after the page reloaded while the tab was open (Android may restart the web view).
+  if (held()) { setTimeout(function () { wire(); claim(false); }, 1500); }
 })();

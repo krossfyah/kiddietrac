@@ -28,6 +28,8 @@ class GoogleMailbox
 {
     public const SCOPES = 'openid email https://www.googleapis.com/auth/gmail.modify';
     private const STATE_TTL = 900;
+    /** Who the sign-in coming back belongs to (set in callback, read by back() for AppReturn). */
+    private static ?int $backUser = null;
     private const DONE_TTL = 600;
     private const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
     private const FRONTEND = 'https://app.kiddietrac.com';
@@ -78,6 +80,7 @@ class GoogleMailbox
     public static function callback(Request $r)
     {
         $st = Cache::pull('kt_gmbx_state:' . hash('sha256', (string) $r->query('state')));
+        self::$backUser = $st ? ((int) ($st['user_id'] ?? 0) ?: null) : null;   // started in the phone app? (AppReturn)
         if (! $st) {
             return self::back(null, 'This Google sign-in link has expired or was already used. Start again from Email, Manage accounts.');
         }
@@ -118,10 +121,10 @@ class GoogleMailbox
     private static function back(?string $nonce, ?string $err, string $to = 'email')
     {
         if ($to === 'calendar') {
-            return redirect()->away(self::FRONTEND . '/dashboard.html?' . ($nonce ? 'kcal=' . $nonce : 'kcal_error=' . rawurlencode((string) $err)) . '#settings/calendar');
+            return \App\Support\AppReturn::away(self::$backUser, self::FRONTEND . '/dashboard.html?' . ($nonce ? 'kcal=' . $nonce : 'kcal_error=' . rawurlencode((string) $err)) . '#settings/calendar');
         }
         $q = $nonce ? 'mbx=' . $nonce : 'mbx_error=' . rawurlencode((string) $err);
-        return redirect()->away(self::FRONTEND . '/dashboard.html?' . $q . '#' . (in_array($to, ['email', 'sales-email'], true) ? $to : 'email'));
+        return \App\Support\AppReturn::away(self::$backUser, self::FRONTEND . '/dashboard.html?' . $q . '#' . (in_array($to, ['email', 'sales-email'], true) ? $to : 'email'));
     }
 
     /** Called by the app, signed in. Returns [ok, message, account_id, calendar request (or null)]. */

@@ -1084,6 +1084,8 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
         Route::get('/me/calendar-connections', [\App\Http\Controllers\Api\CalendarConnectController::class, 'index']);
         Route::get('/me/calendar-connections/events', [\App\Http\Controllers\Api\CalendarConnectController::class, 'events'])->middleware('throttle:60,1,xcal-events');
         Route::post('/me/calendar-connections/connect', [\App\Http\Controllers\Api\CalendarConnectController::class, 'connect'])->middleware('throttle:20,1,xcal-connect');
+        // Back in the app after an outside sign-in (2026-12-02, App\Support\AppReturn).
+        Route::post('/me/app-return', [\App\Http\Controllers\Api\AppReturnController::class, 'claim'])->middleware('throttle:30,1,app-return');
         Route::post('/me/calendar-connections/finish', [\App\Http\Controllers\Api\CalendarConnectController::class, 'finish'])->middleware('throttle:20,1,xcal-connect');
         Route::delete('/me/calendar-connections/{id}', [\App\Http\Controllers\Api\CalendarConnectController::class, 'destroy'])->whereNumber('id')->middleware('throttle:20,1,xcal-connect');
         Route::put('/me/voice-opt-out', [\App\Http\Controllers\Api\ContactPrefsController::class, 'voiceOptOut']);

@@ -15,12 +15,22 @@
    the brand's logo has its own shape, and the safe areas differ per phone. So this measures, and
    steps the page down only as far as it has to - one step at a time, re-measured after each:
      1  tighter spacing everywhere
-     2  smaller logo; the "#1 in North America" pill goes
-     3  the "Sign in to see how your little one's day is going" line goes; fields/buttons a little shorter
-     4  the "No account yet?" helper and the copyright line go (Terms · Privacy stay)
-     5  smaller logo and title; the slogan / brand tagline goes
-     6  the Google/Microsoft row, an error or signed-out notice and the logo a little more compact
+     2  the logo block a little smaller; fields/buttons a little shorter
+     3  logo block, Google/Microsoft row and small print smaller
+     4  smaller again, rows closer
+     5  (short screens only) the "#1" pill, the subtitle, "No account yet?" and the copyright line go
+     6  the slogan / brand tagline goes; an error or signed-out notice compact
    Never hidden: the fields, Log in, Forgot?, passkey, Google/Microsoft, Terms and Privacy.
+
+   THE BROWSER LOOKS LIKE THE APP (2026-12-02, Anthony: "this is the login page using web browser on mobile phone vs
+   how it looks like on a true app - make the browser look like the app login screen"). A phone browser's own bars
+   take ~150px the app doesn't lose, so the steps above dropped the slogan, the "#1" pill, the subtitle, "No account
+   yet?" and the copyright on every phone browser - and Samsung Internet shrinks the page while the keyboard is up,
+   so a fit taken then left it at step 5 after the keyboard closed. Now the first four steps only SHRINK (spacing,
+   logo block, Google/Microsoft row, text sizes - every piece the app shows stays); pieces go only on a screen
+   shorter than ~560px (5, 6). The fields keep their font size (a smaller one makes an iPhone zoom in on focus).
+   A keyboard that shrinks the page (a text field focused and the window 120px+ shorter than it has been at this
+   width) freezes the fit; it re-fits when the keyboard closes, and again as the page settles.
    Phone layout only (<=768px, or the app on a phone); desktop is untouched. While the keyboard is
    open (html.kt-kb-open, kt-ios-safearea.js) that rule owns the hero; this re-fits when it closes.
    ═══════════════════════════════════════════════════════════════════ */
@@ -51,30 +61,34 @@
       + P + '1 #ktPasskeyWrap>div:first-child{margin:0 0 8px!important}'
       + P + '1 .ktl-foot{margin-top:8px!important}'
       + P + '1 .ktl-legal{margin-top:8px!important}'
-      // 2 - smaller logo, no "#1" pill
+      // 2 - the logo block a little smaller; fields and buttons a little shorter
       // zoom, not width: the KiddieTrac wordmark is the card's background, a white-label logo is an <img> on a white
       // tile - zoom shrinks either as a whole and the layout follows (a transform would leave the old space behind).
-      + P + '2 .ktl-mobile-hero .ktl-mhero-card{zoom:.8}'
-      + P + '2 .ktl-mobile-hero .kt-no1{display:none!important}'
-      // 3 - no subtitle line; fields and buttons a little shorter
-      + P + '3 .ktl-sub{display:none!important}'
-      + P + '3 .ktl-title{margin-bottom:10px!important}'
-      + P + '3 .ktl-wrap .auth-form input{padding-top:12px!important;padding-bottom:12px!important}'
-      + P + '3 .ktl-wrap .auth-form .form-row>label,' + P + '3 .ktl-wrap .auth-form .pw-label-row label{top:14px}'
-      + P + '3 .ktl-wrap #submitBtn{padding-top:11px!important;padding-bottom:11px!important}'
-      + P + '3 #ktPasskeyBtn{padding:9px!important}'
-      // 4 - no "No account yet?" helper, no copyright line (Terms · Privacy stay)
-      + P + '4 .ktl-foot{display:none!important}'
-      + P + '4 .ktl-legal .kt-copyright,' + P + '4 .ktl-legal br{display:none!important}'
-      + P + '4 .ktl-legal{margin-top:10px!important}'
-      // 5 - smaller logo and title, no slogan / brand tagline
-      + P + '5 .ktl-mobile-hero .ktl-mhero-card{zoom:.62}'
-      + P + '5 .ktl-mobile-hero .ktl-mhero-tag,' + P + '5 .ktl-mobile-hero .kt-wl-tagline{display:none!important}'
-      + P + '5 .ktl-title{font-size:20px!important}'
-      // 6 - the Google / Microsoft row and an error or signed-out notice a little more compact (a notice can arrive late)
-      + P + '6 .ktl-wrap #kt-social{zoom:.82}'
-      + P + '6 .ktl-wrap #errorMsg,' + P + '6 #signedOutBanner{padding:7px 10px!important;margin:0 0 8px!important;font-size:12px!important}'
-      + P + '6 .ktl-mobile-hero .ktl-mhero-card{zoom:.54}';
+      + P + '2 .ktl-mobile-hero{zoom:.86}'
+      + P + '2 .ktl-wrap .auth-form input{padding-top:12px!important;padding-bottom:12px!important}'
+      + P + '2 .ktl-wrap .auth-form .form-row>label,' + P + '2 .ktl-wrap .auth-form .pw-label-row label{top:14px}'
+      + P + '2 .ktl-wrap #submitBtn{padding-top:11px!important;padding-bottom:11px!important}'
+      + P + '2 #ktPasskeyBtn{padding:9px!important}'
+      // 3 - logo block, Google/Microsoft row and the small print smaller (all still there)
+      + P + '3 .ktl-mobile-hero{zoom:.76}'
+      + P + '3 .ktl-wrap #kt-social{zoom:.86}'
+      + P + '3 .ktl-title{font-size:21px!important}'
+      + P + '3 .ktl-sub{font-size:12.5px!important;margin-bottom:8px!important}'
+      + P + '3 .ktl-foot{font-size:11.5px!important;line-height:1.4!important}'
+      + P + '3 .ktl-legal{font-size:10.5px!important}'
+      // 4 - smaller again, rows a little closer
+      + P + '4 .ktl-mobile-hero{zoom:.68}'
+      + P + '4 .ktl-wrap #kt-social{zoom:.76}'
+      + P + '4 .ktl-title{font-size:19px!important}'
+      + P + '4 .ktl-wrap .auth-form .form-row{margin-bottom:9px!important}'
+      + P + '4 .ktl-wrap .auth-form .form-row.kt-pw-row{margin-bottom:22px!important}'
+      // 5 - a very short screen only: no "#1" pill, subtitle, "No account yet?" or copyright line (Terms - Privacy stay)
+      + P + '5 .ktl-mobile-hero .kt-no1,' + P + '5 .ktl-sub,' + P + '5 .ktl-foot,' + P + '5 .ktl-legal .kt-copyright,' + P + '5 .ktl-legal br{display:none!important}'
+      + P + '5 .ktl-legal{margin-top:10px!important}'
+      // 6 - no slogan / brand tagline; an error or signed-out notice compact (a notice can arrive late)
+      + P + '6 .ktl-mobile-hero .ktl-mhero-tag,' + P + '6 .ktl-mobile-hero .kt-wl-tagline{display:none!important}'
+      + P + '6 .ktl-mobile-hero{zoom:.6}'
+      + P + '6 .ktl-wrap #errorMsg,' + P + '6 #signedOutBanner{padding:7px 10px!important;margin:0 0 8px!important;font-size:12px!important}';
     (d.head || root).appendChild(st);
   }
 
@@ -106,11 +120,22 @@
     for (var i = 1; i <= STEPS; i++) { root.classList.toggle('kt-fit-' + i, i <= n); }
   }
 
+  /* The tallest the window has been at this width: a keyboard that resizes the page (Samsung Internet, Chrome with
+     resizes-content) makes it 120px+ shorter while a text field has focus. */
+  var tall = { w: 0, h: 0 };
+  function pageKeyboard() {
+    var iw = w.innerWidth || 0, ih = w.innerHeight || 0;
+    if (iw !== tall.w) { tall.w = iw; tall.h = ih; }
+    var a = d.activeElement, typing = !!(a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !/^(checkbox|radio|button|submit)$/i.test(a.type || ''));
+    if (!typing || ih > tall.h) { tall.h = Math.max(tall.h, ih); }
+    return typing && ih < tall.h - 120;
+  }
   var busy = false, queued = false;
   function fit() {
     queued = false;
     if (!d.querySelector('.ktl-form-side')) { return; }
     if (root.classList.contains('kt-kb-open')) { return; }        // the keyboard rule owns the hero while typing
+    if (pageKeyboard()) { return; }                                 // Android browsers: the keyboard shrank the page
     if (!phone()) { set(0); return; }
     busy = true;
     set(0);
@@ -131,7 +156,9 @@
     try { var pw = d.getElementById('password'), row = pw && pw.closest ? pw.closest('.form-row') : null; if (row) { row.classList.add('kt-pw-row'); } } catch (e) {}
     fit();
     later();
-    w.addEventListener('resize', soon);
+    // A resize can land while the browser is still animating its bars or keyboard: look again once it has settled.
+    w.addEventListener('resize', function () { soon(); setTimeout(soon, 350); setTimeout(soon, 900); });
+    d.addEventListener('focusout', function () { setTimeout(soon, 350); }, true);
     w.addEventListener('load', soon);
     w.addEventListener('orientationchange', soon);
     if (d.fonts && d.fonts.ready) { d.fonts.ready.then(soon); }

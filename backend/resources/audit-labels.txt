@@ -1240,6 +1240,7 @@ post educator-points/auto/drafts/{id}/skip | Skipped an automatic thank-you awar
 post educator-points/auto/send-all | Sent all pending automatic thank-you awards
 patch me/calendar-feed | Changed what their calendar link shows
 post me/calendar-feed/reset | Reset their calendar link
+post me/app-return | Came back to the app after a Microsoft / Google sign-in
 post me/calendar-connections/connect | Started connecting an Outlook / Google calendar
 post me/calendar-connections/finish | Connected an Outlook / Google calendar
 delete me/calendar-connections/{id} | Disconnected an Outlook / Google calendar

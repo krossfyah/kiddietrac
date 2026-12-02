@@ -1173,6 +1173,7 @@ final class PermissionRoutes
         'POST api/v1/me/biometric-enrolled' => true,
         'POST api/v1/me/biometric-revoked' => true,
         'POST api/v1/me/blocks' => true,
+        'POST api/v1/me/app-return' => true,
         'POST api/v1/me/calendar-connections/connect' => true,
         'POST api/v1/me/calendar-connections/finish' => true,
         'POST api/v1/me/calendar-feed/reset' => true,
