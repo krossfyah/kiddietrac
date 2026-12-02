@@ -379,7 +379,7 @@
         ]) : null,
       ]);
       if (!leads.length) col.appendChild(el('div', { style: 'padding:14px;text-align:center;color:#94A3B8;font-size:12px' }, ['—']));
-      leads.forEach(function (l) { col.appendChild(leadCard(l)); });
+      leads.forEach(function (l) { col.appendChild(boardCard(l)); });
       board.appendChild(col);
     });
     container.appendChild(board);
@@ -404,18 +404,31 @@
       el('div', { style: 'font-size:10.5px;color:#64748B;margin-top:4px' }, [sub || '']),
     ]);
   }
-  function leadCard(l) {
-    var due = l.follow_up_date && l.follow_up_date <= todayISO();
-    var c = el('div', { class: 'kt-sales-leadcard', style: 'background:var(--kt-card,#fff);border:1px solid var(--kt-border,#e6ebf1);--kt-edge:' + (STAGE_COLOR[l.stage] || '#94A3B8') + ';border-radius:11px;padding:10px 11px;margin-bottom:8px;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.05)', onclick: function () { go('sales-lead?id=' + l.id); } }, [
-      el('div', { style: 'font-weight:800;font-size:13.5px;color:var(--kt-ink,#0D1B2A)' }, [l.company || l.name || 'Lead #' + l.id]),
-      l.company && l.name ? el('div', { style: 'font-size:12px;color:#64748B' }, [l.name]) : null,
-      el('div', { style: 'display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap' }, [
-        l.value != null ? el('span', { style: 'font-size:12px;font-weight:700;color:#047857', title: l.value_quote_id ? 'From the latest proposal' : 'Entered by hand' }, [perYear(l)]) : null,
-        l.owner_name ? el('span', { style: 'font-size:11px;color:#64748B' }, ['· ' + l.owner_name]) : null,
-        due ? el('span', { style: 'font-size:11px;font-weight:700;color:#C2410C;background:#FFF7ED;border-radius:999px;padding:1px 7px' }, ['⏰ ' + fmtDate(l.follow_up_date)]) : null,
+  /* PIPELINE CARD (2026-12-02, Anthony: "the pipeline table where it shows new, contact and everything below it gets
+     hard to read"). Cause: the phone Leads list (2026-11-11) declared a second function leadCard(), which replaced this
+     one, so the board drew phone-list cards whose CSS only loads on the Leads screens: no box, no gaps, every line the
+     same plain text. Now each has its own name (boardCard / leadListCard) and the board card reads in four steps:
+     the centre (up to two lines), the contact, what it is worth, then whose it is, the follow-up and when it moved. */
+  function boardCard(l) {
+    var today = todayISO(), due = l.follow_up_date && l.follow_up_date <= today;
+    var u = [l.updated_at, l.last_activity_at].filter(Boolean).sort().pop();
+    var owner = l.owner_name ? String(l.owner_name).trim().split(/\s+/)[0] : '';
+    var edge = STAGE_COLOR[l.stage] || '#94A3B8';
+    var fu = l.follow_up_date ? el('span', { title: 'Follow-up ' + fmtDate(l.follow_up_date), style: 'font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;white-space:nowrap;'
+        + (due ? 'color:#9A3412;background:#FFEDD5' : 'color:#475569;background:#F1F5F9') }, ['⏰ ' + (l.follow_up_date === today ? 'Today' : (l.follow_up_date < today ? 'Overdue' : fmtDate(l.follow_up_date)))]) : null;
+    return el('div', { class: 'kt-sales-leadcard', role: 'link', tabindex: '0',
+      title: [l.company || l.name, l.company && l.name ? l.name : '', l.owner_name ? 'Owner: ' + l.owner_name : ''].filter(Boolean).join('\n'),
+      style: 'background:#fff;border:1px solid #E2E8F0;border-left:4px solid ' + edge + ';border-radius:10px;padding:9px 10px 8px;margin-bottom:8px;cursor:pointer;box-shadow:0 1px 2px rgba(15,23,42,.06);min-width:0',
+      onclick: function () { go('sales-lead?id=' + l.id); }, onkeydown: function (ev) { if (ev.key === 'Enter') go('sales-lead?id=' + l.id); } }, [
+      el('div', { style: 'font-weight:800;font-size:13.5px;line-height:1.3;color:#0F172A;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere' }, [l.company || l.name || 'Lead #' + l.id]),
+      l.company && l.name ? el('div', { style: 'font-size:12px;color:#64748B;margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, [l.name]) : null,
+      el('div', { style: 'margin-top:6px;font-size:13px;font-weight:800;color:' + (l.value != null ? '#047857' : '#94A3B8;font-weight:600;font-size:12px'), title: l.value != null ? (l.value_quote_id ? 'From the latest proposal' : 'Entered by hand') : '' }, [l.value != null ? perYear(l) : 'No value yet']),
+      el('div', { style: 'display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px;padding-top:6px;border-top:1px solid #F1F5F9;font-size:11.5px;color:#64748B' }, [
+        owner ? el('span', { style: 'white-space:nowrap' }, ['👤 ' + owner]) : null,
+        fu,
+        u ? el('span', { style: 'margin-left:auto;white-space:nowrap;color:#94A3B8' }, [fmtDate(String(u).slice(0, 10))]) : null,
       ]),
     ]);
-    return c;
   }
 
   // ─────────────────────────────── Leads list ───────────────────────────────
@@ -601,9 +614,9 @@
         ]));
       });
       tbl.appendChild(tb); host.appendChild(el('div', { class: 'kt-leads-wide', style: 'overflow-x:auto' }, [tbl]));
-      // On a phone the table gives way to cards (leadCard); the table stays for wider screens.
+      // On a phone the table gives way to cards (leadListCard); the table stays for wider screens.
       var cards = el('div', { class: 'kt-leads-cards' });
-      data.leads.forEach(function (l) { cards.appendChild(leadCard(l, DUP_IDS[l.id])); });
+      data.leads.forEach(function (l) { cards.appendChild(leadListCard(l, DUP_IDS[l.id])); });
       host.appendChild(cards);
     }
     ensureLeadCss();
@@ -615,7 +628,7 @@
      The table squeezed into six tiny label/value pairs per lead. A card says it in four lines: who and where they
      stand, who it is and whose it is, what it is worth with the follow-up (orange once due), and when it last moved;
      📞 and ✉️ call or write without opening the lead. Tap anywhere else to open it. */
-  function leadCard(l, dup) {
+  function leadListCard(l, dup) {
     var today = todayISO(), due = l.follow_up_date && l.follow_up_date <= today;
     var stop = function (ev) { ev.stopPropagation(); };
     var quick = [];

@@ -1264,10 +1264,7 @@
      send uses) with {first_name} shown as a sample name. Reads only: nothing here sends or saves. */
   var AUDIENCE_LABEL = { all_families: 'All families', active_families: 'Currently enrolled', waitlist: 'Waitlist', prospects: 'Prospects (no active child)', staff: 'Staff only', custom: 'Custom' };
   var CHANNEL_LABEL = { in_portal: 'In-portal (News post)', email: 'Email', both: 'Email + News post' };
-  function when(ts) {
-    if (!ts) return '—';
-    try { return KT.fmtDateTime ? KT.fmtDateTime(ts) : fmtDate(ts); } catch (e) { return String(ts); }
-  }
+  /* when() is declared once, near the top of this file (2026-12-02 sweep: a second copy here replaced it). */
   function openView(c, container) {
     var M = KT.Shell && KT.Shell.Modal;
     if (!M || !M.open) { openComposer(c, container); return; }
