@@ -919,6 +919,7 @@ post reactions | Reacted to a photo or post
 delete reactions | Removed a reaction
 post refunds | Issued a refund
 post refunds/invoice | Refunded an invoice
+patch refunds/{id} | Edited a refund
 post report-cards/generate | Generated report cards
 get report-cards/all | Viewed all report cards
 get report-cards/archived | Viewed archived report cards

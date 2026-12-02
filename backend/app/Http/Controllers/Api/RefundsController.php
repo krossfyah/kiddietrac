@@ -356,55 +356,7 @@ final class RefundsController extends Controller
            the money would read as collected again while the refund still sat in the
            audit trail. The ledger re-opens the balance from payment_refunds instead,
            which nothing overwrites. */
-        if ($payment->invoice_id) {
-            $inv = DB::table('invoices')->where('id', $payment->invoice_id)->first();
-            if ($inv) {
-                $refundedNow = (float) DB::table('payment_refunds')
-                    ->join('payments', 'payments.id', '=', 'payment_refunds.payment_id')
-                    ->where('payments.invoice_id', $inv->id)
-                    ->whereIn('payment_refunds.status', ['succeeded', 'pending', 'manual'])
-                    ->sum('payment_refunds.amount');
-
-                $paidGross = (float) DB::table('payments')
-                    ->where('invoice_id', $inv->id)
-                    ->where('status', 'succeeded')
-                    ->sum('amount');
-
-                $netPaid = max(0.0, round($paidGross - $refundedNow, 2));
-                $total = (float) $inv->total;
-                // A refund "taken off the invoice" (reopens_balance = 0) lowers what is owed by the same amount.
-                $takenOff = (float) DB::table('payment_refunds')
-                    ->join('payments', 'payments.id', '=', 'payment_refunds.payment_id')
-                    ->where('payments.invoice_id', $inv->id)->where('payment_refunds.reopens_balance', 0)
-                    ->whereIn('payment_refunds.status', ['succeeded', 'pending', 'manual'])
-                    ->sum('payment_refunds.amount');
-                $balance = max(0.0, round($total - $netPaid - $takenOff, 2));
-
-                /* NOT `$status` — that already holds the REFUND's status ('manual' or
-                   'succeeded'), and overwriting it made the response, the parent's
-                   notification wording and the payout offer all read the invoice's
-                   status instead of the refund's. */
-                $invStatus = $inv->status;
-                if (! in_array($invStatus, ['void', 'draft'], true)) {
-                    if ($netPaid <= 0.005) {
-                        // Fully given back. `refunded` rather than `sent`, so the history
-                        // is not silently rewritten into "was never paid".
-                        $invStatus = $refundedNow > 0.005 ? 'refunded' : 'sent';
-                    } elseif ($balance > 0.005) {
-                        $invStatus = 'partial';
-                    } else {
-                        $invStatus = 'paid';
-                    }
-                }
-
-                DB::table('invoices')->where('id', $inv->id)->update([
-                    'amount_paid' => $netPaid,
-                    'balance_due' => $balance,
-                    'status' => $invStatus,
-                    'updated_at' => now(),
-                ]);
-            }
-        }
+        $this->rebalanceInvoice($payment);
 
         /* Tell the guardians what ACTUALLY happened.
            "Refund processed" went out even when status was `manual` — a refund that is
@@ -531,6 +483,152 @@ final class RefundsController extends Controller
         return response()->json(['refunds' => $out, 'total' => $total, 'page' => $page, 'per' => $per, 'sum' => $sum]);
     }
 
+    /**
+     * GET /refunds/{id} - one refund in full for the View popup (2026-12-02, Anthony: "where does it show the sign off
+     * and signature"): the refund, the original invoice and payment, who approved it (name, signature, when, IP, where)
+     * and the last edit (who, why, their signature). Plus what an edit may change.
+     */
+    public function show(Request $request, int $id): JsonResponse
+    {
+        $this->assertMayRefund($request);
+        [$r, $p] = $this->refundAndPayment($request, $id);
+        $agencyId = \App\Support\ParentBilling::agencyOfFamily((int) $p->family_id);
+        $tz = \App\Support\AgencyTime::tz($agencyId);
+        $f = \App\Services\PaymentReceipt::facts((int) $p->id);
+        $at = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->tz($tz)->format('M j, Y \a\t g:i a') : null;
+        $sig = fn ($v) => is_string($v) && str_starts_with($v, 'data:image/') ? $v : null;
+        $others = (float) DB::table('payment_refunds')->where('payment_id', $p->id)->where('id', '!=', $r->id)
+            ->whereIn('status', ['succeeded', 'pending', 'manual'])->sum('amount');
+        $processor = in_array((string) $r->refund_method, ['stripe', 'helcim'], true);
+        $editor = $r->edited_by_id ? DB::table('users')->where('id', $r->edited_by_id)->value(DB::raw("TRIM(CONCAT(first_name, ' ', last_name))")) : null;
+        return response()->json([
+            'id' => (int) $r->id,
+            'number' => 'RF-' . str_pad((string) $r->id, 6, '0', STR_PAD_LEFT),
+            'amount' => round((float) $r->amount, 2),
+            'date' => $at($r->refunded_at ?: $r->created_at),
+            'status' => (string) $r->status,
+            'via' => \App\Support\RefundVia::describe($r->refund_method),
+            'refund_method' => (string) $r->refund_method,
+            'reopens_balance' => (bool) ($r->reopens_balance ?? 1),
+            'invoice_after' => (int) ($r->reopens_balance ?? 1) ? 'Kept as billed' : 'Taken off the invoice',
+            'reason_code' => (string) $r->reason,
+            'reason' => \App\Support\RefundVia::reasonLabel($r->reason),
+            'notes' => (string) ($r->notes ?? ''),
+            'family' => $f['family'] ?? '',
+            'original' => [
+                'invoice' => $f['number'] ?? '',
+                'has_invoice' => (bool) ($p->invoice_id || $p->external_invoice_id),
+                'payment' => $f ? $f['amount'] . ' on ' . $f['when'] . ' (' . $f['method'] . ')' : '',
+                'receipt' => $f['receipt_no'] ?? '',
+            ],
+            'approval' => [
+                'name' => (string) ($r->approver_signed_name ?? ''),
+                'stamp' => \App\Support\SignatureStamp::lines($r->approver_signed_at, $r->approver_signature_ip, $r->approver_signature_location, $agencyId)['lines'] ?? [],
+                'signature' => $sig($r->approver_signature_data ?? null),
+            ],
+            'edit' => $r->edited_at ? [
+                'by' => (string) ($editor ?: ''),
+                'name' => (string) ($r->edit_signed_name ?? ''),
+                'at' => $at($r->edited_at),
+                'note' => (string) ($r->edit_note ?? ''),
+                'stamp' => \App\Support\SignatureStamp::lines($r->edited_at, $r->edit_signature_ip, $r->edit_signature_location, $agencyId)['lines'] ?? [],
+                'signature' => $sig($r->edit_signature_data ?? null),
+            ] : null,
+            // What an edit may change: money that went back through the card processor stays as the processor did it.
+            'can_change_money' => ! $processor && (string) $r->status !== 'failed',
+            'max_amount' => round(max(0.0, (float) $p->amount - $others), 2),
+            'refund_methods' => array_values(array_filter(\App\Support\RefundVia::options($agencyId, $p), fn ($o) => $o['value'] !== 'original')),
+        ]);
+    }
+
+    /**
+     * PATCH /refunds/{id} - correct a refund. The reason, notes and what happens to the invoice can always change; the
+     * amount and how it is paid only when the centre pays it (not a card refund the processor already made). Needs a
+     * note saying why and the editor's own name and signature; the original approval is kept. The invoice is
+     * re-balanced; the family is emailed the updated refund only when asked.
+     */
+    public function update(Request $request, int $id): JsonResponse
+    {
+        $this->assertMayRefund($request);
+        [$r, $p] = $this->refundAndPayment($request, $id);
+        $d = $request->validate([
+            'amount' => 'nullable|numeric|min:0.01',
+            'refund_via' => 'nullable|in:interac,cheque,cash,bank_transfer,other',
+            'balance' => 'nullable|in:reopen,reduce',
+            'reason' => 'nullable|string|max:200',
+            'notes' => 'nullable|string|max:1000',
+            'edit_note' => 'required|string|min:3|max:500',
+            'signature' => 'required|string|max:400000',
+            'signed_name' => 'required|string|min:2|max:160',
+            'notify' => 'nullable|boolean',
+        ]);
+        abort_unless(str_starts_with($d['signature'], 'data:image/'), 422, 'The signature was not captured. Please sign in the box and try again.');
+        abort_if((string) $r->status === 'failed', 422, 'A failed refund cannot be edited.');
+        $processor = in_array((string) $r->refund_method, ['stripe', 'helcim'], true);
+        $agencyId = \App\Support\ParentBilling::agencyOfFamily((int) $p->family_id);
+
+        $set = [];
+        if (isset($d['amount']) && abs((float) $d['amount'] - (float) $r->amount) >= 0.005) {
+            abort_if($processor, 422, 'This refund went back to the card through the processor, so its amount cannot be changed here.');
+            $others = (float) DB::table('payment_refunds')->where('payment_id', $p->id)->where('id', '!=', $r->id)
+                ->whereIn('status', ['succeeded', 'pending', 'manual'])->sum('amount');
+            $max = round((float) $p->amount - $others, 2);
+            abort_if((float) $d['amount'] > $max + 0.005, 422, 'At most $' . number_format($max, 2) . ' of this payment can be refunded.');
+            $set['amount'] = round((float) $d['amount'], 2);
+        }
+        if (! empty($d['refund_via']) && $d['refund_via'] !== (string) $r->refund_method) {
+            abort_if($processor, 422, 'This refund already went back to the card, so how it was paid cannot be changed.');
+            abort_unless(\App\Support\RefundVia::allowed($agencyId, $p, $d['refund_via']), 422, 'That way of paying the refund is not available for this agency.');
+            $set['refund_method'] = $d['refund_via'];
+        }
+        if (! empty($d['balance'])) $set['reopens_balance'] = $d['balance'] === 'reduce' ? 0 : 1;
+        if ($request->has('reason')) $set['reason'] = $d['reason'] ?? null;
+        if ($request->has('notes')) $set['notes'] = $d['notes'] ?? null;
+        $stamp = \App\Support\SignatureStamp::capture($request);
+        DB::table('payment_refunds')->where('id', $r->id)->update($set + [
+            'edited_by_id' => $request->user()->id, 'edited_at' => now(), 'edit_note' => trim($d['edit_note']),
+            'edit_signature_data' => $d['signature'], 'edit_signed_name' => trim($d['signed_name']),
+            'edit_signature_ip' => $request->ip(), 'edit_signature_location' => $stamp['location'] ?? null,
+            'updated_at' => now(),
+        ]);
+        $this->rebalanceInvoice($p);
+
+        $sent = [];
+        if (! empty($d['notify'])) {
+            $n = DB::table('payment_refunds')->where('id', $r->id)->first();
+            $why = trim(\App\Support\RefundVia::reasonLabel($n->reason) . (trim((string) $n->notes) !== '' ? ' — ' . trim((string) $n->notes) : ''), ' —');
+            $sent = \App\Support\PaidMail::refunded((int) $p->id, (float) $n->amount, $why !== '' ? $why : null, (string) $n->status, null, null, (int) $n->id);
+        }
+        return response()->json(['ok' => true, 'emailed' => count($sent)]);
+    }
+
+    /** GET /refunds/{id}/invoice - the original invoice the refund came off (the payer's own copy for a split share). */
+    public function originalInvoice(Request $request, int $id)
+    {
+        $this->assertMayRefund($request);
+        [, $p] = $this->refundAndPayment($request, $id);
+        $native = (bool) $p->invoice_id;
+        $inv = $native ? DB::table('invoices')->where('id', $p->invoice_id)->first() : DB::table('external_invoices')->where('id', $p->external_invoice_id)->first();
+        abort_unless($inv, 404, 'The original invoice is no longer on file.');
+        $gid = ($native && $p->payer_guardian_id && \App\Support\BillingSplit::shareFor($inv, (int) $p->payer_guardian_id)) ? (int) $p->payer_guardian_id : null;
+        $pdf = \App\Support\PaidMail::invoicePdf($inv, $native ? 'native' : 'external', $gid);
+        abort_unless($pdf, 422, 'The invoice could not be made just now. Please try again.');
+        $num = (string) ($native ? $inv->invoice_number : $inv->number);
+        return response($pdf, 200, ['Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="Invoice ' . \App\Support\PaidMail::fileSafe($num) . '.pdf"', 'Cache-Control' => 'no-store']);
+    }
+
+    /** The refund and its payment, after checking this person may see the family. @return array{0:object,1:object} */
+    private function refundAndPayment(Request $request, int $id): array
+    {
+        $r = DB::table('payment_refunds')->where('id', $id)->first();
+        abort_unless($r, 404, 'Not found');
+        $p = DB::table('payments')->where('id', $r->payment_id)->first();
+        abort_unless($p, 404, 'Not found');
+        $this->assertAccess($request, (int) $p->family_id);
+        return [$r, $p];
+    }
+
     /** GET /refunds/{id}/receipt - the refund receipt PDF (the one the email attaches). */
     public function receipt(Request $request, int $id)
     {
@@ -541,7 +639,61 @@ final class RefundsController extends Controller
         $doc = \App\Support\PaidMail::refundReceipt($id);
         abort_unless($doc, 422, 'The refund receipt could not be made just now. Please try again.');
         return response($doc['pdf'], 200, ['Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'attachment; filename="' . $doc['name'] . '"', 'Cache-Control' => 'no-store']);
+            'Content-Disposition' => 'inline; filename="' . $doc['name'] . '"', 'Cache-Control' => 'no-store']);
+    }
+
+    /* Put the money back on a KiddieTrac invoice from its refunds (create and edit share this; see create). */
+    private function rebalanceInvoice(object $payment): void
+    {
+        if ($payment->invoice_id) {
+            $inv = DB::table('invoices')->where('id', $payment->invoice_id)->first();
+            if ($inv) {
+                $refundedNow = (float) DB::table('payment_refunds')
+                    ->join('payments', 'payments.id', '=', 'payment_refunds.payment_id')
+                    ->where('payments.invoice_id', $inv->id)
+                    ->whereIn('payment_refunds.status', ['succeeded', 'pending', 'manual'])
+                    ->sum('payment_refunds.amount');
+
+                $paidGross = (float) DB::table('payments')
+                    ->where('invoice_id', $inv->id)
+                    ->where('status', 'succeeded')
+                    ->sum('amount');
+
+                $netPaid = max(0.0, round($paidGross - $refundedNow, 2));
+                $total = (float) $inv->total;
+                // A refund "taken off the invoice" (reopens_balance = 0) lowers what is owed by the same amount.
+                $takenOff = (float) DB::table('payment_refunds')
+                    ->join('payments', 'payments.id', '=', 'payment_refunds.payment_id')
+                    ->where('payments.invoice_id', $inv->id)->where('payment_refunds.reopens_balance', 0)
+                    ->whereIn('payment_refunds.status', ['succeeded', 'pending', 'manual'])
+                    ->sum('payment_refunds.amount');
+                $balance = max(0.0, round($total - $netPaid - $takenOff, 2));
+
+                /* NOT `$status` — that already holds the REFUND's status ('manual' or
+                   'succeeded'), and overwriting it made the response, the parent's
+                   notification wording and the payout offer all read the invoice's
+                   status instead of the refund's. */
+                $invStatus = $inv->status;
+                if (! in_array($invStatus, ['void', 'draft'], true)) {
+                    if ($netPaid <= 0.005) {
+                        // Fully given back. `refunded` rather than `sent`, so the history
+                        // is not silently rewritten into "was never paid".
+                        $invStatus = $refundedNow > 0.005 ? 'refunded' : 'sent';
+                    } elseif ($balance > 0.005) {
+                        $invStatus = 'partial';
+                    } else {
+                        $invStatus = 'paid';
+                    }
+                }
+
+                DB::table('invoices')->where('id', $inv->id)->update([
+                    'amount_paid' => $netPaid,
+                    'balance_due' => $balance,
+                    'status' => $invStatus,
+                    'updated_at' => now(),
+                ]);
+            }
+        }
     }
 
     private function assertMayRefund(Request $request): void

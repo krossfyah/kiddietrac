@@ -4008,6 +4008,10 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
         // History sub-tab (2026-12-02): every refund issued, and each one's refund receipt.
         Route::get ('/refunds/history',              [\App\Http\Controllers\Api\RefundsController::class, 'history']);
         Route::get ('/refunds/{id}/receipt',         [\App\Http\Controllers\Api\RefundsController::class, 'receipt'])->whereNumber('id');
+        // View / original invoice / edit from the History ⋮ (2026-12-02).
+        Route::get ('/refunds/{id}',                 [\App\Http\Controllers\Api\RefundsController::class, 'show'])->whereNumber('id');
+        Route::get ('/refunds/{id}/invoice',         [\App\Http\Controllers\Api\RefundsController::class, 'originalInvoice'])->whereNumber('id');
+        Route::patch('/refunds/{id}',                [\App\Http\Controllers\Api\RefundsController::class, 'update'])->whereNumber('id');
     });
     // Ledger
     Route::get('/parent/ledger',                    [\App\Http\Controllers\Api\LedgerController::class, 'myLedger']);

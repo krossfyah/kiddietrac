@@ -425,11 +425,17 @@
           <td style="max-width:260px;">${esc(h.reason || '—')}</td>
           <td>${esc(h.approved_by || '—')}</td>
           <td>${pill(h.status)}</td>
-          <td style="text-align:center;white-space:nowrap;"><button type="button" class="rfh-receipt" data-id="${h.id}" data-no="${esc(h.number)}" title="Download the refund receipt">🧾 Refund receipt</button></td>
+          <td style="text-align:center;white-space:nowrap;">
+            <button type="button" class="rfh-view" data-id="${h.id}" title="View this refund and who signed it off">👁 View</button>
+            <button type="button" class="rfh-edit" data-id="${h.id}" title="Correct this refund">✏️ Edit</button>
+            <button type="button" class="rfh-receipt" data-id="${h.id}" data-no="${esc(h.number)}" title="The refund receipt">🧾 Refund receipt</button>
+            <button type="button" class="rfh-invoice" data-id="${h.id}" data-no="${esc(h.invoice)}" title="The invoice this refund came off">📄 Original invoice</button>
+          </td>
         </tr>`).join('')}</tbody></table></div>`;
-      body.querySelectorAll('.rfh-receipt').forEach((b) => b.addEventListener('click', () => {
-        downloadAuthed('/refunds/' + b.getAttribute('data-id') + '/receipt', 'Refund receipt ' + b.getAttribute('data-no') + '.pdf');
-      }));
+      body.querySelectorAll('.rfh-receipt').forEach((b) => b.addEventListener('click', () => openRefundPdf(b.getAttribute('data-id'), 'receipt', 'Refund receipt ' + b.getAttribute('data-no'))));
+      body.querySelectorAll('.rfh-invoice').forEach((b) => b.addEventListener('click', () => openRefundPdf(b.getAttribute('data-id'), 'invoice', 'Invoice ' + (b.getAttribute('data-no') || ''))));
+      body.querySelectorAll('.rfh-view').forEach((b) => b.addEventListener('click', () => viewRefund(b.getAttribute('data-id'))));
+      body.querySelectorAll('.rfh-edit').forEach((b) => b.addEventListener('click', () => editRefund(b.getAttribute('data-id'))));
       // The portal's one pager (KT.pagerBar), so the table filter knows the screen pages it.
       const pages = Math.max(1, Math.ceil(res.total / res.per));
       pager.innerHTML = '';
@@ -437,6 +443,103 @@
         pager.classList.add('kt-pager-bar');
         KT.pagerBar(pager, hist.page, pages, (p) => { hist.page = p; loadHistory(); });
       }
+    }
+
+    /* VIEW / EDIT / RECEIPT / ORIGINAL INVOICE from the History ⋮ (2026-12-02, Anthony: "where does it show the sign off
+       and signature ... link the original invoice ... ability to edit a refund as well and view the receipt"). Files open
+       in the portal's viewer (KT.openFile), the record in the house popup. */
+    function openRefundPdf(id, what, title) {
+      const url = apiBase() + '/refunds/' + id + '/' + what;
+      if (window.KT && KT.openFile && KT.fetchFileBlob) {
+        KT.openFile(() => KT.fetchFileBlob(url), { title: title, filename: title.trim() + '.pdf', mime: 'application/pdf' });
+      } else {
+        downloadAuthed('/refunds/' + id + '/' + what, title.trim() + '.pdf');
+      }
+    }
+    const kv = (k, v) => `<div style="display:grid;grid-template-columns:150px 1fr;gap:10px;padding:6px 0;border-bottom:1px solid #F1F5F9;font-size:13px;"><div style="color:#64748B;">${esc(k)}</div><div style="color:#0F172A;font-weight:600;min-width:0;overflow-wrap:anywhere;">${v}</div></div>`;
+    const sect = (t) => `<div style="font-size:11.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#64748B;margin:16px 0 4px;">${esc(t)}</div>`;
+    const sigBlock = (who, s) => !who ? '' : `${kv('Signed by', esc(who.name || '—'))}
+      ${(who.stamp || []).map((l) => { const i = String(l).indexOf(':'); return i > 0 ? kv(String(l).slice(0, i), esc(String(l).slice(i + 1).trim())) : kv('', esc(l)); }).join('')}
+      ${who.signature ? `<div style="margin-top:8px;padding:8px;border:1px solid #E2E8F0;border-radius:10px;background:#fff;display:inline-block;"><img src="${esc(who.signature)}" alt="Signature of ${esc(who.name || '')}" style="display:block;max-width:320px;max-height:120px;"></div>` : kv('Signature', 'Not on file')}`;
+    async function viewRefund(id) {
+      let d;
+      try { d = await Api.get('/refunds/' + id); } catch (e) { (window.KT && KT.toast) && KT.toast((e && e.message) || 'Could not open that refund.', 'error'); return; }
+      const body = document.createElement('div');
+      body.innerHTML = sect('The refund')
+        + kv('Refund', esc(d.number)) + kv('Amount', `<span style="font-size:15px;">${fmtMoney(d.amount)}</span>`) + kv('Date', esc(d.date || '—'))
+        + kv('Status', esc(d.status === 'succeeded' ? 'Refunded' : d.status === 'pending' ? 'On its way' : d.status === 'manual' ? 'Approved' : d.status))
+        + kv('Paid back', esc(d.via)) + kv('Invoice after', esc(d.invoice_after)) + kv('Family', esc(d.family))
+        + kv('Reason', esc(d.reason || '—')) + (d.notes ? kv('Notes', esc(d.notes)) : '')
+        + sect('Original invoice and payment')
+        + kv('Invoice', esc(d.original.invoice || '—') + (d.original.has_invoice ? ` <button type="button" class="kt-btn" data-rv-inv style="font-size:12px;padding:3px 10px;margin-left:6px;">📄 Open invoice</button>` : ''))
+        + kv('Original payment', esc(d.original.payment || '—')) + kv('Original receipt', esc(d.original.receipt || '—'))
+        + sect('Approved by') + sigBlock(d.approval)
+        + (d.edit ? sect('Last edited') + kv('Edited by', esc(d.edit.by || d.edit.name || '—')) + kv('When', esc(d.edit.at || '—')) + kv('Why', esc(d.edit.note || '—')) + sigBlock(d.edit) : '');
+      const ib = body.querySelector('[data-rv-inv]');
+      if (ib) ib.onclick = () => openRefundPdf(d.id, 'invoice', 'Invoice ' + (d.original.invoice || ''));
+      KT.Shell.Modal.open({ title: '↩ Refund ' + d.number, body: body, large: true, actions: [
+        { label: 'Close' },
+        { label: '🧾 Refund receipt', handler: () => { openRefundPdf(d.id, 'receipt', 'Refund receipt ' + d.number); } },
+        { label: '✏️ Edit', primary: true, handler: () => { editRefund(d.id, d); } },
+      ] });
+    }
+    async function editRefund(id, d0) {
+      let d = d0;
+      if (!d) { try { d = await Api.get('/refunds/' + id); } catch (e) { (window.KT && KT.toast) && KT.toast((e && e.message) || 'Could not open that refund.', 'error'); return; } }
+      const money = d.can_change_money;
+      const reasons = [['requested_by_customer', 'Family requested it'], ['overpayment', 'Overpayment'], ['duplicate', 'Duplicate charge'], ['vacation_credit', 'Vacation credit'], ['goodwill', 'Goodwill']];
+      if (d.reason_code && !reasons.some((x) => x[0] === d.reason_code)) reasons.push([d.reason_code, d.reason]);
+      const vias = (d.refund_methods || []).slice();
+      if (money && d.refund_method && !vias.some((v) => v.value === d.refund_method) && d.refund_method !== 'manual') vias.push({ value: d.refund_method, label: d.via });
+      const inp = 'width:100%;padding:9px;border:1px solid #E2E8F0;border-radius:8px;';
+      const lab = (t) => `<label style="font-size:13px;font-weight:600;margin-top:10px;display:block;">${esc(t)}</label>`;
+      const body = document.createElement('div');
+      body.innerHTML = `<div style="font-size:12.5px;color:#64748B;">${esc(d.number)} · ${esc(d.family)} · invoice ${esc(d.original.invoice || '—')}</div>
+        ${lab('Amount')}<input id="rfe-amt" type="number" step="0.01" min="0.01" max="${d.max_amount}" value="${Number(d.amount).toFixed(2)}" style="${inp}" ${money ? '' : 'disabled'}>
+        <div style="font-size:11.5px;color:#64748B;margin-top:4px;">${money ? 'At most ' + fmtMoney(d.max_amount) + ' of this payment can be refunded.' : 'This refund went back to the card through the processor, so the amount and how it was paid stay as they are.'}</div>
+        ${lab('How the refund is paid')}<select id="rfe-via" style="${inp}" ${money ? '' : 'disabled'}>
+          ${money ? '' : `<option>${esc(d.via)}</option>`}
+          ${money && d.refund_method === 'manual' ? '<option value="">Recorded (choose how it was paid)</option>' : ''}
+          ${money ? vias.map((v) => `<option value="${esc(v.value)}" ${v.value === d.refund_method ? 'selected' : ''}>${esc(v.label)}</option>`).join('') : ''}
+        </select>
+        ${lab('The invoice after this refund')}<select id="rfe-bal" style="${inp}">
+          <option value="reopen" ${d.reopens_balance ? 'selected' : ''}>Keep it as billed: the balance goes back up by this amount</option>
+          <option value="reduce" ${d.reopens_balance ? '' : 'selected'}>Take this amount off the invoice: the balance stays the same</option>
+        </select>
+        ${lab('Reason')}<select id="rfe-reason" style="${inp}">${reasons.map((x) => `<option value="${esc(x[0])}" ${x[0] === d.reason_code ? 'selected' : ''}>${esc(x[1])}</option>`).join('')}</select>
+        ${lab('Notes')}<textarea id="rfe-notes" rows="2" style="${inp}font-family:inherit;">${esc(d.notes || '')}</textarea>
+        ${lab('What changed and why')}<textarea id="rfe-why" rows="2" style="${inp}font-family:inherit;" placeholder="e.g. Amount corrected to the 7 subsidy days"></textarea>
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid #E2E8F0;">
+          ${lab('Your name')}<input id="rfe-name" type="text" placeholder="Your full name" style="${inp}">
+          ${lab('Signature')}<div style="font-size:12px;color:#64748B;margin-bottom:6px;">Stored with this change, along with the date and time. The original approval is kept.</div>
+          <div id="rfe-pad"></div>
+        </div>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px;cursor:pointer;"><input id="rfe-notify" type="checkbox"> Email the family the updated refund (with the refund receipt and their invoice)</label>
+        <div id="rfe-msg" style="min-height:18px;margin-top:8px;font-size:12.5px;color:#991B1B;"></div>`;
+      const pad = (window.KT && KT.signaturePadInline) ? KT.signaturePadInline(body.querySelector('#rfe-pad'), { hint: 'Sign here to approve this change' }) : null;
+      const msg = body.querySelector('#rfe-msg');
+      KT.Shell.Modal.open({ title: '✏️ Edit refund ' + d.number, body: body, large: true, actions: [
+        { label: 'Cancel' },
+        { label: 'Save changes', primary: true, busyLabel: 'Saving…', handler: () => {
+          msg.textContent = '';
+          const why = body.querySelector('#rfe-why').value.trim();
+          const name = body.querySelector('#rfe-name').value.trim();
+          const amt = parseFloat(body.querySelector('#rfe-amt').value);
+          if (money && !(amt > 0)) { msg.textContent = 'Enter the refund amount.'; return false; }
+          if (money && amt > Number(d.max_amount) + 0.005) { msg.textContent = 'That is more than the ' + fmtMoney(d.max_amount) + ' that can be refunded.'; return false; }
+          if (why.length < 3) { msg.textContent = 'Say what changed and why.'; return false; }
+          if (name.length < 2) { msg.textContent = 'Type your full name to approve this change.'; return false; }
+          if (!pad || pad.isEmpty()) { msg.textContent = 'Please sign in the box to approve this change.'; return false; }
+          const payload = { balance: body.querySelector('#rfe-bal').value, reason: body.querySelector('#rfe-reason').value,
+            notes: body.querySelector('#rfe-notes').value, edit_note: why, signed_name: name, signature: pad.toDataURL(),
+            notify: body.querySelector('#rfe-notify').checked };
+          if (money) { payload.amount = Number(amt.toFixed(2)); const v = body.querySelector('#rfe-via').value; if (v) payload.refund_via = v; }
+          return Api.patch('/refunds/' + d.id, payload).then((r) => {
+            (window.KT && KT.toast) && KT.toast('Refund ' + d.number + ' updated' + (r && r.emailed ? ' · family emailed' : ''), 'success');
+            loadHistory();
+          }).catch((e) => { msg.textContent = (e && e.message) || 'The change could not be saved.'; return false; });
+        } },
+      ] });
     }
 
     // v22p98: populate a picker of recent payments so no raw Payment ID is needed.

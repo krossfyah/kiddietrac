@@ -155,7 +155,7 @@ final class PaidMail
        receipt) and a copy of the ORIGINAL INVOICE (the payer's own split copy when it was a share). The header is the
        billing header (invoice_hero): KiddieTrac's artwork, or a white-label agency's own colours.
        $testTo sends ONE copy to that address only ("[TEST]", no family, no copies); $brand ('kt'|'agency') previews a look. */
-    public static function refunded(int|object $paymentId, float $amount, ?string $reason, string $status, ?string $testTo = null, ?string $brand = null): array
+    public static function refunded(int|object $paymentId, float $amount, ?string $reason, string $status, ?string $testTo = null, ?string $brand = null, ?int $refundId = null): array
     {
         $sent = [];
         try {
@@ -179,8 +179,9 @@ final class PaidMail
             $number = (string) ($f['number'] ?? '');
             $back = in_array($status, ['succeeded', 'pending'], true);
             // The refund's own number and date: its payment_refunds row (a partner refund has none - the receipt's).
-            $rr = is_object($paymentId) ? null : DB::table('payment_refunds')->where('payment_id', (int) $p->id)
-                ->whereBetween('amount', [$amount - 0.005, $amount + 0.005])->orderByDesc('id')->first();
+            // $refundId: this refund exactly (an edited one is re-sent as "Updated").
+            $rr = $refundId ? DB::table('payment_refunds')->where('id', $refundId)->first() : (is_object($paymentId) ? null : DB::table('payment_refunds')->where('payment_id', (int) $p->id)
+                ->whereBetween('amount', [$amount - 0.005, $amount + 0.005])->orderByDesc('id')->first());
             $rno = $rr ? 'RF-' . str_pad((string) $rr->id, 6, '0', STR_PAD_LEFT) : 'RF-' . preg_replace('/^R-?/', '', (string) $f['receipt_no']);
             $reopen = ! $rr || (int) ($rr->reopens_balance ?? 1) === 1;   // taken off the invoice, or the invoice stays as billed
             $rwhen = \Illuminate\Support\Carbon::parse($rr->refunded_at ?? $rr->created_at ?? now())->tz(AgencyTime::tz($aid))->format('j F Y');
@@ -228,7 +229,7 @@ final class PaidMail
                     'invoice_hero' => InvoiceMail::hero('refund', $number, $money, $back ? 'back to your ' . $method : 'approved',
                         ! empty($inv->centre_id) ? (int) $inv->centre_id : null),
                 ] + ($brand !== null ? ['force_brand' => $brand] : []));
-                $subject = ($testTo !== null ? '[TEST] ' : '') . ($back ? 'Refund of ' . $money : 'Refund approved: ' . $money) . ($number !== '' ? ' — invoice ' . $number : '');
+                $subject = ($testTo !== null ? '[TEST] ' : '') . ($refundId ? 'Updated: ' : '') . ($back ? 'Refund of ' . $money : 'Refund approved: ' . $money) . ($number !== '' ? ' — invoice ' . $number : '');
                 $bcc = $copies;
                 $copies = [];
                 $send = function ($m) use ($to, $g, $subject, $bcc, $attach, $testTo) {
