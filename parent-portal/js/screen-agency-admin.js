@@ -96,6 +96,11 @@
       title: 'Outstanding receivables',
       build: (ctx) => widgetReceivables(ctx.data),
     },
+    // Refunds (2026-12-02): the latest five, for the centres on screen (a director sees their own).
+    'refunds': {
+      title: 'Recent refunds',
+      build: (ctx) => widgetRefunds(ctx.data),
+    },
   };
   /* Agency-facing by default. The previous four led with mrr-sparkline,
      arr-agencies and enrollment-delta, all of which read /admin/mrr/overview —
@@ -103,13 +108,13 @@
      load that route, so those cards read "No data yet" for every one of them. */
   /* staff-on-floor removed: it duplicated the "Team on the floor" card already on
      this screen. Revenue answers something nothing else here does. */
-  const DEFAULT_WIDGETS = ['attendance-today', 'agency-revenue', 'centre-occupancy', 'users-by-role'];
+  const DEFAULT_WIDGETS = ['attendance-today', 'agency-revenue', 'centre-occupancy', 'users-by-role', 'refunds'];
   /* A CENTRE DIRECTOR HAS THIS SAME OVERVIEW for their own centres (2026-11-13, Anthony: "director view of the
      dashboard should show the rooms just like how i see them as super admin", "things need to be consistent
      across roles"). /agency/dashboard answers scoped:true for them and leaves out every agency-wide figure, so
      the agency-wide cards are not offered. Their own saved layout, so an admin who also directs keeps theirs. */
   const AGENCY_ONLY_WIDGETS = ['mrr-sparkline', 'arr-agencies', 'users-by-role', 'enrollment-delta', 'agency-revenue', 'receivables'];
-  const SCOPED_DEFAULT_WIDGETS = ['attendance-today', 'centre-occupancy', 'capacity-utilization', 'pending-tasks'];
+  const SCOPED_DEFAULT_WIDGETS = ['attendance-today', 'centre-occupancy', 'capacity-utilization', 'pending-tasks', 'refunds'];
   let _dashScoped = false;
   function widgetAllowed(id) { return !!WIDGET_DEFS[id] && !(_dashScoped && AGENCY_ONLY_WIDGETS.indexOf(id) !== -1); }
   function widgetKey() { return _dashScoped ? 'kt_director_widgets' : 'kt_agency_widgets'; }
@@ -410,6 +415,23 @@
   }
 
   // v22p3.6: insight-widget builders
+  /* REFUNDS CARD (2026-12-02, Anthony: "agency overview section in kiddietrac does not have a card for refunds").
+     The latest five from /agency/dashboard totals.recent_refunds (RefundStats), each opening Refunds > History. */
+  function widgetRefunds(data) {
+    const t = (data && data.totals) || {};
+    const list = t.recent_refunds || [];
+    const m2 = (v) => '$' + Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const n = Number(t.refunds_month_count || 0);
+    const sub = n ? (m2(t.refunds_month) + ' this month · ' + n + (n === 1 ? ' refund' : ' refunds')) : 'None this month';
+    const rows = list.length ? list.map((r) => '<a href="#refunds" style="display:block;text-decoration:none;padding:8px 0;border-bottom:1px solid #F1F5F9;font-size:12px;">'
+        + '<div style="display:flex;justify-content:space-between;gap:8px;"><b style="color:#0F172A;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(r.family || 'Family') + '</b>'
+        + '<b style="color:#B45309;white-space:nowrap;font-variant-numeric:tabular-nums;">−' + m2(r.amount) + '</b></div>'
+        + '<div style="color:#64748B;font-size:11px;margin-top:2px;">' + esc(r.number) + (r.invoice ? ' · ' + esc(r.invoice) : '') + ' · ' + esc(r.via || '') + ' · ' + esc(r.when || '') + '</div></a>').join('')
+      : '<div style="color:#64748B;font-size:13px;flex:1;display:flex;align-items:center;">No refunds in the last 90 days.</div>';
+    return widgetCard('Refunds', sub, rows
+      + '<div style="margin-top:auto;text-align:center;padding-top:10px;"><a href="#refunds" style="color:#1F6080;font-size:12px;font-weight:600;">Open refund history →</a></div>');
+  }
+
   function widgetCard(title, subtitle, contentHtml) {
     const card = document.createElement('div');
     card.style.cssText = 'background:white;border-radius:14px;padding:18px;box-shadow:0 1px 4px rgba(0,0,0,0.05);min-height:160px;display:flex;flex-direction:column;';
@@ -560,6 +582,7 @@
     const _onboarded = t.parents_onboarded ?? 0;
     const _pending = t.parents_pending ?? 0;
     const _payday = t.next_payday || null;
+    const _refN = Number(t.refunds_month_count || 0);
     return [
       { key: 'enrolled', icon: '👶', value: t.enrolled ?? 0, label: 'Total enrolled', sub: capacityPct + '% of capacity', c1: '#5EEAD4', c2: '#0D9488', tint: '#F0FDFA', ink: '#0F766E' },
       { key: 'present', icon: '📍', value: t.present_now ?? 0, label: 'At Centre now', sub: presentPct + '% of enrolled', c1: '#93C5FD', c2: '#2563EB', tint: '#EFF6FF', ink: '#1D4ED8' },
@@ -571,6 +594,15 @@
       { key: 'team', icon: '👥', value: t.staff_total ?? 0, label: 'Team members', sub: 'educators + directors', c1: '#F9A8D4', c2: '#DB2777', tint: '#FDF2F8', ink: '#BE185D' },
       { key: 'overdue', icon: '🧾', value: _overdue, label: 'Overdue invoices', sub: _overdue > 0 ? 'Need follow-up' : 'All current', c1: _overdue > 0 ? '#FCA5A5' : '#86EFAC', c2: _overdue > 0 ? '#DC2626' : '#16A34A', tint: _overdue > 0 ? '#FEF2F2' : '#F0FDF4', ink: _overdue > 0 ? '#B91C1C' : '#15803D' },
       { key: 'ratio', icon: '⚖️', value: _breachSum, label: 'Ratio alerts', sub: _breachSum > 0 ? 'Rooms over ratio' : 'All within ratio', c1: _breachSum > 0 ? '#FCA5A5' : '#86EFAC', c2: _breachSum > 0 ? '#DC2626' : '#16A34A', tint: _breachSum > 0 ? '#FEF2F2' : '#F0FDF4', ink: _breachSum > 0 ? '#B91C1C' : '#15803D' },
+
+      /* Refunds this month (2026-12-02): money given back to families, for the centres on screen. Amber when there
+         were any - worth a look, not an alarm. */
+      { key: 'refunds', icon: '↩️',
+        value: '$' + Number(t.refunds_month || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        label: 'Refunds this month',
+        sub: _refN ? _refN + (_refN === 1 ? ' refund' : ' refunds') + ' · see History' : 'None this month',
+        c1: _refN ? '#FCD34D' : '#CBD5E1', c2: _refN ? '#D97706' : '#64748B',
+        tint: _refN ? '#FFFBEB' : '#F8FAFC', ink: _refN ? '#B45309' : '#475569' },
 
       /* Parents who never finished onboarding have no working login, so every photo,
          message and invoice sent to them goes nowhere. Amber while any are outstanding,

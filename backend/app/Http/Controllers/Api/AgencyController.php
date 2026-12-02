@@ -1142,6 +1142,29 @@ final class AgencyController extends Controller
             }
         }
 
+        /* REFUNDS ON THE OVERVIEW (2026-12-02, Anthony: "agency overview section in kiddietrac does not have a card for
+           refunds"). This month's total and count, and the latest few, for the centres on screen - so a director sees
+           their own centres' only (RefundStats, the same reader as Refunds > History and the digests). */
+        $out["refunds_month"] = 0.0;
+        $out["refunds_month_count"] = 0;
+        $out["recent_refunds"] = [];
+        try {
+            $mFrom = \App\Support\AgencyTime::boundaryUtc($agencyId, 'month')->toDateTimeString();
+            $tot = \App\Support\RefundStats::totals($centreIds, $mFrom, now()->addMinute()->toDateTimeString());
+            $out["refunds_month"] = $tot["total"];
+            $out["refunds_month_count"] = $tot["count"];
+            $tz = \App\Support\AgencyTime::tz($agencyId);
+            foreach (\App\Support\RefundStats::between($centreIds, now()->subDays(90)->toDateTimeString(), now()->addMinute()->toDateTimeString(), 5) as $r) {
+                $out["recent_refunds"][] = [
+                    "id" => $r["id"], "number" => $r["number"], "amount" => $r["amount"], "family" => $r["family"],
+                    "invoice" => $r["invoice"], "via" => $r["via"],
+                    "when" => \Illuminate\Support\Carbon::parse($r["at"], "UTC")->tz($tz)->format("M j, g:i a"),
+                ];
+            }
+        } catch (\Throwable $e) {
+            // The overview must render even if refunds cannot be read.
+        }
+
         return $out;
     }
 }
