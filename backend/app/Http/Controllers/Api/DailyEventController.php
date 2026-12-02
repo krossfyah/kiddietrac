@@ -413,7 +413,7 @@ final class DailyEventController extends Controller
 
         if ($existing && !empty($existing->body)) {
             return response()->json([
-                'body' => $existing->body,
+                'body' => \App\Support\StoryPrivacy::scrub($existing->body, $childId),   // stories saved before 2026-12-02 too
                 'generated_at' => $existing->generated_at,
                 'cached' => true,
             ]);
@@ -567,6 +567,7 @@ final class DailyEventController extends Controller
         $ageHuman = $years > 0 ? "{$years} years {$m} months" : "{$months} months";
 
         return [
+            'child_id' => $childId,   // StoryPrivacy: other children's names out, the agency's name in
             'child_name' => $child->preferred_name ?: $child->first_name,
             'age' => $ageHuman,
             'room' => $room?->name ?? 'their room',
@@ -586,7 +587,13 @@ final class DailyEventController extends Controller
         return trim((string) ($p['name'] ?? $p['title'] ?? $p['description'] ?? ''));
     }
 
+    /** The templated story, never naming another child (a shared group-photo caption can). */
     private function buildFallbackDigest(int $childId, string $date): string
+    {
+        return \App\Support\StoryPrivacy::scrub($this->buildFallbackDigestText($childId, $date), $childId);
+    }
+
+    private function buildFallbackDigestText(int $childId, string $date): string
     {
         $child = DB::table('children')->where('id', $childId)->first();
         $name = $child->preferred_name ?: $child->first_name;

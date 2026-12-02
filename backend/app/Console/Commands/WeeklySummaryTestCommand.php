@@ -84,7 +84,7 @@ class WeeklySummaryTestCommand extends Command
         $childName = $child->preferred_name ?: $child->first_name;
 
         // AI note (graceful, VARIED fallback if the key isn't set or the call fails).
-        $aiText = $this->aiNote($childName, $weekLabel, $days, $openDays, $menu, (int) $weekStart->weekOfYear);
+        $aiText = $this->aiNote($childName, $weekLabel, $days, $openDays, $menu, (int) $weekStart->weekOfYear, (int) $child->id);
 
         $body = $this->renderBody($childName, $child, $weekLabel, $days, $openDays, $staff, $aiText, $menu, $prevDays);
         $force = $this->option('brand');
@@ -235,7 +235,7 @@ class WeeklySummaryTestCommand extends Command
         return $byDay;
     }
 
-    private function aiNote(string $childName, string $weekLabel, array $days, array $openDays, array $menu, int $weekOfYear): string
+    private function aiNote(string $childName, string $weekLabel, array $days, array $openDays, array $menu, int $weekOfYear, int $childId = 0): string
     {
         $facts = [];
         foreach ($days as $dow => $d) {
@@ -251,7 +251,7 @@ class WeeklySummaryTestCommand extends Command
             $ai = app(AnthropicService::class);
             if ($ai->isConfigured()) {
                 return $ai->generateWeeklySummary([
-                    'child_name' => $childName, 'week_label' => $weekLabel, 'facts' => $facts,
+                    'child_id' => $childId, 'child_name' => $childName, 'week_label' => $weekLabel, 'facts' => $facts,
                     'week_of_year' => $weekOfYear,
                 ]);
             }

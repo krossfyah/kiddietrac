@@ -370,10 +370,13 @@ class ParentDailySummaryCommand extends Command
             if ($anthropic->isConfigured() && \App\Support\AiBundle::on((int) $child->agency_id)) {
                 \App\Support\AiFresh::as('parent_summary', (int) $child->agency_id);   // console: name the agency for AiFresh
                 $digest = $anthropic->generateParentSummary([
+                    'child_id' => (int) $child->id,   // StoryPrivacy: other children's names out, the agency's name in
                     'child_name' => $child->preferred_name ?: $child->first_name,
                     'facts' => [
                         'date' => $date->format('l, j F Y'),
-                        'centre' => $child->centre_name,
+                        // Who cares for the child, as families know it: the agency for a home named after its provider
+                        // (2026-12-02: "the Team at Natasha home child care"), never the educator's name.
+                        'centre' => \App\Support\StoryPrivacy::org((int) $child->id),
                         'signed_in' => $checkIn ? Carbon::parse($checkIn->occurred_at)->timezone($tz)->format('g:i A') : null,
                         /* " (auto)" when the nightly job closed the day rather than
                            a person signing the child out. */
@@ -421,6 +424,8 @@ class ParentDailySummaryCommand extends Command
         if (!$digest) {
             $digest = $this->writeSummary($child, $checkIn, $checkOut, $logs, $photos, $messages, $tz, $visits);
         }
+        // Whichever wrote it (the AI, the overnight story, the template): never another child's name.
+        $digest = \App\Support\StoryPrivacy::scrub((string) $digest, (int) $child->id);
 
         // Walks the child was taken on today, with the route map if there is one.
         $walks = DB::table('daily_events')

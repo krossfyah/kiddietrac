@@ -103,7 +103,7 @@ class AiDigestService
             }
 
             $body = $response->json();
-            $digestText = \App\Support\AiConfig::text($body) ?? '';
+            $digestText = \App\Support\StoryPrivacy::scrub(\App\Support\AiConfig::text($body) ?? '', (int) $child->id);
             $tokensUsed = ($body['usage']['input_tokens'] ?? 0) + ($body['usage']['output_tokens'] ?? 0);
 
             // Save (one per child per day — upsert)
@@ -145,7 +145,7 @@ class AiDigestService
     protected function saveTemplateDigest(Child $child, $events, string $date, array $factSummary): ?AiDailyDigest
     {
         try {
-            $text = $this->composeFromFacts($factSummary);
+            $text = \App\Support\StoryPrivacy::scrub($this->composeFromFacts($factSummary), (int) $child->id);
             if ($text === '') {
                 return null;
             }
@@ -368,8 +368,10 @@ PROMPT;
 
     protected function buildPrompt(Child $child, array $summary): string
     {
+        $cid = (int) $child->id;
         return "Generate a daily digest for this child using only these facts:\n\n"
-            . json_encode($summary, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+            . json_encode(\App\Support\StoryPrivacy::scrubAll($summary, $cid), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)
+            . "\n\n" . \App\Support\StoryPrivacy::rules($cid, (string) ($child->preferred_name ?: $child->first_name));
     }
 
     /**

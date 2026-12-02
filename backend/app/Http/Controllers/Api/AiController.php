@@ -131,7 +131,7 @@ final class AiController extends Controller
            6 hours so a parent opening it twice is one AI call, and a failure says so in words - it returned the
            raw exception text before (see [[kiddietrac-no-raw-errors]]). */
         abort_unless(\App\Support\AiBundle::forChild($childId), 403, 'The weekly recap is part of the AI Bundle.');
-        $recapKey = 'ai-weekly-recap:' . $childId . ':' . now()->format('o-W');
+        $recapKey = 'ai-weekly-recap2:' . $childId . ':' . now()->format('o-W');   // 2: recaps written before StoryPrivacy are not served again
         if ($hit = \Illuminate\Support\Facades\Cache::get($recapKey)) {
             return response()->json($hit + ['cached' => true]);
         }
@@ -159,7 +159,10 @@ final class AiController extends Controller
         $obsText = $observations->map(fn ($o) => '- ' . Carbon::parse($o->observed_at)->format('D M j') . ': ' . $o->notes)->implode("\n");
         $logCounts = $logs->countBy('log_type')->map(fn ($c, $k) => $k . '×' . $c)->values()->implode(', ');
 
-        $prompt = "Write a warm 1-paragraph weekly recap (4-6 sentences) for {$child->first_name}'s parent. Friendly, specific, uses {$child->first_name}'s name. Highlight one growth moment and one fun memory. Avoid generic phrases.\n\nObservations this week:\n{$obsText}\n\nActivities tracked: {$logCounts}";
+        $nm = (string) ($child->preferred_name ?: $child->first_name);
+        $obsText = \App\Support\StoryPrivacy::scrub($obsText, $childId);   // observations can name other children
+        $prompt = "Write a warm 1-paragraph weekly recap (4-6 sentences) for {$nm}'s parent. Friendly, specific, uses {$nm}'s name. Highlight one growth moment and one fun memory. Avoid generic phrases.\n\nObservations this week:\n{$obsText}\n\nActivities tracked: {$logCounts}\n\n"
+            . \App\Support\StoryPrivacy::rules($childId, $nm);
 
         try {
             \App\Support\AiFresh::as('weekly_recap', \App\Support\AiFresh::agencyFrom(['child_id' => $childId]));   // fresh writing: never this agency's last recaps again
@@ -176,7 +179,7 @@ final class AiController extends Controller
                 Log::warning('AI recap failed', ['child' => $childId, 'status' => $res->status(), 'body' => mb_substr($res->body(), 0, 300)]);
                 return response()->json(['message' => 'The weekly recap is not available right now. Please try again later.'], 503);
             }
-            $text = trim((string) (\App\Support\AiConfig::text($res->json()) ?? ''));
+            $text = trim(\App\Support\StoryPrivacy::scrub((string) (\App\Support\AiConfig::text($res->json()) ?? ''), $childId));
             if ($text === '') {
                 return response()->json(['message' => 'There is not enough from this week for a recap yet.'], 422);
             }

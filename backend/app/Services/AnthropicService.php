@@ -63,6 +63,7 @@ final class AnthropicService
         }
 
         $prompt = $this->buildDigestPrompt($context);
+        $cid = (int) ($context['child_id'] ?? 0);
 
         \App\Support\AiFresh::as('daily_digest');   // fresh writing (AiFresh); the caller may already have named the agency
         $response = Http::timeout($this->timeoutSeconds)
@@ -94,7 +95,8 @@ final class AnthropicService
             throw new RuntimeException('AI digest returned empty response.');
         }
 
-        return trim($text);
+        // Never another child's name, whatever the model wrote (StoryPrivacy).
+        return trim(\App\Support\StoryPrivacy::scrub($text, $cid));
     }
 
     private function buildDigestPrompt(array $context): string
@@ -123,6 +125,9 @@ final class AnthropicService
         $eventBlock = empty($eventLines)
             ? '(no events logged today)'
             : implode("\n", $eventLines);
+        $cid = (int) ($context['child_id'] ?? 0);
+        $eventBlock = \App\Support\StoryPrivacy::scrub($eventBlock, $cid);
+        $privacy = $cid ? \App\Support\StoryPrivacy::rules($cid, $childName) : '';
 
         return <<<PROMPT
 You are writing a warm, friendly daily digest for a parent about their child's day at a childcare centre. Your audience is a busy parent who wants to feel connected to their child's day in 30 seconds of reading.
@@ -145,6 +150,7 @@ WRITE THE DIGEST FOLLOWING THESE RULES:
 7. Don't editorialize about whether the day was good/bad — just report what happened
 8. End with one sentence that gives the parent a starting point for conversation with their child
 
+{$privacy}
 OUTPUT ONLY THE DIGEST TEXT. No headers, no preamble, no "Dear parent". Just the digest.
 PROMPT;
     }
@@ -180,6 +186,7 @@ PROMPT;
                     ['role' => 'user', 'content' => $this->buildParentSummaryPrompt($context)],
                 ],
             ]);
+        $cid = (int) ($context['child_id'] ?? 0);
 
         if (!$response->successful()) {
             Log::error('Anthropic parent summary failed', [
@@ -194,13 +201,16 @@ PROMPT;
             throw new RuntimeException('AI parent summary returned empty response.');
         }
 
-        return trim($text);
+        return trim(\App\Support\StoryPrivacy::scrub($text, $cid));
     }
 
     private function buildParentSummaryPrompt(array $c): string
     {
         $name = $c['child_name'] ?? 'the child';
-        $facts = json_encode($c['facts'] ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $cid = (int) ($c['child_id'] ?? 0);
+        $facts = json_encode($cid ? \App\Support\StoryPrivacy::scrubAll($c['facts'] ?? [], $cid) : ($c['facts'] ?? []), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $privacy = $cid ? \App\Support\StoryPrivacy::rules($cid, $name) : '';
+        $team = $cid ? \App\Support\StoryPrivacy::team($cid) : 'the team';
 
         return <<<PROMPT
 You are an experienced, warm early-childhood educator writing the end-of-day note home
@@ -223,8 +233,9 @@ Rules:
   parents need the honest picture, not a sales pitch. Never invent anything that is not in
   the data. If there is very little data, keep it short rather than padding it out.
 - No medical advice, no diagnosis, no judgement of the parents.
-- End with one friendly closing line from the team at the centre.
+- End with one friendly closing line from {$team}.
 
+{$privacy}
 OUTPUT ONLY THE NOTE. No subject line, no headings, no sign-off block, no quotation marks.
 PROMPT;
     }
@@ -250,6 +261,7 @@ PROMPT;
                     ['role' => 'user', 'content' => $this->buildWeeklyPrompt($context)],
                 ],
             ]);
+        $cid = (int) ($context['child_id'] ?? 0);
         if (!$response->successful()) {
             Log::error('Anthropic weekly summary failed', ['status' => $response->status(), 'body' => $response->body()]);
             throw new RuntimeException('AI weekly summary failed: ' . $response->status());
@@ -258,7 +270,7 @@ PROMPT;
         if (empty(trim($text))) {
             throw new RuntimeException('AI weekly summary returned empty response.');
         }
-        return trim($text);
+        return trim(\App\Support\StoryPrivacy::scrub($text, $cid));
     }
 
     private function buildWeeklyPrompt(array $c): string
@@ -266,7 +278,10 @@ PROMPT;
         $name = $c['child_name'] ?? 'the child';
         $weekLabel = $c['week_label'] ?? 'this week';
         $wk = (int) ($c['week_of_year'] ?? 0);
-        $facts = json_encode($c['facts'] ?? [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $cid = (int) ($c['child_id'] ?? 0);
+        $facts = json_encode($cid ? \App\Support\StoryPrivacy::scrubAll($c['facts'] ?? [], $cid) : ($c['facts'] ?? []), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $privacy = $cid ? \App\Support\StoryPrivacy::rules($cid, $name) : '';
+        $team = $cid ? \App\Support\StoryPrivacy::team($cid) : 'the team';
         return <<<PROMPT
 You are a warm, experienced early-childhood educator writing a WEEKLY wrap-up note home to {$name}'s parents at a childcare centre, for {$weekLabel}.
 
@@ -285,8 +300,9 @@ Rules:
 - VARY YOUR LANGUAGE. This note goes out every week, so it must not read from a template. Do NOT reuse the same opening or closing sentence week to week. Vary sentence structure and vocabulary. Use variation seed {$wk} to pick a genuinely different opening line and a different closing line each week. Avoid clichés like "what a wonderful week".
 - Be specific and honest. If some days had little logged, or eating/sleep dipped, say so kindly and factually. Never invent anything not in the data. If the week is sparse, keep it shorter.
 - No medical advice, no diagnosis, no judgement of the parents.
-- End with one warm, non-repetitive closing line from the team.
+- End with one warm, non-repetitive closing line from {$team}.
 
+{$privacy}
 OUTPUT ONLY THE NOTE. No subject line, no headings, no sign-off block, no quotation marks.
 PROMPT;
     }
