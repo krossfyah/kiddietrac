@@ -385,7 +385,7 @@ final class PaymentReceipt
                 . $line('  Paid on', $paidAt, '10px');
             $totals = $line('Refund', '-' . number_format($amt, 2), '16px', true);
             $why = trim((string) ($refund['reason'] ?? ''));
-            $how = $line(! empty($refund['back']) ? 'Refunded to' : 'Refund by', ! empty($refund['back']) ? $f['method'] : 'Arranged by centre', '10px')
+            $how = $line(! empty($refund['back']) ? 'Refunded to' : 'Refund by', ! empty($refund['back']) ? $f['method'] : ((string) ($refund['via'] ?? '') ?: 'Arranged by centre'), '10px')
                 . ($why !== '' ? '<div style="font-size:10px;margin:2px 0;">Reason: ' . $e($why) . '</div>' : '')
                 . (! empty($refund['taken_off']) ? $line('Invoice', 'Reduced by ' . number_format($amt, 2), '10px') : '')
                 . $line('Account', $f['family'], '10px');

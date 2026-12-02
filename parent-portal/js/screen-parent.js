@@ -2726,7 +2726,7 @@
       wrap.appendChild(line(
         '↩',
         when(r.date) + ' · Refund' + (r.reason ? ' — ' + r.reason : ''),
-        [sent ? null : 'Approved — your centre will arrange the payment with you', r.owes_again === false ? 'Taken off this invoice' : null].filter(Boolean).join(' · ') || null,
+        [sent ? null : ({ interac: 'Approved — coming to you by Interac e-Transfer', cheque: 'Approved — coming to you by cheque', cash: 'Approved — your centre will give it to you in cash', bank_transfer: 'Approved — coming to you by bank transfer' }[r.method] || 'Approved — your centre will arrange the payment with you'), r.owes_again === false ? 'Taken off this invoice' : null].filter(Boolean).join(' · ') || null,
         '−' + money(r.amount),
         '#B45309',
         false

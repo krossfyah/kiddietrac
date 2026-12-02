@@ -37,6 +37,8 @@ final class RefundsController extends Controller
         return response()->json([
             'data' => $rows,
             'payment' => $payment,
+            // How it can be paid back: the original card when its processor is connected, and the agency's own methods.
+            'refund_methods' => \App\Support\RefundVia::options(\App\Support\ParentBilling::agencyOfFamily((int) $payment->family_id), $payment),
             'total_refunded' => $totalRefunded,
             'remaining_refundable' => $payment ? max(0, (float) $payment->amount - (float) $totalRefunded) : 0,
         ]);
@@ -131,6 +133,8 @@ final class RefundsController extends Controller
             /* What happens to the invoice (2026-12-02, asked on every refund): 'reopen' keeps it as billed, so the
                balance goes back up by the refund; 'reduce' takes the refund off it. Missing = reopen (older apps). */
             'balance' => 'nullable|in:reopen,reduce',
+            // How the money goes back (2026-12-02, RefundVia). Missing = as before: the card if it can, else recorded.
+            'refund_via' => 'nullable|in:original,interac,cheque,cash,bank_transfer,other',
             /* Required, on every route that reaches here. A refund is the one money
                movement with nobody on the other side confirming it, so it carries the
                deliberate act of somebody putting their name to it — not merely whoever
@@ -166,6 +170,12 @@ final class RefundsController extends Controller
 
         $stripeRefundId = null;
         $status = 'succeeded';
+        $via = $data['refund_via'] ?? null;
+        if ($via !== null) {
+            abort_unless(\App\Support\RefundVia::allowed(\App\Support\ParentBilling::agencyOfFamily((int) $payment->family_id), $payment, $via), 422,
+                'That way of paying the refund is not available for this payment. Choose another.');
+        }
+        $viaCard = $via === null || $via === 'original';   // only then does the money go back through the processor
 
         /* HELCIM FIRST, because the PROVIDER IS DECIDED BY THE PAYMENT, not by which key
            happens to be configured. (2026-09-21)
@@ -181,7 +191,7 @@ final class RefundsController extends Controller
            sitting on their statement next to a credit. Helcim rejects a reverse once the
            batch has closed, so we try it only for a same-day, full-value return and fall
            back to a refund - which is also the only thing that can be partial. */
-        if ($payment->method === 'helcim_card' && ! empty($payment->reference_number)) {
+        if ($viaCard && $payment->method === 'helcim_card' && ! empty($payment->reference_number)) {
             $agencyId = (int) DB::table('families as f')
                 ->join('centres as c', 'c.id', '=', 'f.centre_id')
                 ->where('f.id', $payment->family_id)->value('c.agency_id');
@@ -229,7 +239,7 @@ final class RefundsController extends Controller
                the reference belongs to. */
             $stripeRefundId = $ref;
             $status = 'succeeded';
-        } elseif (str_starts_with((string) $payment->stripe_payment_id, 'pi_')) {
+        } elseif ($viaCard && str_starts_with((string) $payment->stripe_payment_id, 'pi_')) {
             /* THE AGENCY'S STRIPE (2026-11-05, Stripe end-to-end): this used KiddieTrac's .env key, a placeholder, so every
                refund of a card / Apple Pay / Google Pay payment failed with "Invalid API Key provided: sk_live_". Family
                payments are taken on the centre's own Stripe (AgencyStripe), so the money comes back out of it. */
@@ -276,9 +286,9 @@ final class RefundsController extends Controller
             'stripe_refund_id' => $stripeRefundId,
             /* Which provider actually returned the money - 'stripe' on a Helcim refund
                would send anyone reconciling it to the wrong dashboard. */
-            'refund_method' => $payment->method === 'helcim_card'
-                ? 'helcim'
-                : ($stripeRefundId ? 'stripe' : 'manual'),
+            'refund_method' => $stripeRefundId !== null
+                ? ($payment->method === 'helcim_card' ? 'helcim' : 'stripe')
+                : ($via !== null && $via !== 'original' ? $via : 'manual'),   // how the centre pays it (RefundVia)
             'status' => $status,
             'initiated_by_id' => $request->user()->id,
             'reopens_balance' => ($data['balance'] ?? 'reopen') === 'reduce' ? 0 : 1,
@@ -407,7 +417,7 @@ final class RefundsController extends Controller
             : 'Refund approved: $' . number_format((float) $data['amount'], 2);
         $tail = $moneyReturned
             ? 'It should reach your account in a few days.'
-            : 'Your centre will arrange the payment with you.';
+            : (\App\Support\RefundVia::words($via) ? 'Your centre will send it to you ' . \App\Support\RefundVia::words($via) . '.' : 'Your centre will arrange the payment with you.');
         $reasonText = trim(($data['reason'] ?? '') . (($data['notes'] ?? '') !== '' ? ' — ' . $data['notes'] : ''));
 
         $gids = DB::table('guardians')->where('family_id', $payment->family_id)->pluck('user_id');
@@ -464,6 +474,76 @@ final class RefundsController extends Controller
      * primaryRole() has already flipped four guardian checks at once on this platform,
      * and a role check that fails open on a refund endpoint hands the till to everybody.
      */
+    /**
+     * GET /refunds/history - every refund issued in the centres this person runs, newest first (2026-12-02, Anthony:
+     * "there should be a history table as a subtab to show what refunds were issued"). One page at a time (100 max),
+     * searchable by family, invoice or refund number. Times in the agency's timezone.
+     */
+    public function history(Request $request): JsonResponse
+    {
+        $this->assertMayRefund($request);
+        $agencyId = $this->resolveAgencyId($request);
+        $centreIds = $this->visibleCentreIds($request) ?: [0];
+        $per = max(10, min(100, (int) $request->query('per', 50)));
+        $page = max(1, (int) $request->query('page', 1));
+        $q = trim((string) $request->query('q', ''));
+
+        $base = DB::table('payment_refunds as r')
+            ->join('payments as p', 'p.id', '=', 'r.payment_id')
+            ->join('families as f', 'f.id', '=', 'p.family_id')
+            ->leftJoin('invoices as i', 'i.id', '=', 'p.invoice_id')
+            ->leftJoin('external_invoices as e', 'e.id', '=', 'p.external_invoice_id')
+            ->whereIn('f.centre_id', $centreIds);
+        if ($q !== '') {
+            $rf = preg_match('/^RF-?0*(\d+)$/i', $q, $mm) ? (int) $mm[1] : null;
+            $base->where(function ($w) use ($q, $rf) {
+                $w->where('f.family_name', 'like', '%' . $q . '%')
+                    ->orWhere('i.invoice_number', 'like', '%' . $q . '%')
+                    ->orWhere('e.number', 'like', '%' . $q . '%');
+                if ($rf) $w->orWhere('r.id', $rf);
+            });
+        }
+        $total = (clone $base)->count();
+        $sum = round((float) (clone $base)->whereIn('r.status', ['succeeded', 'pending', 'manual'])->sum('r.amount'), 2);
+        $rows = $base->orderByDesc('r.created_at')->orderByDesc('r.id')->forPage($page, $per)
+            ->get(['r.id', 'r.amount', 'r.reason', 'r.notes', 'r.refund_method', 'r.status', 'r.reopens_balance', 'r.refunded_at',
+                'r.created_at', 'r.approver_signed_name', 'p.family_id', 'p.id as payment_id', 'f.family_name',
+                'i.invoice_number', 'e.number as ext_number']);
+        $tz = \App\Support\AgencyTime::tz($agencyId);
+        $refs = \App\Support\RefCode::families($rows->pluck('family_id')->map(fn ($v) => (int) $v)->unique()->values()->all());
+        $out = [];
+        foreach ($rows as $r) {
+            $at = \Illuminate\Support\Carbon::parse($r->refunded_at ?: $r->created_at)->tz($tz);
+            $out[] = [
+                'id' => (int) $r->id,
+                'number' => 'RF-' . str_pad((string) $r->id, 6, '0', STR_PAD_LEFT),
+                'date' => $at->format('M j, Y'), 'time' => $at->format('g:i a'), 'sort' => $at->toIso8601String(),
+                'family' => (string) $r->family_name, 'family_ref' => $refs[(int) $r->family_id] ?? null,
+                'invoice' => (string) ($r->invoice_number ?: $r->ext_number ?: ''),
+                'amount' => round((float) $r->amount, 2),
+                'via' => \App\Support\RefundVia::describe($r->refund_method),
+                'invoice_after' => (int) ($r->reopens_balance ?? 1) ? 'Kept as billed' : 'Taken off the invoice',
+                'reason' => trim(\App\Support\RefundVia::reasonLabel($r->reason) . (trim((string) $r->notes) !== '' ? ' — ' . trim((string) $r->notes) : ''), ' —'),
+                'approved_by' => (string) ($r->approver_signed_name ?? ''),
+                'status' => (string) $r->status,
+            ];
+        }
+        return response()->json(['refunds' => $out, 'total' => $total, 'page' => $page, 'per' => $per, 'sum' => $sum]);
+    }
+
+    /** GET /refunds/{id}/receipt - the refund receipt PDF (the one the email attaches). */
+    public function receipt(Request $request, int $id)
+    {
+        $this->assertMayRefund($request);
+        $fid = (int) DB::table('payment_refunds as r')->join('payments as p', 'p.id', '=', 'r.payment_id')->where('r.id', $id)->value('p.family_id');
+        abort_unless($fid, 404, 'Not found');
+        $this->assertAccess($request, $fid);
+        $doc = \App\Support\PaidMail::refundReceipt($id);
+        abort_unless($doc, 422, 'The refund receipt could not be made just now. Please try again.');
+        return response($doc['pdf'], 200, ['Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="' . $doc['name'] . '"', 'Cache-Control' => 'no-store']);
+    }
+
     private function assertMayRefund(Request $request): void
     {
         $u = $request->user();
@@ -562,6 +642,13 @@ final class RefundsController extends Controller
                 (string) ($i->number ?: ('#' . $i->id)), $i, $rec);
         }
 
+        // How each can be paid back (RefundVia): an integrated invoice's money only ever goes back the agency's ways.
+        $rvAgency = \App\Support\ParentBilling::agencyOfFamily((int) $famIds[0]);
+        foreach ($out as &$card) {
+            $pid = $card['receipts'][0]['payment_id'] ?? null;
+            $card['refund_methods'] = \App\Support\RefundVia::options($rvAgency, $pid ? DB::table('payments')->where('id', $pid)->first() : null);
+        }
+        unset($card);
         usort($out, fn ($a, $b) => strcmp((string) $b['due_at'], (string) $a['due_at']));
 
         return response()->json(['invoices' => array_values(array_filter(
@@ -687,7 +774,9 @@ final class RefundsController extends Controller
         /* Nothing refundable is still a MATCH, and says why — "that invoice has no money
            on it" is a useful answer, whereas "not found" for a number the person is
            reading off a page is not. */
+        $rvAgency = $this->resolveAgencyId($request);
         foreach ($out as &$m) {
+            $m['refund_methods'] = \App\Support\RefundVia::options($rvAgency, ! empty($m['payment_id']) ? DB::table('payments')->where('id', $m['payment_id'])->first() : null);
             $m['reason'] = $m['refundable'] > 0.005 ? null
                 : (($m['amount'] ?? 0) > 0.005
                     ? 'Everything received against this invoice has already been refunded.'

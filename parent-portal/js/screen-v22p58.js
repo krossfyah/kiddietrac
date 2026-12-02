@@ -350,9 +350,14 @@
     main.innerHTML = `<div style="padding:24px;max-width:1800px;margin:0 auto;">
       <div class="kt-page-hero">
         <h2>↩ Refunds</h2>
-        <p>Process partial or full refunds against any payment. Card payments taken through Stripe or Helcim are refunded to the card automatically; manual ones are recorded for audit.</p>
+        <p>Refund all or part of a payment. Choose how each refund is paid: back to the card automatically, or one of your own ways (e-Transfer, cheque, cash). Every refund is listed under History.</p>
       </div>
-      <div class="kt-card">
+      <div class="rf-tabs kt-subtabs" role="tablist" style="margin:0 0 12px;">
+        <button type="button" role="tab" data-tab="issue" aria-selected="true">↩ Issue a refund</button>
+        <button type="button" role="tab" data-tab="history" aria-selected="false">🗂 History</button>
+      </div>
+      <div id="rf-pane-history" hidden></div>
+      <div class="kt-card" id="rf-pane-issue">
         <label style="font-size:13px;font-weight:600;">Choose the payment to refund</label>
         <select id="rf-picker" style="width:100%;padding:11px;border:1px solid #E2E8F0;border-radius:8px;margin-top:6px;">
           <option value="">Finding payments with money on them…</option>
@@ -368,6 +373,72 @@
         <div id="rf-detail" style="margin-top:20px;"></div>
       </div>
     </div>`;
+    /* HISTORY (2026-12-02, Anthony: "there should be a history table as a subtab to show what refunds were issued").
+       Every refund in the centres this person runs, newest first, a page at a time; each row's refund receipt. */
+    const hist = { page: 1, q: '' };
+    const paneIssue = main.querySelector('#rf-pane-issue'), paneHist = main.querySelector('#rf-pane-history');
+    main.querySelectorAll('.rf-tabs [data-tab]').forEach((b) => b.addEventListener('click', () => {
+      const t = b.getAttribute('data-tab');
+      main.querySelectorAll('.rf-tabs [data-tab]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+      paneIssue.hidden = t !== 'issue'; paneHist.hidden = t !== 'history';
+      if (t === 'history') loadHistory();
+    }));
+    async function loadHistory() {
+      if (!paneHist.querySelector('#rfh-q')) {
+        paneHist.innerHTML = `<div class="kt-card">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">
+            <input id="rfh-q" type="search" placeholder="Search family, invoice or RF number" style="flex:1 1 260px;max-width:360px;padding:8px 10px;border:1px solid #E2E8F0;border-radius:8px;">
+            <span id="rfh-sum" style="font-size:12.5px;color:#64748B;margin-left:auto;"></span>
+          </div>
+          <div id="rfh-body" style="color:#64748B;font-size:13px;">Loading refunds…</div>
+          <div id="rfh-pager" style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:10px;font-size:12.5px;color:#64748B;"></div>
+        </div>`;
+        let tm = null;
+        paneHist.querySelector('#rfh-q').addEventListener('input', (ev) => {
+          clearTimeout(tm); tm = setTimeout(() => { hist.q = ev.target.value.trim(); hist.page = 1; loadHistory(); }, 300);
+        });
+      }
+      const body = paneHist.querySelector('#rfh-body'), pager = paneHist.querySelector('#rfh-pager'), sumEl = paneHist.querySelector('#rfh-sum');
+      let res;
+      try {
+        res = await Api.get('/refunds/history?page=' + hist.page + '&per=50' + (hist.q ? '&q=' + encodeURIComponent(hist.q) : ''));
+      } catch (e) {
+        body.innerHTML = `<div style="color:#991B1B;">${esc((e && e.message) || 'The refund history could not be loaded.')}</div>`; return;
+      }
+      const rows = res.refunds || [];
+      sumEl.textContent = res.total ? (res.total + ' refund' + (res.total === 1 ? '' : 's') + ' · ' + fmtMoney(res.sum) + ' in total') : '';
+      if (!rows.length) {
+        body.innerHTML = `<div style="padding:22px;text-align:center;">${hist.q ? 'No refunds match that search.' : 'No refunds have been issued yet.'}</div>`;
+        pager.innerHTML = ''; return;
+      }
+      const pill = (s) => `<span class="kt-pill ${s === 'succeeded' ? 'kt-pill-success' : s === 'failed' ? 'kt-pill-danger' : 'kt-pill-warning'}">${esc(s === 'succeeded' ? 'Refunded' : s === 'pending' ? 'On its way' : s === 'manual' ? 'Approved' : s)}</span>`;
+      body.innerHTML = `<div style="overflow-x:auto;"><table class="kt-table" data-kt-server-paged="1" style="width:100%;font-size:13px;">
+        <thead><tr><th>Date</th><th>Refund</th><th>Family</th><th>Invoice</th><th style="text-align:right;">Amount</th><th>Paid back</th><th>Invoice after</th><th>Reason</th><th>Approved by</th><th>Status</th><th></th></tr></thead>
+        <tbody>${rows.map((h) => `<tr>
+          <td style="white-space:nowrap;">${esc(h.date)}<div style="font-size:11.5px;color:#94A3B8;">${esc(h.time)}</div></td>
+          <td style="white-space:nowrap;">${esc(h.number)}</td>
+          <td>${esc(h.family)}${h.family_ref ? `<div style="font-size:11.5px;color:#94A3B8;">${esc(h.family_ref)}</div>` : ''}</td>
+          <td style="white-space:nowrap;">${esc(h.invoice || '—')}</td>
+          <td style="text-align:right;font-weight:700;white-space:nowrap;">${fmtMoney(h.amount)}</td>
+          <td>${esc(h.via)}</td>
+          <td>${esc(h.invoice_after)}</td>
+          <td style="max-width:260px;">${esc(h.reason || '—')}</td>
+          <td>${esc(h.approved_by || '—')}</td>
+          <td>${pill(h.status)}</td>
+          <td style="text-align:center;white-space:nowrap;"><button type="button" class="rfh-receipt" data-id="${h.id}" data-no="${esc(h.number)}" title="Download the refund receipt">🧾 Refund receipt</button></td>
+        </tr>`).join('')}</tbody></table></div>`;
+      body.querySelectorAll('.rfh-receipt').forEach((b) => b.addEventListener('click', () => {
+        downloadAuthed('/refunds/' + b.getAttribute('data-id') + '/receipt', 'Refund receipt ' + b.getAttribute('data-no') + '.pdf');
+      }));
+      // The portal's one pager (KT.pagerBar), so the table filter knows the screen pages it.
+      const pages = Math.max(1, Math.ceil(res.total / res.per));
+      pager.innerHTML = '';
+      if (pages > 1 && window.KT && KT.pagerBar) {
+        pager.classList.add('kt-pager-bar');
+        KT.pagerBar(pager, hist.page, pages, (p) => { hist.page = p; loadHistory(); });
+      }
+    }
+
     // v22p98: populate a picker of recent payments so no raw Payment ID is needed.
     (async () => {
       const sel = document.getElementById('rf-picker');
@@ -449,6 +520,7 @@
       loadInvoice({
         kind: 'external', id: m.id, reference: m.number, amount: m.amount,
         refunded: m.refunded, refundable: m.refundable, method: m.method,
+        refund_methods: m.refund_methods,   // how it can be paid back (RefundVia)
       });
     }
     async function loadPayment(pid) {
@@ -481,6 +553,11 @@
         </select>
         <label style="font-size:13px;font-weight:600;margin-top:10px;display:block;">Notes</label>
         <textarea id="rf-notes" rows="3" style="width:100%;padding:9px;border:1px solid #E2E8F0;border-radius:8px;font-family:inherit;"></textarea>
+        <label style="font-size:13px;font-weight:600;margin-top:10px;display:block;">How the refund is paid</label>
+        <select id="rf-via" style="width:100%;padding:9px;border:1px solid #E2E8F0;border-radius:8px;">
+          ${(r.refund_methods || []).length === 1 ? '' : '<option value="">Choose…</option>'}
+          ${(r.refund_methods || []).map(m => `<option value="${esc(m.value)}">${esc(m.label)}</option>`).join('')}
+        </select>
         <label style="font-size:13px;font-weight:600;margin-top:10px;display:block;">The invoice after this refund</label>
         <select id="rf-bal" style="width:100%;padding:9px;border:1px solid #E2E8F0;border-radius:8px;">
           <option value="">Choose…</option>
@@ -519,13 +596,15 @@
         if (!_rfPad || _rfPad.isEmpty()) return _say('Please sign in the box to approve this refund.');
         const _bal = document.getElementById('rf-bal').value;
         if (!_bal) return _say('Choose what happens to the invoice after this refund.');
+        const _via = document.getElementById('rf-via').value;
+        if (!_via) return _say('Choose how the refund is paid.');
         try {
           const out = await Api.post('/refunds', {
             payment_id: pid, amount: amt,
             reason: document.getElementById('rf-reason').value,
             notes: document.getElementById('rf-notes').value,
             signature: _rfPad.toDataURL(),
-            signed_name: _name, balance: _bal,
+            signed_name: _name, balance: _bal, refund_via: _via,
           });
           var _done = `<div style="background:#DCFCE7;color:#166534;padding:14px;border-radius:8px;">✓ Refund ${out.status} (${out.stripe_refund_id || 'manual'})</div>`;
           /* A manual refund has moved no money — the invoice is reversed and the family
@@ -605,6 +684,11 @@
       </select>
       <label style="font-size:13px;font-weight:600;margin-top:10px;display:block;">Notes</label>
       <textarea id="rfi-notes" rows="3" style="width:100%;padding:9px;border:1px solid #E2E8F0;border-radius:8px;font-family:inherit;"></textarea>
+      <label style="font-size:13px;font-weight:600;margin-top:10px;display:block;">How the refund is paid</label>
+        <select id="rfi-via" style="width:100%;padding:9px;border:1px solid #E2E8F0;border-radius:8px;">
+          ${(entry.refund_methods || []).length === 1 ? '' : '<option value="">Choose…</option>'}
+          ${(entry.refund_methods || []).map(m => `<option value="${esc(m.value)}">${esc(m.label)}</option>`).join('')}
+        </select>
       <label style="font-size:13px;font-weight:600;margin-top:10px;display:block;">The invoice after this refund</label>
         <select id="rfi-bal" style="width:100%;padding:9px;border:1px solid #E2E8F0;border-radius:8px;">
           <option value="">Choose…</option>
@@ -641,6 +725,8 @@
       if (!pad || pad.isEmpty()) return fail('Please sign in the box to approve this refund.');
       const bal = document.getElementById('rfi-bal').value;
       if (!bal) return fail('Choose what happens to the invoice after this refund.');
+      const via = document.getElementById('rfi-via').value;
+      if (!via) return fail('Choose how the refund is paid.');
 
       go.disabled = true; go.textContent = 'Approving…';
       try {
@@ -648,7 +734,7 @@
           kind: 'external', invoice_id: entry.id, amount: Number(amt.toFixed(2)),
           reason: document.getElementById('rfi-reason').value,
           notes: document.getElementById('rfi-notes').value,
-          signature: pad.toDataURL(), signed_name: name, balance: bal,
+          signature: pad.toDataURL(), signed_name: name, balance: bal, refund_via: via,
         });
         out.innerHTML = `<div style="background:#DCFCE7;color:#166534;padding:14px;border-radius:8px;">✓ Refund ${esc(res.status)} — ${fmtMoney(amt)} recorded against ${esc(entry.reference || ('#' + entry.id))}.${res.status === 'manual' ? ' No money has been sent yet; arrange the payment as usual.' : ''}</div>`;
         go.textContent = 'Refund recorded';

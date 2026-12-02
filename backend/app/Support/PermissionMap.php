@@ -583,6 +583,8 @@ final class PermissionMap
         'GET api/v1/xero/connect' => 'integrations.manage',
         'GET api/v1/xero/options' => 'integrations.manage',
         'GET api/v1/xero/log' => 'integrations.manage',
+        'GET api/v1/refunds/history' => 'invoices.view',
+        'GET api/v1/refunds/{id}/receipt' => 'invoices.view',
         'GET api/v1/refunds/lookup' => 'invoices.view',
         'GET api/v1/refunds/payment/{paymentId}' => 'invoices.view',
         'GET api/v1/refunds/recent-payments' => 'invoices.view',

@@ -185,7 +185,7 @@ final class PaidMail
             $reopen = ! $rr || (int) ($rr->reopens_balance ?? 1) === 1;   // taken off the invoice, or the invoice stays as billed
             $rwhen = \Illuminate\Support\Carbon::parse($rr->refunded_at ?? $rr->created_at ?? now())->tz(AgencyTime::tz($aid))->format('j F Y');
             $attach = [];
-            $rp = PaymentReceipt::refundPdf($paymentId, ['amount' => $amount, 'no' => $rno, 'when' => $rwhen, 'reason' => $reason, 'back' => $back, 'taken_off' => ! $reopen]);
+            $rp = PaymentReceipt::refundPdf($paymentId, ['amount' => $amount, 'no' => $rno, 'when' => $rwhen, 'reason' => $reason, 'back' => $back, 'taken_off' => ! $reopen, 'via' => RefundVia::label($rr->refund_method ?? null)]);
             if ($rp) $attach[] = ['data' => $rp, 'name' => 'Refund receipt ' . $rno . '.pdf'];
             $gid = ($native && $p->payer_guardian_id && BillingSplit::shareFor($inv, (int) $p->payer_guardian_id)) ? (int) $p->payer_guardian_id : null;
             $ip = self::invoicePdf($inv, $native ? 'native' : 'external', $gid);
@@ -195,8 +195,10 @@ final class PaidMail
             $lead = $back
                 ? 'We have refunded <strong>' . e($money) . '</strong> to your ' . e($method)
                     . '. Banks usually take 5 to 10 business days to show it on your statement.'
-                : 'A refund of <strong>' . e($money) . '</strong> has been approved. <strong>' . e($f['agency']) . '</strong> will arrange the payment with you.';
+                : 'A refund of <strong>' . e($money) . '</strong> has been approved. <strong>' . e($f['agency']) . '</strong> will '
+                    . (RefundVia::words($rr->refund_method ?? null) ? 'send it to you ' . e(RefundVia::words($rr->refund_method)) . '.' : 'arrange the payment with you.');
             $rows = [['Refund', e($money) . ' &middot; ' . e($rwhen)], ['Refund receipt', e($rno)]];
+            if (! $back && RefundVia::label($rr->refund_method ?? null)) $rows[] = ['Paid back by', e(RefundVia::label($rr->refund_method))];
             if ($number !== '') $rows[] = ['Invoice refunded', '<strong>' . e($number) . '</strong>'];
             $rows[] = ['Original payment', e((string) $f['amount']) . ' &middot; ' . e((string) $f['when']) . ' &middot; ' . e((string) $f['method'])];
             $rows[] = ['Original receipt', e((string) $f['receipt_no'])];
@@ -242,6 +244,25 @@ final class PaidMail
             Log::warning('refund email failed', ['payment' => $paymentId, 'msg' => $e->getMessage()]);
         }
         return $sent;
+    }
+
+    /**
+     * The refund receipt for one payment_refunds row (History tab, 2026-12-02): the same document the refund email
+     * attaches. @return array{pdf:string,name:string}|null
+     */
+    public static function refundReceipt(int $refundId): ?array
+    {
+        $rr = DB::table('payment_refunds')->where('id', $refundId)->first();
+        if (! $rr) return null;
+        $f = PaymentReceipt::facts((int) $rr->payment_id);
+        if (! $f) return null;
+        $rno = 'RF-' . str_pad((string) $rr->id, 6, '0', STR_PAD_LEFT);
+        $when = \Illuminate\Support\Carbon::parse($rr->refunded_at ?? $rr->created_at)->tz(AgencyTime::tz((int) $f['agency_id']))->format('j F Y');
+        $reason = trim(RefundVia::reasonLabel($rr->reason) . (trim((string) $rr->notes) !== '' ? ' — ' . trim((string) $rr->notes) : ''), ' —');
+        $pdf = PaymentReceipt::refundPdf((int) $rr->payment_id, ['amount' => (float) $rr->amount, 'no' => $rno, 'when' => $when,
+            'reason' => $reason !== '' ? $reason : null, 'back' => in_array((string) $rr->status, ['succeeded', 'pending'], true),
+            'taken_off' => ! (int) ($rr->reopens_balance ?? 1), 'via' => RefundVia::label($rr->refund_method)]);
+        return $pdf ? ['pdf' => $pdf, 'name' => 'Refund receipt ' . $rno . '.pdf'] : null;
     }
 
     /**

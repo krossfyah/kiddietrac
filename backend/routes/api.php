@@ -4005,6 +4005,9 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
         Route::get ('/refunds/refundable',           [\App\Http\Controllers\Api\RefundsController::class, 'refundableInvoices']);
         Route::get ('/refunds/lookup',               [\App\Http\Controllers\Api\RefundsController::class, 'lookupInvoice']);
         Route::post('/refunds/invoice',              [\App\Http\Controllers\Api\RefundsController::class, 'createForInvoice']);
+        // History sub-tab (2026-12-02): every refund issued, and each one's refund receipt.
+        Route::get ('/refunds/history',              [\App\Http\Controllers\Api\RefundsController::class, 'history']);
+        Route::get ('/refunds/{id}/receipt',         [\App\Http\Controllers\Api\RefundsController::class, 'receipt'])->whereNumber('id');
     });
     // Ledger
     Route::get('/parent/ledger',                    [\App\Http\Controllers\Api\LedgerController::class, 'myLedger']);
