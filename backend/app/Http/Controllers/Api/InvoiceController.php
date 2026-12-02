@@ -305,6 +305,13 @@ final class InvoiceController extends Controller
                 && \App\Support\ParentBilling::isUpcoming($e->due_at, $horizon));
             $eIds = $ext->pluck('id')->all();
             $ktPays = $eIds ? DB::table('payments')->whereIn('external_invoice_id', $eIds)->where('status', 'succeeded')->get() : collect();
+            /* REFUNDS ON iLEARN INVOICES (2026-12-02, Anthony: "does the refund show up in the parent app and their view as
+               well in the portal?"). They did not: only KiddieTrac invoices' refunds reached this statement. The refund
+               lives in payment_refunds (the sync overwrites the invoice's own figures - RefundsController), so it is read
+               from there, the same line and arithmetic as a KiddieTrac invoice's refund. */
+            $extRefs = $eIds ? DB::table('payment_refunds as r')->join('payments as p', 'p.id', '=', 'r.payment_id')
+                ->whereIn('p.external_invoice_id', $eIds)->whereIn('r.status', ['succeeded', 'pending', 'manual'])
+                ->get(['p.external_invoice_id', 'r.amount', 'r.refunded_at', 'r.created_at', 'r.reason']) : collect();
             foreach ($ext as $e) {
                 $num = $e->number ?: ('INV-' . $e->id);
                 $entries[] = ['date' => $chargeOn($e->issued_at, $e->due_at, $e->created_at), 'kind' => 'charge', 'ref' => $num, 'inv_kind' => 'ext', 'inv_id' => (int) $e->id, 'inv_balance' => round((float) $e->balance_due, 2),
@@ -325,6 +332,11 @@ final class InvoiceController extends Controller
                     $entries[] = ['date' => $dt, 'kind' => 'payment', 'ref' => $num, 'inv_kind' => 'ext', 'inv_id' => (int) $e->id, 'inv_balance' => round((float) $e->balance_due, 2), 'title' => 'Payment — thank you',
                         'detail' => trim(($methodLabel($m) ?: 'Payment received') . ($ref ? ' · ref ' . $ref : '')), 'charge' => 0.0, 'credit' => round($amt, 2)];
                     $last = max((string) $last, (string) $dt) ?: $last;
+                }
+                foreach ($extRefs->where('external_invoice_id', $e->id) as $r) {
+                    $entries[] = ['date' => $d10($r->refunded_at ?: $r->created_at), 'kind' => 'refund', 'ref' => $num, 'inv_kind' => 'ext', 'inv_id' => (int) $e->id,
+                        'inv_balance' => round((float) $e->balance_due, 2), 'title' => 'Refund to you',
+                        'detail' => $r->reason ? mb_substr((string) $r->reason, 0, 80) : null, 'charge' => round((float) $r->amount, 2), 'credit' => 0.0];
                 }
                 $invoices[] = ['due' => $d10($e->due_at), 'total' => (float) $e->total, 'balance' => (float) $e->balance_due, 'paid_on' => $last, 'status' => strtolower((string) $e->status)];
             }
@@ -3013,11 +3025,35 @@ final class InvoiceController extends Controller
     private function withPaymentHistory(array $formatted): array
     {
         $ids = [];
+        $extIds = [];
         foreach ($formatted as $row) {
-            // External rows carry an 'ext-123' id and have no ledger here.
+            // External rows carry an 'ext-123' id: their payments live in iLearn, but a refund given here is ours.
             if (isset($row['id']) && is_numeric($row['id'])) {
                 $ids[] = (int) $row['id'];
+            } elseif (isset($row['id']) && preg_match('/^ext-(\d+)$/', (string) $row['id'], $m)) {
+                $extIds[] = (int) $m[1];
             }
+        }
+        if ($extIds) {
+            /* Refunds on iLearn invoices (2026-12-02): shown on the parent's invoice card like a KiddieTrac invoice's,
+               and an invoice handed back in full reads "Refunded" rather than iLearn's "Paid". */
+            $er = [];
+            foreach (DB::table('payment_refunds as r')->join('payments as p', 'p.id', '=', 'r.payment_id')
+                ->whereIn('p.external_invoice_id', $extIds)->orderBy('r.refunded_at')
+                ->get(['r.id', 'p.external_invoice_id', 'r.amount', 'r.refund_method', 'r.status', 'r.reason', 'r.refunded_at']) as $r) {
+                $er['ext-' . $r->external_invoice_id][] = ['id' => (int) $r->id, 'date' => $r->refunded_at, 'amount' => (float) $r->amount,
+                    'method' => $r->refund_method, 'status' => $r->status, 'reason' => $r->reason];
+            }
+            foreach ($formatted as &$row) {
+                $k = (string) ($row['id'] ?? '');
+                if (! isset($er[$k])) continue;
+                $row['refunds'] = $er[$k];
+                $back = 0.0;
+                foreach ($er[$k] as $x) if (in_array($x['status'], ['succeeded', 'pending', 'manual'], true)) $back += $x['amount'];
+                $row['amount_refunded'] = round($back, 2);
+                if ($back > 0.005 && (float) ($row['balance_due'] ?? 0) <= 0.005 && $back >= (float) ($row['total'] ?? 0) - 0.005) $row['status_label'] = 'Refunded';
+            }
+            unset($row);
         }
         if (! $ids) {
             return $formatted;
