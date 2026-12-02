@@ -1921,16 +1921,41 @@
     var byId = {}; products.forEach(function (p) { byId[String(p.id)] = p; });
     var ov = el('div', { style: 'position:fixed;inset:0;z-index:10000;background:rgba(13,27,42,.55);display:flex;align-items:flex-start;justify-content:center;padding:30px 16px;overflow:auto', onclick: function (ev) { if (ev.target === ov) ov.remove(); } });
     // A line from a discount plan remembers its rule, so a percentage follows the other lines.
-    function discRule(productId) { var p = byId[String(productId)]; return p && p.kind === 'discount' ? { type: p.discount_type, value: Number(p.price || 0), applies: p.applies_to || 'all' } : null; }
+    function discRule(productId) { var p = byId[String(productId)]; return p && p.kind === 'discount' ? { type: p.discount_type, value: Number(p.price || 0), applies: p.applies_to || 'all', targets: [] } : null; }
     /* EDITABLE RATE (2026-11-10, Anthony: "if I select the 10% discount, I can edit this during the proposal edit screen").
        The catalogue discount is the starting rate; the line keeps its own (sales_quote_items.discount_type/value). A line
        saved before this follows the catalogue, as it always did. */
+    /* WHAT IT COMES OFF (2026-12-02, Anthony: "the 10% discount ... should not apply on the onetime fee and only on the
+       monthly fee's (or can choose to apply to one-time or monthly (on which of the monthly's)"). Each discount line keeps
+       its own scope: recurring (monthly / yearly fees), one-time, all, or the lines ticked (targets). Same rule as the
+       server (App\Support\QuoteDiscounts), which recomputes the amount on save. */
+    var SCOPES = ['all', 'recurring', 'one-time', 'lines'];
     function lineRule(i) {
       var r = discRule(i.product_id);
-      if (!i.discount_type) return r;
-      return { type: i.discount_type, value: Number(i.discount_value || 0), applies: r ? r.applies : 'all' };
+      if (!r && !i.discount_type) return null;
+      var ap = SCOPES.indexOf(i.discount_applies) >= 0 ? i.discount_applies : (r ? r.applies : 'all');
+      if (SCOPES.indexOf(ap) < 0) ap = 'all';
+      var base = i.discount_type ? { type: i.discount_type, value: Number(i.discount_value || 0) } : { type: r.type, value: r.value };
+      return { type: base.type, value: base.value, applies: ap, targets: [], _lines: i.discount_lines || [] };
     }
     var items = quote && quote.items ? quote.items.map(function (i) { return { description: i.description, qty: i.qty, unit_price: i.unit_price, product_id: i.product_id, _disc: lineRule(i) }; }) : [];
+    (function () {   // saved line positions -> the lines themselves, so moving lines keeps what a discount covers
+      var byPos = {};
+      (quote && quote.items || []).forEach(function (qi, k) { byPos[qi.sort != null ? qi.sort : k] = items[k]; });
+      items.forEach(function (it) {
+        if (!it._disc) return;
+        it._disc.targets = (it._disc._lines || []).map(function (n) { return byPos[n]; }).filter(function (o) { return o && o !== it && !o._disc; });
+        delete it._disc._lines;
+      });
+    })();
+    function covers(r, o) {
+      if (!r || o._disc) return false;
+      var once = unitOf(o) === 'one-time';
+      if (r.applies === 'recurring') return !once;
+      if (r.applies === 'one-time') return once;
+      if (r.applies === 'lines') return (r.targets || []).indexOf(o) >= 0;
+      return true;
+    }
     var box = el('div', { class: 'kt-qb', 'data-kt-nofit': '1', 'data-kt-nopack': '1', 'data-kt-nogrid': '1', style: 'background:#fff;border-radius:16px;max-width:820px;width:100%;padding:24px 26px;box-sizing:border-box' });
     if (!document.getElementById('kt-qb-css')) {
       var qbCss = document.createElement('style'); qbCss.id = 'kt-qb-css';
@@ -1973,10 +1998,8 @@
       var r = it._disc; if (!r) return 0;
       var base = 0;
       items.forEach(function (o) {
-        if (o === it || o._disc) return;
-        var u = unitOf(o);
-        var ok = r.applies === 'all' || (r.applies === 'recurring' && (u === 'month' || u === 'year')) || (r.applies === 'one-time' && u === 'one-time');
-        if (ok) base += Number(o.qty || 0) * Number(o.unit_price || 0);
+        if (o === it || !covers(r, o)) return;
+        base += Number(o.qty || 0) * Number(o.unit_price || 0);
       });
       var off = r.type === 'percent' ? base * r.value / 100 : r.value;
       return Math.round(Math.min(Math.max(off, 0), Math.max(base, 0)) * 100) / 100;
@@ -1990,15 +2013,20 @@
       var s = 0; items.forEach(function (i) { s += (Number(i.qty || 0) * Number(i.unit_price || 0)); });
       // One-time fees apart from the subscription (2026-10-27): a one-time catalogue item, or a
       // discount line that applies to one-time items. The proposal discount is off the subscription.
-      var isOnceLine = function (i) { return i._disc ? i._disc.applies === 'one-time' : unitOf(i) === 'one-time'; };
-      var onceSum = 0, hasOnce = false, recBase = 0, discAll = 0;
+      var onceSum = 0, hasOnce = false;
       items.forEach(function (i) {
         var amt = Number(i.qty || 0) * Number(i.unit_price || 0);
-        if (i._disc && i._disc.applies !== 'one-time' && i._disc.applies !== 'recurring') { discAll += amt; return; }   // shared below
-        if (isOnceLine(i)) { if (!i._disc) hasOnce = hasOnce || amt !== 0; onceSum += amt; } else { recBase += amt; }
+        if (i._disc) {
+          // A discount comes off the monthly and one-time totals in proportion to what it covers.
+          if (i._disc.applies === 'one-time') { onceSum += amt; return; }
+          var rb = 0, ob = 0;
+          items.forEach(function (o) { if (!covers(i._disc, o)) return; var v = Number(o.qty || 0) * Number(o.unit_price || 0); if (unitOf(o) === 'one-time') ob += v; else rb += v; });
+          var pos = Math.max(0, rb) + Math.max(0, ob);
+          if (pos > 0) onceSum += Math.round(amt * Math.max(0, ob) / pos * 100) / 100;
+          return;
+        }
+        if (unitOf(i) === 'one-time') { hasOnce = hasOnce || amt !== 0; onceSum += amt; }
       });
-      // A whole-proposal discount is shared between the subscription and the one-time fees.
-      if (discAll) { var b = Math.max(0, recBase) + Math.max(0, onceSum), sh = b > 0 ? Math.max(0, recBase) / b : 1; onceSum += Math.round(discAll * (1 - sh) * 100) / 100; }
       if (hasOnce && (period === 'month' || period === 'year')) {
         var cur2 = curSel.value, disc2 = Number(discIn.value || 0);
         var recSub = Math.round((s - onceSum) * 100) / 100, recNet = recSub - disc2, onceNet = onceSum;
@@ -2083,7 +2111,7 @@
             var before = labelFor(it._disc);
             v = Math.max(0, Number(v || 0));
             if (type === 'percent' && v > 100) { v = 100; rIn.value = '100'; }
-            it._disc = { type: type, value: Math.round(v * 100) / 100, applies: it._disc.applies };
+            it._disc = Object.assign({}, it._disc, { type: type, value: Math.round(v * 100) / 100 });
             if (fromAmount) { rIn.value = String(it._disc.value); tSel.value = 'amount'; }
             var after = labelFor(it._disc);
             if (before !== after && (it.description || '').indexOf('(' + before + ')') !== -1) {
@@ -2102,6 +2130,45 @@
             [el('span', { style: 'white-space:nowrap' }, ['🏷️ Discount rate']), rIn, tSel,
               el('span', { style: 'color:#64748B;font-weight:600' }, ['or type the amount off in the price box']),
               catNote ? el('span', { style: 'color:#94A3B8;font-weight:600' }, [catNote]) : null]);
+          // What it comes off: the monthly fees, the one-time fees, everything, or the lines ticked below.
+          var apSel = selectEl([{ v: 'recurring', l: (period === 'year' ? 'Yearly' : 'Monthly') + ' fees' }, { v: 'one-time', l: 'One-time fees' }, { v: 'all', l: 'Everything' }, { v: 'lines', l: 'Lines I choose…' }], it._disc.applies || 'all');
+          apSel.style.cssText += ';width:auto;padding:6px 8px;font-size:13.5px';
+          apSel.setAttribute('aria-label', 'What this discount comes off');
+          var pick = el('div', { style: 'flex-direction:column;gap:4px;margin-top:6px;padding:8px 10px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;font-weight:600;color:#334155' });
+          var drawPick = function () {
+            clear(pick);
+            pick.style.display = it._disc.applies === 'lines' ? 'flex' : 'none';
+            if (it._disc.applies !== 'lines') return;
+            var any = false;
+            items.forEach(function (o) {
+              if (o === it || o._disc || !String(o.description || '').trim()) return;
+              any = true;
+              var cb = el('input', { type: 'checkbox' });
+              cb.checked = (it._disc.targets || []).indexOf(o) >= 0;
+              cb.addEventListener('change', function () {
+                var t = (it._disc.targets || []).filter(function (x) { return x !== o; });
+                if (cb.checked) t.push(o);
+                it._disc = Object.assign({}, it._disc, { targets: t }); recalc();
+              });
+              var once = unitOf(o) === 'one-time';
+              pick.appendChild(el('label', { style: 'display:flex;gap:8px;align-items:center;cursor:pointer;font-size:12.5px;min-width:0' }, [cb,
+                el('span', { style: 'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, [String(o.description).split('\n')[0].slice(0, 80)]),
+                el('span', { style: 'margin-left:auto;color:#64748B;white-space:nowrap' }, [moneyIn(Number(o.qty || 0) * Number(o.unit_price || 0), curSel.value) + (once ? ' one-time' : '')])]));
+            });
+            if (!any) pick.appendChild(el('span', { style: 'font-size:12.5px' }, ['Add the other lines first, then tick the ones this discount comes off.']));
+          };
+          apSel.addEventListener('change', function () {
+            var before = labelFor(it._disc), t = it._disc.targets || [];
+            if (apSel.value === 'lines' && !t.length) t = items.filter(function (o) { return o !== it && !o._disc && unitOf(o) !== 'one-time' && String(o.description || '').trim(); });
+            it._disc = Object.assign({}, it._disc, { applies: apSel.value, targets: t });
+            var after = labelFor(it._disc);
+            if (before !== after && (it.description || '').indexOf('(' + before + ')') !== -1) { it.description = it.description.replace('(' + before + ')', '(' + after + ')'); d.value = it.description; grow(); }
+            drawPick(); recalc();
+          });
+          drawPick();
+          rateRow = el('div', {}, [rateRow,
+            el('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12.5px;color:#047857;font-weight:700' }, [el('span', { style: 'white-space:nowrap' }, ['Comes off']), apSel]),
+            pick]);
           p.title = 'The amount this discount takes off: type a figure for a fixed $ off, or set the rate below';
           p.setAttribute('aria-label', 'Discount amount');
         }
@@ -2230,9 +2297,14 @@
       btn(quote ? 'Save proposal' : 'Create proposal', 'primary', async function (ev) {
         ev.target.disabled = true;
         recalc();
-        var lines = items.filter(function (i) { return (i.description || '').trim(); }).map(function (i) {
+        var kept = items.filter(function (i) { return (i.description || '').trim(); });
+        var lines = kept.map(function (i) {
           var ln = { description: i.description, qty: i.qty, unit_price: i.unit_price, product_id: i.product_id || null };
-          if (i._disc) { ln.discount_type = i._disc.type; ln.discount_value = Number(i._disc.value || 0); }   // its own rate
+          if (i._disc) {
+            ln.discount_type = i._disc.type; ln.discount_value = Number(i._disc.value || 0);   // its own rate
+            ln.discount_applies = i._disc.applies || 'all';                                    // and what it comes off
+            if (ln.discount_applies === 'lines') ln.discount_lines = (i._disc.targets || []).map(function (o) { return kept.indexOf(o); }).filter(function (n) { return n >= 0; });
+          }
           return ln;
         });
         var body = { title: titleIn.value, currency: curSel.value, billing_period: perSel.value, terms: termsIn.value, conditions: condIn.value,

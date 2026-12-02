@@ -455,13 +455,14 @@ class SalesController extends Controller
         };
         $qBefore = [];
         foreach ($qLabels as $k => $lb) { $qBefore[$k] = $qFmt($k, $q->getAttribute($k)); }
-        $linesSig = fn () => json_encode(SalesQuoteItem::where('quote_id', $q->id)->orderBy('sort')->orderBy('id')->get(['description', 'qty', 'unit_price', 'product_id'])
-            ->map(fn ($i) => [(string) $i->description, (float) $i->qty, (float) $i->unit_price, (int) $i->product_id])->all());
+        $linesSig = fn () => json_encode(SalesQuoteItem::where('quote_id', $q->id)->orderBy('sort')->orderBy('id')->get(['description', 'qty', 'unit_price', 'product_id', 'discount_applies', 'discount_lines'])
+            ->map(fn ($i) => [(string) $i->description, (float) $i->qty, (float) $i->unit_price, (int) $i->product_id, (string) $i->discount_applies, (string) $i->discount_lines])->all());
         $linesBefore = $linesSig();
         // The lines themselves, so the history can say WHICH line changed and how (2026-11-10).
-        $lineRows = fn () => SalesQuoteItem::where('quote_id', $q->id)->orderBy('sort')->orderBy('id')->get(['description', 'qty', 'unit_price', 'product_id', 'discount_type', 'discount_value'])
+        $lineRows = fn () => SalesQuoteItem::where('quote_id', $q->id)->orderBy('sort')->orderBy('id')->get(['description', 'qty', 'unit_price', 'product_id', 'discount_type', 'discount_value', 'discount_applies', 'discount_lines'])
             ->map(fn ($i) => ['d' => (string) $i->description, 'q' => (float) $i->qty, 'p' => (float) $i->unit_price, 'pid' => (int) $i->product_id,
-                'dt' => $i->discount_type, 'dv' => $i->discount_value === null ? null : (float) $i->discount_value])->all();
+                'dt' => $i->discount_type, 'dv' => $i->discount_value === null ? null : (float) $i->discount_value,
+                'da' => $i->discount_applies, 'dl' => (string) $i->discount_lines])->all();
         $rowsBefore = $lineRows();
         $issuedBefore = ! empty($q->revised_at) ? \Illuminate\Support\Carbon::parse($q->revised_at) : ($q->sent_at ?: $q->created_at);
         $validBefore = $q->valid_until ? $q->valid_until->copy() : null;
@@ -623,6 +624,10 @@ class SalesController extends Controller
                 if (! $bt && $l['pid'] && ($pr = SalesProduct::find($l['pid'])) && ($pr->kind ?? '') === 'discount') { $bt = $pr->discount_type; $bv = (float) $pr->price; }
                 if ($bt && $m['dt'] && ($bt !== $m['dt'] || abs((float) $bv - (float) $m['dv']) > 0.004)) {
                     $out[] = 'Discount rate on ' . $name($m) . ': ' . $rate($bt, $bv) . ' → ' . $rate($m['dt'], $m['dv']);
+                }
+                $on = fn ($x) => ['recurring' => 'the monthly / yearly fees', 'one-time' => 'the one-time fees', 'lines' => 'chosen lines', 'all' => 'everything'][$x ?: 'all'] ?? 'everything';
+                if (($l['da'] ?? null) !== ($m['da'] ?? null) || (($m['da'] ?? null) === 'lines' && ($l['dl'] ?? '') !== ($m['dl'] ?? ''))) {
+                    if (($l['da'] ?? null) || ($m['da'] ?? null) !== null) $out[] = 'Discount ' . $name($m) . ' now comes off ' . $on($m['da'] ?? null) . ($l['da'] ? ' (was ' . $on($l['da']) . ')' : '');
                 }
             }
         }
@@ -1017,25 +1022,20 @@ TXT;
        one-time items; the proposal's own discount comes off the subscription. */
     public static function splitTotals(SalesQuote $q): array
     {
-        $q->loadMissing('items');
-        $ids = $q->items->pluck('product_id')->filter()->unique()->values()->all();
-        $prods = $ids ? SalesProduct::whereIn('id', $ids)->get()->keyBy('id') : collect();
-        $rec = 0.0; $once = 0.0; $onceIds = []; $discAll = 0.0;
-        foreach ($q->items as $it) {
-            $pr = $it->product_id ? $prods->get($it->product_id) : null;
-            $isDisc = $pr && ($pr->kind ?? '') === 'discount';
-            // A discount on the WHOLE proposal is shared out below (10% off a $500 setup is
-            // $50 off the setup, not $50 more off every month).
-            if ($isDisc && ! in_array($pr->applies_to ?? 'all', ['one-time', 'recurring'], true)) { $discAll += (float) $it->line_total; continue; }
-            $isOnce = $pr && ($pr->unit === 'one-time' || ($isDisc && ($pr->applies_to ?? '') === 'one-time'));
-            if ($isOnce) { $once += (float) $it->line_total; $onceIds[] = (int) $it->id; }
+        // Each discount line comes off what it applies to (App\Support\QuoteDiscounts, 2026-12-02): the monthly fees,
+        // the one-time fees, everything (shared in proportion), or the lines ticked on the proposal.
+        $a = \App\Support\QuoteDiscounts::analyse($q);
+        $rec = 0.0; $once = 0.0; $onceIds = [];
+        foreach ($a['rows'] as $row) {
+            $it = $row['item'];
+            if ($row['is_disc']) {
+                [$dr, $do] = \App\Support\QuoteDiscounts::split($a['rows'], $row);
+                $rec += $dr; $once += $do;
+                if ($row['scope']['applies'] === 'one-time') $onceIds[] = (int) $it->id;   // printed with the one-time fees
+                continue;
+            }
+            if ($row['once']) { $once += (float) $it->line_total; $onceIds[] = (int) $it->id; }
             else { $rec += (float) $it->line_total; }
-        }
-        if ($discAll != 0.0) {
-            $base = max(0.0, $rec) + max(0.0, $once);
-            $share = $base > 0 ? max(0.0, $rec) / $base : 1.0;
-            $rec += round($discAll * $share, 2);
-            $once += round($discAll - round($discAll * $share, 2), 2);
         }
         $recSub = round($rec, 2); $onceSub = round($once, 2);
         $disc = (float) $q->discount;
@@ -1068,19 +1068,12 @@ TXT;
         if (in_array($q->billing_period, ['month', 'year'], true)) {
             return round($s['recurring_net'] * $periods + $s['one_time_net'], 2);
         }
-        $q->loadMissing('items');
-        $ids = $q->items->pluck('product_id')->filter()->unique()->values()->all();
-        $prods = $ids ? SalesProduct::whereIn('id', $ids)->get()->keyBy('id') : collect();
+        $a = \App\Support\QuoteDiscounts::analyse($q);
         $rec = 0.0;
         $once = 0.0;
-        foreach ($q->items as $it) {
-            $pr = $it->product_id ? $prods->get($it->product_id) : null;
-            $isOnce = $pr && ($pr->unit === 'one-time' || (($pr->kind ?? '') === 'discount' && ($pr->applies_to ?? '') === 'one-time'));
-            if ($isOnce) {
-                $once += (float) $it->line_total;
-            } else {
-                $rec += (float) $it->line_total;
-            }
+        foreach ($a['rows'] as $row) {
+            if ($row['is_disc']) { [$dr, $do] = \App\Support\QuoteDiscounts::split($a['rows'], $row); $rec += $dr; $once += $do; continue; }
+            if ($row['once']) $once += (float) $row['item']->line_total; else $rec += (float) $row['item']->line_total;
         }
         $rec -= (float) $q->discount;          // the proposal's own discount comes off the subscription
         if ($rec < 0) {
@@ -1986,6 +1979,10 @@ TXT;
             // A discount line's own rate on this proposal (2026-11-10); the catalogue gives the starting rate.
             'items.*.discount_type'  => 'nullable|in:percent,amount',
             'items.*.discount_value' => 'nullable|numeric|min:0|max:1000000',
+            // What it comes off (2026-12-02, QuoteDiscounts): and for "lines", the positions of the lines it covers.
+            'items.*.discount_applies' => 'nullable|in:all,recurring,one-time,lines',
+            'items.*.discount_lines'   => 'nullable|array|max:200',
+            'items.*.discount_lines.*' => 'integer|min:0|max:1000',
         ]);
     }
 
@@ -2017,9 +2014,13 @@ TXT;
                 // Kept only on a discount line: the rate it was set to on this proposal (2026-11-10).
                 'discount_type'  => ! empty($it['discount_type']) ? $it['discount_type'] : null,
                 'discount_value' => ! empty($it['discount_type']) && isset($it['discount_value']) ? round((float) $it['discount_value'], 2) : null,
+                'discount_applies' => in_array($it['discount_applies'] ?? null, \App\Support\QuoteDiscounts::SCOPES, true) ? $it['discount_applies'] : null,
+                'discount_lines'   => ($it['discount_applies'] ?? null) === 'lines'
+                    ? implode(',', array_values(array_unique(array_filter(array_map('intval', (array) ($it['discount_lines'] ?? [])), fn ($n) => $n >= 0 && $n !== $i)))) : null,
             ]);
         }
-        $q->subtotal = round($subtotal, 2);
+        // Discount amounts are worked out here from rate + scope, whatever the browser sent (QuoteDiscounts).
+        $q->subtotal = \App\Support\QuoteDiscounts::recompute($q);
         $this->recomputeTotals($q);
     }
 
@@ -2346,6 +2347,8 @@ TXT;
                     'id' => $it->id, 'description' => $it->description, 'qty' => $it->qty,
                     'unit_price' => $it->unit_price, 'line_total' => $it->line_total, 'product_id' => $it->product_id,
                     'discount_type' => $it->discount_type, 'discount_value' => $it->discount_value,
+                    'discount_applies' => $it->discount_applies, 'sort' => (int) $it->sort,
+                    'discount_lines' => $it->discount_lines !== null && $it->discount_lines !== '' ? array_map('intval', explode(',', (string) $it->discount_lines)) : [],
                 ])->values(),
             ])->values(),
         ]);

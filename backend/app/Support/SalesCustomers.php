@@ -104,10 +104,13 @@ final class SalesCustomers
             $prods = DB::table('sales_products')->whereIn('id', $q->items->pluck('product_id')->filter()->all())
                 ->get(['id', 'kind', 'unit', 'applies_to', 'discount_type', 'price'])->keyBy('id');
             $pend = [];
+            $qa = \App\Support\QuoteDiscounts::analyse($q); $qrow = [];
+            foreach ($qa['rows'] as $rw) $qrow[(int) $rw['item']->id] = $rw;
             foreach ($q->items->sortBy('sort') as $i) {
                 $p = $i->product_id ? ($prods[$i->product_id] ?? null) : null;
                 $isD = ($p->kind ?? '') === 'discount';
-                $to = $isD ? (in_array($p->applies_to ?? 'all', ['recurring', 'one-time'], true) ? $p->applies_to : 'all') : null;
+                $scope = $isD && isset($qrow[(int) $i->id]) ? $qrow[(int) $i->id]['scope'] : null;   // QuoteDiscounts (2026-12-02)
+                $to = $isD ? ($scope['applies'] ?? 'all') : null;
                 $once = $p && ! $isD && $p->unit === 'one-time';
                 $type = $isD ? ($i->discount_type ?: ($p->discount_type ?? null)) : null;
                 $val = $isD ? ($i->discount_value !== null ? (float) $i->discount_value : (float) ($p->price ?? 0)) : null;
@@ -115,16 +118,16 @@ final class SalesCustomers
                     'qty' => (float) $i->qty, 'unit_price' => (float) $i->unit_price, 'line_total' => (float) $i->line_total,
                     'kind' => $p->kind ?? null, 'unit' => $isD ? null : ($p->unit ?? null),
                     'rate' => $isD ? $rateText($type, $val) : null,
-                    'applies' => $isD ? ['all' => 'everything', 'recurring' => 'the ' . ($period === 'year' ? 'yearly' : 'monthly') . ' services', 'one-time' => 'one-time fees'][$to] : null];
+                    'applies' => $isD ? \App\Support\QuoteDiscounts::label($scope ?: ['applies' => 'all', 'lines' => []], $period, $qa['rows']) : null];
                 $lines[] = $line;
-                if ($isD) $pend[] = [$line, $to, (float) $i->line_total];
+                if ($isD) $pend[] = [$line, $to, (float) $i->line_total, (int) $i->id];
                 else $gross[$once ? 'one_time' : 'recurring'] += (float) $i->line_total;
             }
             // A discount on everything is shared between monthly and one-time the way splitTotals shares it.
             $base = max(0.0, $gross['recurring']) + max(0.0, $gross['one_time']);
             $share = $base > 0 ? max(0.0, $gross['recurring']) / $base : 1.0;
-            foreach ($pend as [$line, $to, $amt]) {
-                $r = $to === 'one-time' ? 0.0 : ($to === 'recurring' ? $amt : round($amt * $share, 2));
+            foreach ($pend as [$line, $to, $amt, $iid]) {
+                $r = isset($qrow[$iid]) ? \App\Support\QuoteDiscounts::split($qa['rows'], $qrow[$iid])[0] : ($to === 'one-time' ? 0.0 : ($to === 'recurring' ? $amt : round($amt * $share, 2)));
                 $discounts[] = ['label' => $line['description'], 'rate' => $line['rate'], 'applies' => $line['applies'],
                     'on' => $to === 'one-time' ? 'one_time' : ($to === 'recurring' ? 'recurring' : 'all'),
                     'recurring' => round($r, 2), 'one_time' => round($amt - $r, 2), 'amount' => round($amt, 2)];
