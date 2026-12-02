@@ -1801,7 +1801,9 @@
       });
       if (window.KT && KT.pagerBar) {
         KT.pagerBar(host.querySelector('#pp-pager'), PP.page, pages, function (pg) { PP.page = pg; draw(); },
-          { size: PP.per, total: view.length, allowAll: true, onSize: function (n) { PP.per = n === 'all' || n === 0 ? 100000 : (+n || 25); PP.page = 1; draw(); } });
+          /* ONE PAGE IN THE PAGE = NO 'ALL' (2026-12-01, ticket #414). This list builds only the page on screen, so 'All'
+             built every row and froze phones (Forms > Completed, 795 rows, 18.6 s). Capped at 100; a saved All reads as 100. */
+          { size: PP.per, total: view.length, allowAll: false, max: 100, onSize: function (n) { PP.per = (n === 'all' || !+n || +n > 100) ? 100 : +n; PP.page = 1; draw(); } });
       }
       if (window.KT && KT.enhanceTables) setTimeout(KT.enhanceTables, 0);
     }

@@ -39,7 +39,7 @@
      argument of KT.pagerBar). The choice is remembered per table in this browser, keyed
      by the screen and the table's column headings, so a screen's two tables keep their
      own. "All" (0) is offered where the rows are already in the page; a server-paged
-     screen offers up to 100. */
+     screen offers up to 100 (pass max: 100, which also drops All). */
   var RPP_OPTIONS = [10, 25, 50, 100];
   KT.rowsPerPage = {
     options: RPP_OPTIONS,
@@ -78,7 +78,8 @@
       sel.setAttribute('aria-label', 'Rows per page');
       sel.setAttribute('data-kt-nofit', '1');
       sel.style.cssText = 'height:28px;padding:2px 6px;border:1px solid #E2E8F0;border-radius:7px;background:#fff;font-size:12.5px;color:#334155;cursor:pointer;width:auto;';
-      var opts = RPP_OPTIONS.filter(function (n) { return !max || n <= max; }); if (allowAll) opts.push(0);
+      /* A list that builds only the page on screen passes max (100): it never offers All, even if asked (#414). */
+      var opts = RPP_OPTIONS.filter(function (n) { return !max || n <= max; }); if (allowAll && !max) opts.push(0);
       if (opts.indexOf(current) === -1 && current > 0) { opts.push(current); opts.sort(function (a, b) { return (a || 1e9) - (b || 1e9); }); }
       opts.forEach(function (n) {
         var o = document.createElement('option'); o.value = String(n); o.textContent = n === 0 ? 'All' : String(n);

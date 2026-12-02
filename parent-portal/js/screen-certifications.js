@@ -358,7 +358,9 @@
     }
     const RPP = (window.KT && KT.rowsPerPage) ? KT.rowsPerPage : null;
     const rppKey = RPP ? RPP.keyFor(tbl) : '';
-    function size() { const n = RPP ? RPP.get(rppKey) : null; return n === null || n === undefined ? 25 : n; }
+    /* ONE PAGE IN THE PAGE = NO 'ALL' (2026-12-01, ticket #414). This list builds only the page on screen, so 'All'
+       built every row and froze phones (Forms > Completed, 795 rows, 18.6 s). Capped at 100; a saved All reads as 100. */
+    function size() { const n = RPP ? RPP.get(rppKey) : null; return n === null || n === undefined ? 25 : (!n || n > 100) ? 100 : n; }
     function drawPage() {
       if (!body || !body.isConnected) return;
       const per = size(), pages = per ? Math.max(1, Math.ceil(view.length / per)) : 1;
@@ -381,7 +383,7 @@
       if (tbl) tbl.__ktRecordTotal = view.length;
       if (pager && window.KT && KT.pagerBar) {
         KT.pagerBar(pager, tsPage, pages, function (pg) { tsPage = pg; drawPage(); }, {
-          size: per, total: view.length, allowAll: true,
+          size: per, total: view.length, allowAll: false, max: 100,
           onSize: function (n) { if (RPP) RPP.set(rppKey, n); tsPage = 1; drawPage(); },
         });
       }

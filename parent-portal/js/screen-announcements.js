@@ -618,7 +618,9 @@
         const RPK = 'announcements:list';
         const chosen = (window.KT && KT.rowsPerPage) ? KT.rowsPerPage.get(RPK) : null;
         const total = list.length;
-        const size = chosen === 0 ? Math.max(1, total) : (chosen || 25);
+        /* ONE PAGE IN THE PAGE = NO 'ALL' (2026-12-01, ticket #414). This list builds only the page on screen, so 'All'
+           built every row and froze phones (Forms > Completed, 795 rows, 18.6 s). Capped at 100; a saved All reads as 100. */
+        const size = (chosen === 0 || chosen > 100) ? 100 : (chosen || 25);
         const pages = Math.max(1, Math.ceil(total / size));
         if (state.page > pages) state.page = pages;
         if (state.page < 1) state.page = 1;
@@ -637,7 +639,7 @@
         const pgEl = $('#kt-ann-pager', container);
         if (pgEl && window.KT && KT.pagerBar) {
           KT.pagerBar(pgEl, state.page, pages, (p) => { state.page = p; paint(); }, KT.rowsPerPage ? {
-            size: chosen === 0 ? 0 : size, total: total, allowAll: true,
+            size: size, total: total, allowAll: false, max: 100,
             onSize: (n) => { KT.rowsPerPage.set(RPK, n); state.page = 1; paint(); },
           } : undefined);
         }

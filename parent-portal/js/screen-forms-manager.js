@@ -2305,7 +2305,10 @@
       var tbl = el.querySelector('#fm-comp-table'), tb = el.querySelector('#fm-comp-body'), pagerEl = el.querySelector('#fm-comp-pager');
       var RPP = KT.rowsPerPage || null;
       var rppKey = RPP && RPP.keyFor ? RPP.keyFor(tbl) : 'fm-completed';
-      function size() { var n = RPP ? RPP.get(rppKey) : null; return (n === null || n === undefined) ? 25 : n; }
+      /* NO 'ALL' HERE (2026-12-01, ticket #414: Safia picked All on her phone, the tab built all ~795 rows again and froze
+         18.6 s). Anthony chose a cap of 100: the choice is 10/25/50/100, and a saved All reads as 100. Search, sort and
+         export still cover every sign-off. */
+      function size() { var n = RPP ? RPP.get(rppKey) : null; return (n === null || n === undefined) ? 25 : (!n || n > 100) ? 100 : n; }
       function drawPage() {
         if (!tb || !tb.isConnected) { return; }
         var per = size(), pages = per ? Math.max(1, Math.ceil(view.length / per)) : 1;
@@ -2317,7 +2320,7 @@
         tbl.__ktRecordTotal = view.length;
         if (pagerEl && KT.pagerBar) {
           KT.pagerBar(pagerEl, FMC.page, pages, function (pg) { FMC.page = pg; drawPage(); }, {
-            size: per, total: view.length, allowAll: true,
+            size: per, total: view.length, allowAll: false, max: 100,
             onSize: function (n) { if (RPP) { RPP.set(rppKey, n); } FMC.page = 1; drawPage(); },
           });
         }
