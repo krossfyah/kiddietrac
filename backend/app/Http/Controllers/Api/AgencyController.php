@@ -593,6 +593,9 @@ final class AgencyController extends Controller
                        invoices inside KiddieTrac — Brightwood, the California demo — showed $0 collected. With no synced
                        invoices at all, the agency's own invoices and payments answer instead. An agency that has synced
                        ones (iLearn) is unchanged. */
+                    /* Refunds this month (2026-12-02, RefundStats): what went back to families, for both kinds of billing. */
+                    $ref = \App\Support\RefundStats::totals(DB::table("centres")->where("agency_id", $aid)->pluck("id")->all(),
+                        \App\Support\AgencyTime::boundaryUtc((int) $aid, 'month')->toDateTimeString(), now()->addMinute()->toDateTimeString());
                     if (! DB::table("external_invoices")->where("agency_id", $aid)->exists()) {
                         $mStart = \App\Support\AgencyTime::boundaryUtc(null, 'month')->toDateTimeString();
                         $today = \App\Support\AgencyTime::todayDate()->toDateString();
@@ -604,6 +607,8 @@ final class AgencyController extends Controller
 
                         return [
                             "collected_this_month" => round((float) $paid->sum("p.amount"), 2),
+                            "refunded_this_month" => $ref["total"],
+                            "refunds_this_month" => $ref["count"],
                             "outstanding"    => round((float) (clone $inv)->sum("i.balance_due"), 2),
                             "overdue"        => round((float) (clone $od)->sum("i.balance_due"), 2),
                             "overdue_count"  => (int) (clone $od)->count(),
@@ -622,6 +627,8 @@ final class AgencyController extends Controller
                     return [
                         "collected_this_month" => round((float) (clone $base)
                             ->where("external_updated_at", ">=", $monthStart)->sum("amount_paid"), 2),
+                        "refunded_this_month" => $ref["total"],
+                        "refunds_this_month" => $ref["count"],
                         "outstanding"    => round((float) (clone $base)->sum("balance_due"), 2),
                         "overdue"        => round((float) (clone $overdue)->sum("balance_due"), 2),
                         "overdue_count"  => (int) (clone $overdue)->count(),
@@ -952,6 +959,16 @@ final class AgencyController extends Controller
             $push("payment", "\u{1F4B3}", "\$" . number_format((float) $r->amount, 2) . " received from "
                 . ($fam === "" ? "a family" : "the " . $fam . (stripos($fam, "family") === false ? " family" : ""))
                 . " \u{00B7} invoice " . $r->invoice_number . " \u{00B7} " . $how, $r->at, "#admin-billing");
+        }
+        /* Refunds out (2026-12-02, RefundStats): beside the payments in, same audience - both invoice kinds. */
+        try {
+            $refCentres = $unscoped ? DB::table("centres")->pluck("id")->all() : $payCentres;
+            foreach (\App\Support\RefundStats::between($refCentres, now()->subDays(45)->toDateTimeString(), now()->addMinute()->toDateTimeString(), 15) as $rf) {
+                $push("payment", "\u{21A9}\u{FE0F}", "\$" . number_format($rf["amount"], 2) . " refunded to " . \App\Support\RefundStats::familyWords($rf["family"])
+                    . ($rf["invoice"] !== "" ? " \u{00B7} invoice " . $rf["invoice"] : "") . " \u{00B7} " . $rf["via"] . " \u{00B7} " . $rf["number"], $rf["at"], "#refunds");
+            }
+        } catch (\Throwable $e) {
+            // The feed must render even if refunds cannot be read.
         }
 
         /* YOUR SAFETY ALERTS IN TIME ORDER, NOT PINNED ON TOP (2026-11-26, Anthony: "the notification bell at the top bar

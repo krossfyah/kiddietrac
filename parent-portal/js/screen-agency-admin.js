@@ -385,6 +385,11 @@
     return widgetCard('Revenue', money(r.collected_this_month) + ' this month',
       '<div style="flex:1;">'
       + line('Collected this month', money(r.collected_this_month), '#166534')
+      /* Refunds this month (2026-12-02): what went back to families, and what that leaves. */
+      + ((Number(r.refunded_this_month) || 0) > 0
+          ? line('Refunded this month', '−' + money(r.refunded_this_month), '#B45309', r.refunds_this_month ? '(' + r.refunds_this_month + ')' : '')
+            + line('Net this month', money((Number(r.collected_this_month) || 0) - (Number(r.refunded_this_month) || 0)))
+          : '')
       + line('Outstanding', money(r.outstanding))
       + line('Overdue', money(r.overdue), overdueRed ? '#B91C1C' : '#0F172A',
              r.overdue_count ? '(' + r.overdue_count + ')' : '')

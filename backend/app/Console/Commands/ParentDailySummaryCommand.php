@@ -1227,6 +1227,12 @@ class ParentDailySummaryCommand extends Command
         }
 
         try {
+            $body .= $this->refundsBlock($child, $day['date']->copy());
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Daily summary: refunds block failed', ['error' => $e->getMessage()]);
+        }
+
+        try {
             $body .= $this->remindersBlock($child, $day['date']->copy());
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Daily summary: reminders block failed', ['error' => $e->getMessage()]);
@@ -1419,6 +1425,35 @@ class ParentDailySummaryCommand extends Command
      *                   it", how Safe Arrival works (only when the agency has it on, worded from its own settings),
      *                   and the reminder to report absences in the app.
      */
+    /**
+     * Refunds to this family today (2026-12-02, RefundStats). Family-wide, so every child's email carries it; a split
+     * share's refund is left out - it went to that payer alone, with its receipt.
+     */
+    private function refundsBlock($child, Carbon $date): string
+    {
+        $agencyId = (int) $child->agency_id;
+        [$from, $to] = \App\Support\AgencyTime::dayRange($agencyId, $date->toDateString());
+        $rows = array_values(array_filter(\App\Support\RefundStats::between([(int) ($child->centre_id ?? 0)], $from, $to, 20),
+            fn ($r) => $r['family_id'] === (int) $child->family_id && ! $r['split']));
+        if (! $rows) return '';
+        $tz = \App\Support\AgencyTime::tz($agencyId) ?: 'America/Toronto';
+        $li = '';
+        foreach ($rows as $r) {
+            $li .= '<tr><td style="padding:4px 0;font-size:13.5px;color:#334155;line-height:1.5;">'
+                . '<b>$' . number_format($r['amount'], 2) . '</b> · ' . e($r['number'])
+                . ($r['invoice'] !== '' ? ' · invoice ' . e($r['invoice']) : '')
+                . '<br><span style="color:#64748B;font-size:12.5px;">' . e($r['via'] === 'Recorded' ? 'Your centre is arranging the payment' : $r['via'])
+                . ($r['taken_off'] ? ' · taken off your invoice' : '')
+                . ' · ' . e(Carbon::parse($r['at'], 'UTC')->tz($tz)->format('g:i a')) . '</span></td></tr>';
+        }
+
+        return $this->section('↩️ Refund on your account')
+            . '<div class="kt-panel" style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;padding:12px 15px;margin-bottom:10px;">'
+            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' . $li . '</table>'
+            . '<div style="font-size:12.5px;color:#78350F;margin-top:6px;">The refund receipt was emailed to you, and it is on your statement in the app.</div>'
+            . '</div>';
+    }
+
     private function remindersBlock($child, Carbon $date): string
     {
         $agencyId = (int) $child->agency_id;

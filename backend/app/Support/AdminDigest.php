@@ -56,7 +56,7 @@ final class AdminDigest
             'openDays' => 'openDays', 'scorecard' => 'scorecard',
             'educators' => 'educators', 'newFamilies' => 'newFamilies',
             'onboarding' => 'onboarding', 'tempGuardians' => 'tempGuardians',
-            'parentIssues' => 'parentIssues',
+            'parentIssues' => 'parentIssues', 'refunds' => 'refunds',
         ] as $key => $method) {
             try {
                 $v = self::$method($ctx);
@@ -429,6 +429,24 @@ final class AdminDigest
                 ? 'unused · removed ' . \Carbon\Carbon::parse($r['removes_on'])->format('M j') . ' unless added to a family'
                 : 'since ' . \Carbon\Carbon::parse($r['created_at'])->format('M j') . ' · add their family',
         ], array_slice($all, 0, 8))];
+    }
+
+    /** Refunds issued in the period at these centres (RefundStats, 2026-12-02). A director's is their centres only. */
+    private static function refunds(array $c): ?array
+    {
+        [$from, $to] = \App\Support\AgencyTime::spanRange($c['agency'], $c['from'], $c['to']);
+        $rows = \App\Support\RefundStats::between($c['centres'], $from, $to, 50);
+        if (! $rows) return null;
+        $tz = \App\Support\AgencyTime::tz((int) $c['agency']) ?: 'America/Toronto';
+        $total = array_sum(array_column($rows, 'amount'));
+
+        return ['count' => count($rows), 'total' => round($total, 2), 'rows' => array_map(fn ($r) => [
+            'who' => $r['family'] !== '' ? $r['family'] : 'Family',
+            'what' => '$' . number_format($r['amount'], 2) . ' · ' . $r['number'] . ($r['invoice'] !== '' ? ' · invoice ' . $r['invoice'] : ''),
+            'detail' => $r['via'] . ($r['taken_off'] ? ' · taken off the invoice' : '')
+                . ($r['by'] !== '' ? ' · approved by ' . $r['by'] : '')
+                . ' · ' . Carbon::parse($r['at'], 'UTC')->tz($tz)->format('M j, g:i a'),
+        ], array_slice($rows, 0, 10))];
     }
 
     /** Issues parents reported that are still open or in progress (ParentIssueController). */

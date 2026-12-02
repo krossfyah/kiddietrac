@@ -28,6 +28,7 @@ final class AdminDigestHtml
         'emergency' => '#DC2626',
         'newFamilies' => '#16A34A',
         'parentIssues' => '#D97706',
+        'refunds' => '#B45309',
     ];
 
     public static function render(array $s, string $periodLabel): string
@@ -52,6 +53,7 @@ final class AdminDigestHtml
             'To invite' => $s['welcome']['count'] ?? 0,
             'No emergency contact' => $s['emergency']['count'] ?? 0,
             'Families joined' => $s['newFamilies']['count'] ?? 0,
+            'Refunds' => $s['refunds']['count'] ?? 0,
             'Providers setting up' => $s['onboarding']['count'] ?? 0,
         ]);
         if ($counts) {
@@ -92,6 +94,8 @@ final class AdminDigestHtml
         $html .= self::section('🗣️ Parent issues waiting', $s['parentIssues'] ?? null, 'parentIssues',
             'Reported by parents in the app and not yet resolved. Open Parent issues to reply or close them.');
         $html .= self::section('🎫 Open support tickets', $s['tickets'] ?? null, 'tickets');
+        $html .= self::section('↩️ Refunds issued', $s['refunds'] ?? null, 'refunds',
+            ! empty($s['refunds']['total']) ? '$' . number_format((float) $s['refunds']['total'], 2) . ' went back to families. Each one is in Refunds → History with who approved it.' : '');
 
         // Billing
         if (! empty($s['invoicing'])) {
