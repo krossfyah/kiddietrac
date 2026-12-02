@@ -64,6 +64,13 @@
       // 2 - the logo block a little smaller; fields and buttons a little shorter
       // zoom, not width: the KiddieTrac wordmark is the card's background, a white-label logo is an <img> on a white
       // tile - zoom shrinks either as a whole and the layout follows (a transform would leave the old space behind).
+      /* THE "GET IT ON GOOGLE PLAY" BADGE GOES FIRST (2026-12-02, Anthony, phone browser: "doesnt have all of the details
+         such as the bottom words, smart management platform words"). kt-get-app.js adds it to the sign-in on phone
+         browsers only - the app never has it - with the footer's class (.ktl-foot), so on a phone its ~55px tipped the
+         fit to step 5, whose ".ktl-foot" rule then hid it too: the slogan, "#1", subtitle, "No account yet?" and
+         copyright went for a badge that was not shown either. It is the first thing to make room now, so the page keeps
+         everything the app shows. */
+      + P + '2 #ktGetApp{display:none!important}'
       + P + '2 .ktl-mobile-hero{zoom:.86}'
       + P + '2 .ktl-wrap .auth-form input{padding-top:12px!important;padding-bottom:12px!important}'
       + P + '2 .ktl-wrap .auth-form .form-row>label,' + P + '2 .ktl-wrap .auth-form .pw-label-row label{top:14px}'
@@ -83,7 +90,7 @@
       + P + '4 .ktl-wrap .auth-form .form-row{margin-bottom:9px!important}'
       + P + '4 .ktl-wrap .auth-form .form-row.kt-pw-row{margin-bottom:22px!important}'
       // 5 - a very short screen only: no "#1" pill, subtitle, "No account yet?" or copyright line (Terms - Privacy stay)
-      + P + '5 .ktl-mobile-hero .kt-no1,' + P + '5 .ktl-sub,' + P + '5 .ktl-foot,' + P + '5 .ktl-legal .kt-copyright,' + P + '5 .ktl-legal br{display:none!important}'
+      + P + '5 .ktl-mobile-hero .kt-no1,' + P + '5 .ktl-sub,' + P + '5 .ktl-foot:not(.kt-ga),' + P + '5 .ktl-legal .kt-copyright,' + P + '5 .ktl-legal br{display:none!important}'
       + P + '5 .ktl-legal{margin-top:10px!important}'
       // 6 - no slogan / brand tagline; an error or signed-out notice compact (a notice can arrive late)
       + P + '6 .ktl-mobile-hero .ktl-mhero-tag,' + P + '6 .ktl-mobile-hero .kt-wl-tagline{display:none!important}'
