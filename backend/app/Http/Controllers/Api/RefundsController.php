@@ -128,6 +128,9 @@ final class RefundsController extends Controller
             'amount' => 'required|numeric|min:0.01',
             'reason' => 'nullable|string|max:200',
             'notes' => 'nullable|string|max:1000',
+            /* What happens to the invoice (2026-12-02, asked on every refund): 'reopen' keeps it as billed, so the
+               balance goes back up by the refund; 'reduce' takes the refund off it. Missing = reopen (older apps). */
+            'balance' => 'nullable|in:reopen,reduce',
             /* Required, on every route that reaches here. A refund is the one money
                movement with nobody on the other side confirming it, so it carries the
                deliberate act of somebody putting their name to it — not merely whoever
@@ -278,6 +281,7 @@ final class RefundsController extends Controller
                 : ($stripeRefundId ? 'stripe' : 'manual'),
             'status' => $status,
             'initiated_by_id' => $request->user()->id,
+            'reopens_balance' => ($data['balance'] ?? 'reopen') === 'reduce' ? 0 : 1,
             'refunded_at' => now(),
             'notes' => $data['notes'] ?? null,
             // Who put their name to it, when, and from where.
@@ -358,7 +362,13 @@ final class RefundsController extends Controller
 
                 $netPaid = max(0.0, round($paidGross - $refundedNow, 2));
                 $total = (float) $inv->total;
-                $balance = max(0.0, round($total - $netPaid, 2));
+                // A refund "taken off the invoice" (reopens_balance = 0) lowers what is owed by the same amount.
+                $takenOff = (float) DB::table('payment_refunds')
+                    ->join('payments', 'payments.id', '=', 'payment_refunds.payment_id')
+                    ->where('payments.invoice_id', $inv->id)->where('payment_refunds.reopens_balance', 0)
+                    ->whereIn('payment_refunds.status', ['succeeded', 'pending', 'manual'])
+                    ->sum('payment_refunds.amount');
+                $balance = max(0.0, round($total - $netPaid - $takenOff, 2));
 
                 /* NOT `$status` — that already holds the REFUND's status ('manual' or
                    'succeeded'), and overwriting it made the response, the parent's

@@ -229,6 +229,8 @@ final class InvoiceController extends Controller
             : trim(($methodLabel($p->method) ?: 'Payment') . ($p->reference_number ? ' · ref ' . $p->reference_number : ''));
 
         $entries = [];
+        // A refund taken off the invoice changes nothing owed: shown, but not added to the balance (2026-12-02).
+        $refDetail = fn ($r) => trim(($r->reason ? mb_substr((string) $r->reason, 0, 80) : '') . (empty($r->reopens_balance) ? ' · taken off the invoice' : ''), ' ·') ?: null;
         $myG = \App\Support\BillingSplit::guardianFor((int) $request->user()->id, $familyId);
         $invoices = [];   // for stats: number, due, total, balance, paid_on (last payment date)
 
@@ -240,7 +242,7 @@ final class InvoiceController extends Controller
         $pays = $nIds ? DB::table('payments')->whereIn('invoice_id', $nIds)->orderBy('paid_at')->get() : collect();
         $refs = $nIds ? DB::table('payment_refunds as r')->join('payments as p', 'p.id', '=', 'r.payment_id')
             ->whereIn('p.invoice_id', $nIds)->whereIn('r.status', ['succeeded', 'pending', 'manual'])
-            ->get(['p.invoice_id', 'p.payer_guardian_id', 'r.amount', 'r.refunded_at', 'r.reason']) : collect();
+            ->get(['p.invoice_id', 'p.payer_guardian_id', 'r.amount', 'r.refunded_at', 'r.reason', 'r.reopens_balance']) : collect();
         foreach ($native as $i) {
             /* SPLIT BILLING (2026-10-30): a guardian who pays a share sees THEIR ledger - their copy (INV-1234-A) for their
                share, their own payments, their part of family payments nobody was named on, and refunds the same way. */
@@ -273,7 +275,7 @@ final class InvoiceController extends Controller
                     $amt = $r->payer_guardian_id ? round((float) $r->amount, 2) : round((float) $r->amount * $frac, 2);
                     if ($amt < 0.005) continue;
                     $entries[] = ['date' => $d10($r->refunded_at), 'kind' => 'refund', 'ref' => $num, 'inv_kind' => 'native', 'inv_id' => (int) $i->id, 'inv_balance' => $mine['balance'], 'title' => 'Refund to you',
-                        'detail' => $r->reason ? mb_substr((string) $r->reason, 0, 80) : null, 'charge' => $amt, 'credit' => 0.0];
+                        'detail' => $refDetail($r), 'charge' => $r->reopens_balance ? $amt : 0.0, 'credit' => 0.0, 'amount' => $amt, 'closed' => ! $r->reopens_balance];
                 }
                 $invoices[] = ['due' => $d10($i->due_at), 'total' => $mine['share'], 'balance' => $mine['balance'], 'paid_on' => $last, 'status' => $mine['balance'] <= 0.004 ? 'paid' : $i->status];
                 continue;
@@ -292,7 +294,7 @@ final class InvoiceController extends Controller
             }
             foreach ($refs->where('invoice_id', $i->id) as $r) {
                 $entries[] = ['date' => $d10($r->refunded_at), 'kind' => 'refund', 'ref' => $num, 'inv_kind' => 'native', 'inv_id' => (int) $i->id, 'inv_balance' => round((float) ($i->balance_due ?? $i->total), 2), 'title' => 'Refund to you',
-                    'detail' => $r->reason ? mb_substr((string) $r->reason, 0, 80) : null, 'charge' => round((float) $r->amount, 2), 'credit' => 0.0];
+                    'detail' => $refDetail($r), 'charge' => $r->reopens_balance ? round((float) $r->amount, 2) : 0.0, 'credit' => 0.0, 'amount' => round((float) $r->amount, 2), 'closed' => ! $r->reopens_balance];
             }
             $invoices[] = ['due' => $d10($i->due_at), 'total' => (float) $i->total, 'balance' => (float) ($i->balance_due ?? $i->total), 'paid_on' => $last, 'status' => $i->status];
         }
@@ -311,7 +313,7 @@ final class InvoiceController extends Controller
                from there, the same line and arithmetic as a KiddieTrac invoice's refund. */
             $extRefs = $eIds ? DB::table('payment_refunds as r')->join('payments as p', 'p.id', '=', 'r.payment_id')
                 ->whereIn('p.external_invoice_id', $eIds)->whereIn('r.status', ['succeeded', 'pending', 'manual'])
-                ->get(['p.external_invoice_id', 'r.amount', 'r.refunded_at', 'r.created_at', 'r.reason']) : collect();
+                ->get(['p.external_invoice_id', 'r.amount', 'r.refunded_at', 'r.created_at', 'r.reason', 'r.reopens_balance']) : collect();
             foreach ($ext as $e) {
                 $num = $e->number ?: ('INV-' . $e->id);
                 $entries[] = ['date' => $chargeOn($e->issued_at, $e->due_at, $e->created_at), 'kind' => 'charge', 'ref' => $num, 'inv_kind' => 'ext', 'inv_id' => (int) $e->id, 'inv_balance' => round((float) $e->balance_due, 2),
@@ -336,7 +338,7 @@ final class InvoiceController extends Controller
                 foreach ($extRefs->where('external_invoice_id', $e->id) as $r) {
                     $entries[] = ['date' => $d10($r->refunded_at ?: $r->created_at), 'kind' => 'refund', 'ref' => $num, 'inv_kind' => 'ext', 'inv_id' => (int) $e->id,
                         'inv_balance' => round((float) $e->balance_due, 2), 'title' => 'Refund to you',
-                        'detail' => $r->reason ? mb_substr((string) $r->reason, 0, 80) : null, 'charge' => round((float) $r->amount, 2), 'credit' => 0.0];
+                        'detail' => $refDetail($r), 'charge' => $r->reopens_balance ? round((float) $r->amount, 2) : 0.0, 'credit' => 0.0, 'amount' => round((float) $r->amount, 2), 'closed' => ! $r->reopens_balance];
                 }
                 $invoices[] = ['due' => $d10($e->due_at), 'total' => (float) $e->total, 'balance' => (float) $e->balance_due, 'paid_on' => $last, 'status' => strtolower((string) $e->status)];
             }
@@ -3040,18 +3042,18 @@ final class InvoiceController extends Controller
             $er = [];
             foreach (DB::table('payment_refunds as r')->join('payments as p', 'p.id', '=', 'r.payment_id')
                 ->whereIn('p.external_invoice_id', $extIds)->orderBy('r.refunded_at')
-                ->get(['r.id', 'p.external_invoice_id', 'r.amount', 'r.refund_method', 'r.status', 'r.reason', 'r.refunded_at']) as $r) {
+                ->get(['r.id', 'p.external_invoice_id', 'r.amount', 'r.refund_method', 'r.status', 'r.reason', 'r.refunded_at', 'r.reopens_balance']) as $r) {
                 $er['ext-' . $r->external_invoice_id][] = ['id' => (int) $r->id, 'date' => $r->refunded_at, 'amount' => (float) $r->amount,
-                    'method' => $r->refund_method, 'status' => $r->status, 'reason' => $r->reason];
+                    'method' => $r->refund_method, 'status' => $r->status, 'reason' => $r->reason, 'owes_again' => (bool) $r->reopens_balance];
             }
             foreach ($formatted as &$row) {
                 $k = (string) ($row['id'] ?? '');
                 if (! isset($er[$k])) continue;
                 $row['refunds'] = $er[$k];
-                $back = 0.0;
-                foreach ($er[$k] as $x) if (in_array($x['status'], ['succeeded', 'pending', 'manual'], true)) $back += $x['amount'];
+                $back = 0.0; $again = 0.0;
+                foreach ($er[$k] as $x) if (in_array($x['status'], ['succeeded', 'pending', 'manual'], true)) { $back += $x['amount']; if ($x['owes_again']) $again += $x['amount']; }
                 $row['amount_refunded'] = round($back, 2);
-                if ($back > 0.005 && (float) ($row['balance_due'] ?? 0) <= 0.005 && $back >= (float) ($row['total'] ?? 0) - 0.005) $row['status_label'] = 'Refunded';
+                if ($back > 0.005 && (float) ($row['balance_due'] ?? 0) <= 0.005 && $back >= (float) ($row['total'] ?? 0) - 0.005) $row['status_label'] = $again > 0.005 ? 'Owing again' : 'Refunded';
             }
             unset($row);
         }
@@ -3068,7 +3070,7 @@ final class InvoiceController extends Controller
             ->join('payments as p', 'p.id', '=', 'r.payment_id')
             ->whereIn('p.invoice_id', $ids)
             ->orderBy('r.refunded_at')
-            ->get(['r.id', 'p.invoice_id', 'r.amount', 'r.refund_method', 'r.status', 'r.reason', 'r.refunded_at']);
+            ->get(['r.id', 'p.invoice_id', 'r.amount', 'r.refund_method', 'r.status', 'r.reason', 'r.refunded_at', 'r.reopens_balance']);
 
         $payByInv = [];
         $paidByInv = [];
@@ -3096,6 +3098,7 @@ final class InvoiceController extends Controller
                 'method' => $r->refund_method,
                 'status' => $r->status,
                 'reason' => $r->reason,
+                'owes_again' => (bool) $r->reopens_balance,
             ];
             if (in_array($r->status, ['succeeded', 'pending', 'manual'], true)) {
                 $refundedByInv[$r->invoice_id] = ($refundedByInv[$r->invoice_id] ?? 0) + (float) $r->amount;

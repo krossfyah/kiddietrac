@@ -51,6 +51,12 @@ final class InvoiceReminders
         /* RECEIPT COPY (rcg1201, 2026-12-01, Anthony: receipts "bcc info@ilearnhcc.com"). Comma-separated addresses that
            get a hidden copy of every payment receipt and refund notice (PaidMail). Empty = nobody (never a default). */
         'receipt_copy_to'     => '',
+        /* REFUND COPIES (2026-12-02, Anthony: "refund email for agency should go to the admin/director as bcc and make
+           this configurable"). A hidden copy of every refund email to the agency admins and the invoice centre's
+           directors, on by Anthony's instruction; Billing setup > Who gets a copy turns it off or narrows it. */
+        'refund_cc_enabled'   => true,
+        'refund_cc_admins'    => true,
+        'refund_cc_directors' => true,
         'custom_message'      => '',
     ];
 
@@ -82,6 +88,28 @@ final class InvoiceReminders
         }
 
         return array_slice($out, 0, 5);
+    }
+
+    /** The hidden copies of a refund email: the admins/directors (refund_cc_*), then the receipt-copy addresses. */
+    public static function refundCopies(int $agencyId, ?int $centreId, ?int $familyId, array $familyEmails = []): array
+    {
+        $cfg = self::cfg($agencyId);
+        $staff = self::scheduledCopies($agencyId, $centreId, array_merge($cfg, [
+            'cc_enabled' => ! empty($cfg['refund_cc_enabled']), 'cc_admins' => ! empty($cfg['refund_cc_admins']),
+            'cc_directors' => ! empty($cfg['refund_cc_directors']), 'cc_staff' => [], 'cc_admin' => false,
+        ]), $familyId);
+        // Platform admins are not agency staff (AgencyOutsiders) - never copied on a family's refund.
+        $out = [];
+        if ($staff) {
+            $ids = \App\Support\AgencyOutsiders::ids();
+            $drop = $ids ? DB::table('users')->whereIn('id', $ids)->pluck('email')->map(fn ($e) => mb_strtolower(trim((string) $e)))->all() : [];
+            $staff = array_values(array_diff($staff, $drop));
+        }
+        $fam = array_map(fn ($x) => mb_strtolower(trim((string) $x)), $familyEmails);
+        foreach (array_merge($staff, self::receiptCopies($agencyId, $familyEmails)) as $e) {
+            if (! in_array($e, $out, true) && ! in_array($e, $fam, true)) $out[] = $e;
+        }
+        return array_slice($out, 0, 15);
     }
 
     public static function days($csv): array

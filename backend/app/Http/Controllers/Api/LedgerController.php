@@ -168,14 +168,14 @@ final class LedgerController extends Controller
             ->where('p.family_id', $familyId)
             ->whereIn('pr.status', ['succeeded', 'pending', 'manual'])
             ->orderBy('pr.refunded_at')
-            ->select('pr.refunded_at', 'pr.amount', 'pr.reason')
+            ->select('pr.refunded_at', 'pr.amount', 'pr.reason', 'pr.reopens_balance')
             ->get()->each(function ($r) use ($entries) {
                 $entries->push([
                     'date' => $r->refunded_at,
                     'type' => 'refund',
                     'reference' => null,
-                    'description' => 'Refund: ' . ($r->reason ?: 'other'),
-                    'debit' => (float) $r->amount,
+                    'description' => 'Refund: ' . ($r->reason ?: 'other') . ($r->reopens_balance ? '' : ' — $' . number_format((float) $r->amount, 2) . ' taken off the invoice'),
+                    'debit' => $r->reopens_balance ? (float) $r->amount : 0,
                     'credit' => 0,
                     'status' => 'refunded',
                 ]);

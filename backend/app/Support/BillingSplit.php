@@ -360,7 +360,7 @@ final class BillingSplit
         // Money in: each payment net of its refunds; unattributed money is shared in proportion to the shares.
         $pays = empty($invoice->id) ? collect() : DB::table('payments')->where('invoice_id', $invoice->id)->whereNotIn('status', ['failed', 'refunded', 'void'])
             ->get(['id', 'amount', 'payer_guardian_id']);
-        $refunds = $pays->isEmpty() ? [] : DB::table('payment_refunds')->whereIn('payment_id', $pays->pluck('id'))->where('status', 'succeeded')
+        $refunds = $pays->isEmpty() ? [] : DB::table('payment_refunds')->whereIn('payment_id', $pays->pluck('id'))->where('status', 'succeeded')->where('reopens_balance', 1)
             ->groupBy('payment_id')->selectRaw('payment_id, SUM(amount) a')->pluck('a', 'payment_id')->all();
         $net = fn ($p) => round((float) $p->amount - (float) ($refunds[$p->id] ?? 0), 2);
         $unassigned = round($pays->whereNull('payer_guardian_id')->sum($net), 2);

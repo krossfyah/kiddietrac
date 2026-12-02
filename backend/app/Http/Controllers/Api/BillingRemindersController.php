@@ -182,6 +182,9 @@ final class BillingRemindersController extends Controller
             'cc_staff'            => ['nullable', 'array', 'max:50'],
             'cc_staff.*'          => ['integer'],
             'receipt_copy_to'     => ['nullable', 'string', 'max:300'],   // rcg1201
+            'refund_cc_enabled'   => ['nullable', 'boolean'],
+            'refund_cc_admins'    => ['nullable', 'boolean'],
+            'refund_cc_directors' => ['nullable', 'boolean'],
         ]);
 
         $current = $this->read($agencyId);

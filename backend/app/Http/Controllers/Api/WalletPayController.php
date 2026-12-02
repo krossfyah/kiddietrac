@@ -73,7 +73,8 @@ class WalletPayController extends Controller
         $paid = (float) DB::table('payments')->where('invoice_id', $invoice->id)->where('status', 'succeeded')->sum('amount');
         // Refunded money is owed again; a void, draft or refunded invoice owes nothing (2026-11-05: a void one could be paid).
         $back = (float) DB::table('payment_refunds')->join('payments', 'payments.id', '=', 'payment_refunds.payment_id')
-            ->where('payments.invoice_id', $invoice->id)->whereIn('payment_refunds.status', ['succeeded', 'pending', 'manual'])->sum('payment_refunds.amount');
+            ->where('payments.invoice_id', $invoice->id)->whereIn('payment_refunds.status', ['succeeded', 'pending', 'manual'])
+            ->where('payment_refunds.reopens_balance', 1)->sum('payment_refunds.amount');   // one taken off the invoice is not owed
         $due = in_array($invoice->status, ['void', 'draft', 'refunded'], true) ? 0.0 : round((float) $invoice->total - $paid + $back, 2);
         $gid = \App\Support\BillingSplit::guardianFor((int) $request->user()->id, (int) $invoice->family_id);
         if ($gid && ($share = \App\Support\BillingSplit::shareFor($invoice, $gid))) {

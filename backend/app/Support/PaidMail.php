@@ -182,9 +182,10 @@ final class PaidMail
             $rr = is_object($paymentId) ? null : DB::table('payment_refunds')->where('payment_id', (int) $p->id)
                 ->whereBetween('amount', [$amount - 0.005, $amount + 0.005])->orderByDesc('id')->first();
             $rno = $rr ? 'RF-' . str_pad((string) $rr->id, 6, '0', STR_PAD_LEFT) : 'RF-' . preg_replace('/^R-?/', '', (string) $f['receipt_no']);
+            $reopen = ! $rr || (int) ($rr->reopens_balance ?? 1) === 1;   // taken off the invoice, or the invoice stays as billed
             $rwhen = \Illuminate\Support\Carbon::parse($rr->refunded_at ?? $rr->created_at ?? now())->tz(AgencyTime::tz($aid))->format('j F Y');
             $attach = [];
-            $rp = PaymentReceipt::refundPdf($paymentId, ['amount' => $amount, 'no' => $rno, 'when' => $rwhen, 'reason' => $reason, 'back' => $back]);
+            $rp = PaymentReceipt::refundPdf($paymentId, ['amount' => $amount, 'no' => $rno, 'when' => $rwhen, 'reason' => $reason, 'back' => $back, 'taken_off' => ! $reopen]);
             if ($rp) $attach[] = ['data' => $rp, 'name' => 'Refund receipt ' . $rno . '.pdf'];
             $gid = ($native && $p->payer_guardian_id && BillingSplit::shareFor($inv, (int) $p->payer_guardian_id)) ? (int) $p->payer_guardian_id : null;
             $ip = self::invoicePdf($inv, $native ? 'native' : 'external', $gid);
@@ -199,9 +200,13 @@ final class PaidMail
             if ($number !== '') $rows[] = ['Invoice refunded', '<strong>' . e($number) . '</strong>'];
             $rows[] = ['Original payment', e((string) $f['amount']) . ' &middot; ' . e((string) $f['when']) . ' &middot; ' . e((string) $f['method'])];
             $rows[] = ['Original receipt', e((string) $f['receipt_no'])];
+            if (! $reopen) $rows[] = ['Your invoice', e($money) . ' taken off it &middot; nothing more to pay for this refund'];
             $why = trim((string) $reason);
             $am = \App\Services\AgencyMailer::forAgency($aid);
-            $copies = $testTo !== null ? [] : InvoiceReminders::receiptCopies($aid, array_map(fn ($g) => (string) $g['email'], $people));   // rcg1201
+            /* The agency's copy (2026-12-02): admins + the centre's directors (Billing setup > Who gets a copy), plus the
+               receipt-copy addresses. A test sends to the one address only. */
+            $copies = $testTo !== null ? [] : InvoiceReminders::refundCopies($aid, ! empty($inv->centre_id) ? (int) $inv->centre_id : null,
+                (int) ($p->family_id ?? 0) ?: null, array_map(fn ($g) => (string) $g['email'], $people));
             foreach ($people as $g) {
                 $to = (string) $g['email'];
                 if ($to === '' || ($testTo === null && InvoiceReminders::bounced($to))) continue;

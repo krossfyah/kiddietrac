@@ -150,10 +150,10 @@ class AccountLedgerController extends Controller
         foreach (DB::table('payment_refunds as pr')->join('payments as p', 'p.id', '=', 'pr.payment_id')
             ->whereIn('p.family_id', $allFamilyIds)
             ->whereNotIn(DB::raw('LOWER(pr.status)'), ['failed', 'cancelled', 'void'])
-            ->get(['p.family_id', 'pr.amount']) as $r) {
+            ->get(['p.family_id', 'pr.amount', 'pr.reopens_balance']) as $r) {
             $fid = (int) $r->family_id;
             $paidIn[$fid] = ($paidIn[$fid] ?? 0) - (float) $r->amount;
-            $outstanding[$fid] = ($outstanding[$fid] ?? 0) + (float) $r->amount;
+            if ($r->reopens_balance) $outstanding[$fid] = ($outstanding[$fid] ?? 0) + (float) $r->amount;   // not when taken off the invoice
         }
 
         // ── PAYABLE, per user, two queries ──────────────────────────────────
@@ -602,15 +602,17 @@ class AccountLedgerController extends Controller
         foreach (DB::table('payment_refunds as pr')->join('payments as p', 'p.id', '=', 'pr.payment_id')
             ->whereIn('p.family_id', $famIds)
             ->get(['pr.id', 'pr.amount', 'pr.reason', 'pr.refund_method', 'pr.status',
-                   'pr.refunded_at', 'pr.created_at', 'pr.notes', 'p.reference_number']) as $r) {
+                   'pr.refunded_at', 'pr.created_at', 'pr.notes', 'p.reference_number', 'pr.reopens_balance']) as $r) {
             $ok = ! in_array(strtolower((string) $r->status), ['failed', 'cancelled', 'void'], true);
             $amt = (float) $r->amount;
-            if ($ok) { $refunded += $amt; $balance += $amt; }
+            $again = $ok && (bool) $r->reopens_balance;   // taken off the invoice = nothing owed again (2026-12-02)
+            if ($ok) { $refunded += $amt; }
+            if ($again) { $balance += $amt; }
             $entries[] = [
                 'date' => $r->refunded_at ?: $r->created_at, 'kind' => 'refund', 'direction' => 'owed',
                 'reference' => $r->reference_number ?: ('REF-' . $r->id),
-                'description' => 'Refund' . ($r->refund_method ? ' — ' . self::methodLabel($r->refund_method) : ''),
-                'status' => $r->status, 'debit' => $ok ? $amt : 0.0, 'credit' => 0.0,
+                'description' => 'Refund' . ($r->refund_method ? ' — ' . self::methodLabel($r->refund_method) : '') . ($ok && ! $again ? ' (taken off the invoice)' : ''),
+                'status' => $r->status, 'debit' => $again ? $amt : 0.0, 'credit' => 0.0,
                 'note' => trim((string) ($r->reason ?: $r->notes)) ?: null,
             ];
         }

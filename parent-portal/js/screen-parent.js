@@ -2353,7 +2353,8 @@
       rows.slice().reverse().forEach(function (e, i) {
         var pay = e.kind === 'payment', pend = e.kind === 'pending', ref = e.kind === 'refund';
         var icon = pay ? '✅' : (pend ? '⏳' : (ref ? '↩️' : '🧾'));
-        var amtTxt = pay ? '−' + _m2(e.credit) : (pend ? _m2(e.pending_amount) : '+' + _m2(e.charge));
+        // A refund taken off the invoice owes nothing: its amount, not "+" (2026-12-02).
+        var amtTxt = pay ? '−' + _m2(e.credit) : (pend ? _m2(e.pending_amount) : (ref && e.closed ? _m2(e.amount) : '+' + _m2(e.charge)));
         var amtInk = pay ? '#15803D' : (pend ? '#94A3B8' : (ref ? '#B45309' : '#0F172A'));
         var sub = [e.detail, pend ? 'not counted until it clears' : null].filter(Boolean).join(' · ');
         var iref = e.inv_id ? { kind: e.inv_kind, id: e.inv_id, number: e.ref, balance: e.inv_balance } : null;
@@ -2380,7 +2381,7 @@
               sub ? Dom.el('div', { style: 'font-size:12px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;' }, sub) : Dom.el('span', {}),
             ]),
           ]));
-          g.appendChild(Dom.el('div', { style: 'text-align:right;font-weight:700;color:' + (ref ? '#B45309' : '#0F172A') + ';' }, (e.charge ? _m2(e.charge) : '')));
+          g.appendChild(Dom.el('div', { style: 'text-align:right;font-weight:700;color:' + (ref ? '#B45309' : '#0F172A') + ';' }, (e.charge ? _m2(e.charge) : (ref && e.closed ? '(' + _m2(e.amount) + ')' : ''))));
           g.appendChild(Dom.el('div', { style: 'text-align:right;font-weight:700;color:' + (pend ? '#94A3B8' : '#15803D') + ';' }, pay ? _m2(e.credit) : (pend ? _m2(e.pending_amount) + ' ⏳' : '')));
           g.appendChild(Dom.el('div', { style: 'text-align:right;font-weight:800;color:#334155;' }, _m2(e.balance)));
           g.appendChild(iref ? ktKebab(iref) : Dom.el('div', {}));
@@ -2725,7 +2726,7 @@
       wrap.appendChild(line(
         '↩',
         when(r.date) + ' · Refund' + (r.reason ? ' — ' + r.reason : ''),
-        sent ? null : 'Approved — your centre will arrange the payment with you',
+        [sent ? null : 'Approved — your centre will arrange the payment with you', r.owes_again === false ? 'Taken off this invoice' : null].filter(Boolean).join(' · ') || null,
         '−' + money(r.amount),
         '#B45309',
         false

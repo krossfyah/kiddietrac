@@ -456,6 +456,16 @@
       ins.receipt_copy_to = rcIn; rcW.appendChild(rcIn);
       rcW.appendChild(Dom.el('div', { style: 'font-size:12px;color:#64748B;margin-top:4px;' }, 'Receipts and refund notices, as a hidden copy (BCC). Separate several addresses with commas.'));
       c3.appendChild(rcW);
+      /* REFUND COPIES (2026-12-02): a hidden copy of every refund email to the admins and the invoice centre's directors. */
+      var rfW = Dom.el('div', { style: 'margin-top:14px;' });
+      rfW.appendChild(toggleRow('refund_cc_enabled', 'Send a hidden copy (BCC) of every refund email to staff', r.refund_cc_enabled !== false));
+      var rfBody = Dom.el('div', { style: 'padding-left:22px;' });
+      rfBody.appendChild(toggleRow('refund_cc_admins', 'Agency admins', r.refund_cc_admins !== false));
+      rfBody.appendChild(toggleRow('refund_cc_directors', 'Directors of the invoice\u2019s centre', r.refund_cc_directors !== false));
+      rfW.appendChild(rfBody);
+      function rfShow() { var on = ins.refund_cc_enabled.checked; rfBody.style.opacity = on ? '' : '.45'; rfBody.querySelectorAll('input').forEach(function (x) { x.disabled = !on; }); }
+      ins.refund_cc_enabled.addEventListener('change', rfShow); rfShow();
+      c3.appendChild(rfW);
       wrap.appendChild(c3);
 
       var c4 = card('Delivery', '');
@@ -492,6 +502,9 @@
           channel_email: ins.channel_email.checked,
           custom_message: ins.custom_message.value || '',
           receipt_copy_to: ins.receipt_copy_to.value || '',
+          refund_cc_enabled: ins.refund_cc_enabled.checked,
+          refund_cc_admins: ins.refund_cc_admins.checked,
+          refund_cc_directors: ins.refund_cc_directors.checked,
         };
         saveBtn.disabled = true; msg.style.color = '#1F6080'; msg.textContent = 'Saving…';
         Api.post('/admin/billing-reminders', payload).then(function () {

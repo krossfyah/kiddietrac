@@ -481,6 +481,12 @@
         </select>
         <label style="font-size:13px;font-weight:600;margin-top:10px;display:block;">Notes</label>
         <textarea id="rf-notes" rows="3" style="width:100%;padding:9px;border:1px solid #E2E8F0;border-radius:8px;font-family:inherit;"></textarea>
+        <label style="font-size:13px;font-weight:600;margin-top:10px;display:block;">The invoice after this refund</label>
+        <select id="rf-bal" style="width:100%;padding:9px;border:1px solid #E2E8F0;border-radius:8px;">
+          <option value="">Choose…</option>
+          <option value="reopen">Keep it as billed: the balance goes back up by this amount</option>
+          <option value="reduce">Take this amount off the invoice: the balance stays the same</option>
+        </select>
         <div style="margin-top:14px;padding-top:12px;border-top:1px solid #E2E8F0;">
           <label style="font-size:13px;font-weight:600;display:block;">Your name</label>
           <input id="rf-name" type="text" placeholder="Your full name" style="width:100%;padding:9px;border:1px solid #E2E8F0;border-radius:8px;">
@@ -511,13 +517,15 @@
         const _name = (document.getElementById('rf-name').value || '').trim();
         if (_name.length < 2) return _say('Type your full name to approve this refund.');
         if (!_rfPad || _rfPad.isEmpty()) return _say('Please sign in the box to approve this refund.');
+        const _bal = document.getElementById('rf-bal').value;
+        if (!_bal) return _say('Choose what happens to the invoice after this refund.');
         try {
           const out = await Api.post('/refunds', {
             payment_id: pid, amount: amt,
             reason: document.getElementById('rf-reason').value,
             notes: document.getElementById('rf-notes').value,
             signature: _rfPad.toDataURL(),
-            signed_name: _name,
+            signed_name: _name, balance: _bal,
           });
           var _done = `<div style="background:#DCFCE7;color:#166534;padding:14px;border-radius:8px;">✓ Refund ${out.status} (${out.stripe_refund_id || 'manual'})</div>`;
           /* A manual refund has moved no money — the invoice is reversed and the family
@@ -597,6 +605,12 @@
       </select>
       <label style="font-size:13px;font-weight:600;margin-top:10px;display:block;">Notes</label>
       <textarea id="rfi-notes" rows="3" style="width:100%;padding:9px;border:1px solid #E2E8F0;border-radius:8px;font-family:inherit;"></textarea>
+      <label style="font-size:13px;font-weight:600;margin-top:10px;display:block;">The invoice after this refund</label>
+        <select id="rfi-bal" style="width:100%;padding:9px;border:1px solid #E2E8F0;border-radius:8px;">
+          <option value="">Choose…</option>
+          <option value="reopen">Keep it as billed: the balance goes back up by this amount</option>
+          <option value="reduce">Take this amount off the invoice: the balance stays the same</option>
+        </select>
       <div style="margin-top:14px;padding-top:12px;border-top:1px solid #E2E8F0;">
         <label style="font-size:13px;font-weight:600;display:block;">Your name</label>
         <input id="rfi-name" type="text" placeholder="Your full name" style="width:100%;padding:9px;border:1px solid #E2E8F0;border-radius:8px;">
@@ -625,6 +639,8 @@
       const name = (document.getElementById('rfi-name').value || '').trim();
       if (name.length < 2) return fail('Type your full name to approve this refund.');
       if (!pad || pad.isEmpty()) return fail('Please sign in the box to approve this refund.');
+      const bal = document.getElementById('rfi-bal').value;
+      if (!bal) return fail('Choose what happens to the invoice after this refund.');
 
       go.disabled = true; go.textContent = 'Approving…';
       try {
@@ -632,7 +648,7 @@
           kind: 'external', invoice_id: entry.id, amount: Number(amt.toFixed(2)),
           reason: document.getElementById('rfi-reason').value,
           notes: document.getElementById('rfi-notes').value,
-          signature: pad.toDataURL(), signed_name: name,
+          signature: pad.toDataURL(), signed_name: name, balance: bal,
         });
         out.innerHTML = `<div style="background:#DCFCE7;color:#166534;padding:14px;border-radius:8px;">✓ Refund ${esc(res.status)} — ${fmtMoney(amt)} recorded against ${esc(entry.reference || ('#' + entry.id))}.${res.status === 'manual' ? ' No money has been sent yet; arrange the payment as usual.' : ''}</div>`;
         go.textContent = 'Refund recorded';
