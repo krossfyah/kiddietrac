@@ -189,10 +189,25 @@ final class PaymentReceipt
         );
     }
 
-    private static function renderPdf(int|object $paymentId): ?string
+    /**
+     * THE REFUND RECEIPT (2026-12-02, Anthony: "the refund receipt should mimic the sale receipt and also cross reference
+     * the initial invoice that is being refunded"). The same till roll as the payment receipt - letterhead, dashed rules,
+     * barcode - headed REFUND, with the refund's own number, the invoice and the original receipt it reverses.
+     * $refund: amount (float), no (RF-…), when (date text), reason (?string), back (bool: money returned to the payer).
+     */
+    public static function refundPdf(int|object $paymentId, array $refund): ?string
+    {
+        return \App\Support\MessageTranslator::forDocument(
+            is_object($paymentId) ? (int) ($paymentId->family_id ?? 0)
+                : (int) (\Illuminate\Support\Facades\DB::table('payments')->where('id', $paymentId)->value('family_id') ?: 0),
+            fn () => self::renderPdf($paymentId, $refund)
+        );
+    }
+
+    private static function renderPdf(int|object $paymentId, ?array $refund = null): ?string
     {
         try {
-            $html = self::documentHtml($paymentId);
+            $html = self::documentHtml($paymentId, $refund);
             if (! $html) { return null; }
 
             $dompdf = new \App\Support\KtDompdf(['isRemoteEnabled' => true]);
@@ -310,7 +325,7 @@ final class PaymentReceipt
      * receipt is their paper and a parent forwarding it to an employer needs it to name
      * who took the money.
      */
-    public static function documentHtml(int|object $paymentId): ?string
+    public static function documentHtml(int|object $paymentId, ?array $refund = null): ?string
     {
         $f = self::facts($paymentId);
         if (! $f) { return null; }
@@ -347,6 +362,36 @@ final class PaymentReceipt
                 . ($f['fees'] > 0.005 ? $line('Service fee', number_format($f['fees'], 2)) : '');
         }
 
+        // Totals and "how", for a payment - or, for a refund (refundPdf), what was refunded, against what, and where to.
+        $rf = $refund !== null;
+        $totals = $line('Total', number_format($f['amount_raw'], 2), '16px', true)
+            . '<div style="height:4px;"></div>'
+            . $line('  Sub-total', number_format($sub, 2), '10px')
+            . ($f['fees'] > 0.005 ? $line('  Service fee', number_format($f['fees'], 2), '10px') : '')
+            . $line('  Balance', ltrim($f['balance'], '$'), '10px');
+        $how = $line('Paid by', $f['method'], '10px')
+            . ($f['reference'] !== '' ? $line('Ref', $f['reference'], '10px') : '')
+            . $line('Account', $f['family'], '10px');
+        $code = (string) $f['receipt_no'];
+        $foot = 'Payment receipt — not a childcare tax receipt.<br>Your tax receipt is issued separately at year end.';
+        if ($rf) {
+            $amt = round((float) ($refund['amount'] ?? 0), 2);
+            $code = (string) ($refund['no'] ?? ('RF-' . $f['receipt_no']));
+            $what = $line('Refund on invoice', '', '10px')
+                . $line('  ' . $f['number'], '-' . number_format($amt, 2))
+                . '<div style="height:4px;"></div>'
+                . $line('  Original receipt', $f['receipt_no'], '10px')
+                . $line('  Original payment', number_format($f['amount_raw'], 2), '10px')
+                . $line('  Paid on', $paidAt, '10px');
+            $totals = $line('Refund', '-' . number_format($amt, 2), '16px', true);
+            $why = trim((string) ($refund['reason'] ?? ''));
+            $how = $line(! empty($refund['back']) ? 'Refunded to' : 'Refund by', ! empty($refund['back']) ? $f['method'] : 'Arranged by centre', '10px')
+                . ($why !== '' ? '<div style="font-size:10px;margin:2px 0;">Reason: ' . $e($why) . '</div>' : '')
+                . $line('Account', $f['family'], '10px');
+            $foot = 'Refund receipt for invoice ' . $e($f['number']) . '.<br>'
+                . (! empty($refund['back']) ? 'Banks usually take 5 to 10 business days to show it.' : 'Your centre will arrange the payment with you.');
+        }
+
         /* The serrated edge, as a row of small triangles. A CSS zigzag would rely on
            gradient support dompdf only partly has; these are glyphs in the bundled
            DejaVu font and render the same everywhere. */
@@ -370,7 +415,7 @@ final class PaymentReceipt
 
             . '<div style="padding:10px 6px 4px;">'
             . $logo
-            . '<div style="text-align:center;font-size:17px;font-weight:700;letter-spacing:2px;">RECEIPT</div>'
+            . '<div style="text-align:center;font-size:17px;font-weight:700;letter-spacing:2px;">' . ($rf ? 'REFUND' : 'RECEIPT') . '</div>'
             . '<div style="text-align:center;font-size:12px;font-weight:700;margin-top:5px;">'
             . $e($f['agency']) . '</div>'
             . (count($addressLines)
@@ -385,36 +430,29 @@ final class PaymentReceipt
                 : '')
 
             . $rule
-            . $line('Date: ' . $paidAt, $f['receipt_no'], '10px')
+            . $line('Date: ' . ($rf ? (string) ($refund['when'] ?? $paidAt) : $paidAt), $code, '10px')
             . $rule
 
             // ── what was paid for ──
             . $what
 
             . $rule
-            . $line('Total', number_format($f['amount_raw'], 2), '16px', true)
-            . '<div style="height:4px;"></div>'
-            . $line('  Sub-total', number_format($sub, 2), '10px')
-            . ($f['fees'] > 0.005 ? $line('  Service fee', number_format($f['fees'], 2), '10px') : '')
-            . $line('  Balance', ltrim($f['balance'], '$'), '10px')
+            . $totals
             . $rule
 
             // ── how ──
-            . $line('Paid by', $f['method'], '10px')
-            . ($f['reference'] !== '' ? $line('Ref', $f['reference'], '10px') : '')
-            . $line('Account', $f['family'], '10px')
+            . $how
             . $rule
 
             . '<div style="text-align:center;font-size:16px;font-weight:700;letter-spacing:3px;'
-            . 'margin:10px 0 8px;">THANK YOU</div>'
+            . 'margin:10px 0 8px;">' . ($rf ? (! empty($refund['back']) ? 'REFUNDED' : 'REFUND APPROVED') : 'THANK YOU') . '</div>'
 
-            . '<div style="text-align:center;line-height:0;font-size:0;">' . self::code39($f['receipt_no']) . '</div>'
+            . '<div style="text-align:center;line-height:0;font-size:0;">' . self::code39($code) . '</div>'
             . '<div style="text-align:center;font-size:9px;letter-spacing:2px;margin-top:3px;">'
-            . $e($f['receipt_no']) . '</div>'
+            . $e($code) . '</div>'
 
             . '<div style="text-align:center;font-size:8px;color:#64748B;line-height:1.5;margin-top:9px;">'
-            . 'Payment receipt — not a childcare tax receipt.<br>'
-            . 'Your tax receipt is issued separately at year end.</div>'
+            . $foot . '</div>'
             . '</div>'
 
             . $tear

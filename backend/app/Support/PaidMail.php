@@ -149,9 +149,13 @@ final class PaidMail
      * Money given back on a payment. $status is the refund's: 'succeeded' / 'pending' (on its way to the card) or
      * 'manual' (approved; the centre pays it by other means). $reason is shown to the family as written, or nothing.
      */
-    /* refund1202: the refund confirmation PDF (RefundDocument, in the billing header, naming the original invoice) is
-       attached. $testTo sends ONE copy to that address only ("[TEST]", no family, no copies) and returns what went. */
-    public static function refunded(int|object $paymentId, float $amount, ?string $reason, string $status, ?string $testTo = null): array
+    /* refund1202 (2026-12-02, Anthony: "the refund receipt should mimic the sale receipt and also cross reference the
+       initial invoice that is being refunded with a copy of that original invoice in the email"). Attached: the REFUND
+       RECEIPT (PaymentReceipt::refundPdf - the sale receipt's till roll, headed REFUND, naming the invoice and original
+       receipt) and a copy of the ORIGINAL INVOICE (the payer's own split copy when it was a share). The header is the
+       billing header (invoice_hero): KiddieTrac's artwork, or a white-label agency's own colours.
+       $testTo sends ONE copy to that address only ("[TEST]", no family, no copies); $brand ('kt'|'agency') previews a look. */
+    public static function refunded(int|object $paymentId, float $amount, ?string $reason, string $status, ?string $testTo = null, ?string $brand = null): array
     {
         $sent = [];
         try {
@@ -172,18 +176,29 @@ final class PaidMail
             if ($testTo !== null) $people = [['email' => $testTo, 'first_name' => ($people[0]['first_name'] ?? 'there'), 'name' => null, 'guardian_id' => 0]];
             if (! $people) return $sent;
             $money = InvoiceMail::money($amount);
-            $pdf = RefundDocument::pdf($paymentId, $amount, $reason, $status);
-            $pdfName = RefundDocument::fileName($paymentId);
             $number = (string) ($f['number'] ?? '');
+            $back = in_array($status, ['succeeded', 'pending'], true);
+            // The refund's own number and date: its payment_refunds row (a partner refund has none - the receipt's).
+            $rr = is_object($paymentId) ? null : DB::table('payment_refunds')->where('payment_id', (int) $p->id)
+                ->whereBetween('amount', [$amount - 0.005, $amount + 0.005])->orderByDesc('id')->first();
+            $rno = $rr ? 'RF-' . str_pad((string) $rr->id, 6, '0', STR_PAD_LEFT) : 'RF-' . preg_replace('/^R-?/', '', (string) $f['receipt_no']);
+            $rwhen = \Illuminate\Support\Carbon::parse($rr->refunded_at ?? $rr->created_at ?? now())->tz(AgencyTime::tz($aid))->format('j F Y');
+            $attach = [];
+            $rp = PaymentReceipt::refundPdf($paymentId, ['amount' => $amount, 'no' => $rno, 'when' => $rwhen, 'reason' => $reason, 'back' => $back]);
+            if ($rp) $attach[] = ['data' => $rp, 'name' => 'Refund receipt ' . $rno . '.pdf'];
+            $gid = ($native && $p->payer_guardian_id && BillingSplit::shareFor($inv, (int) $p->payer_guardian_id)) ? (int) $p->payer_guardian_id : null;
+            $ip = self::invoicePdf($inv, $native ? 'native' : 'external', $gid);
+            if ($ip) $attach[] = ['data' => $ip, 'name' => 'Invoice ' . self::fileSafe($number !== '' ? $number : 'invoice') . '.pdf'];
             $method = trim((string) ($f['method'] ?? '')) ?: 'card';
             if (strcasecmp($method, 'card') === 0) $method = 'card';   // "to your card", but "to your Apple Pay"
-            $back = in_array($status, ['succeeded', 'pending'], true);
             $lead = $back
                 ? 'We have refunded <strong>' . e($money) . '</strong> to your ' . e($method)
                     . '. Banks usually take 5 to 10 business days to show it on your statement.'
                 : 'A refund of <strong>' . e($money) . '</strong> has been approved. <strong>' . e($f['agency']) . '</strong> will arrange the payment with you.';
-            $rows = [['Refund', e($money)], ['Original payment', e((string) $f['amount']) . ' &middot; ' . e((string) $f['when'])], ['Receipt', e((string) $f['receipt_no'])]];
-            if ($number !== '') $rows[] = ['Invoice', e($number)];
+            $rows = [['Refund', e($money) . ' &middot; ' . e($rwhen)], ['Refund receipt', e($rno)]];
+            if ($number !== '') $rows[] = ['Invoice refunded', '<strong>' . e($number) . '</strong>'];
+            $rows[] = ['Original payment', e((string) $f['amount']) . ' &middot; ' . e((string) $f['when']) . ' &middot; ' . e((string) $f['method'])];
+            $rows[] = ['Original receipt', e((string) $f['receipt_no'])];
             $why = trim((string) $reason);
             $am = \App\Services\AgencyMailer::forAgency($aid);
             $copies = $testTo !== null ? [] : InvoiceReminders::receiptCopies($aid, array_map(fn ($g) => (string) $g['email'], $people));   // rcg1201
@@ -194,7 +209,8 @@ final class PaidMail
                     . '<p style="margin:0;">' . $lead . '</p>'
                     . ($why !== '' ? '<p style="margin:12px 0 0;"><strong>Reason:</strong> ' . e($why) . '</p>' : '')
                     . InvoiceMail::details($rows)
-                    . ($pdf ? '<p style="margin:0 0 12px;">Your refund confirmation is attached as a PDF, with the invoice and payment it refunds.</p>' : '')
+                    . ($attach ? '<p style="margin:0 0 12px;">' . ($rp ? 'Your refund receipt is attached' . ($ip ? ', along with a copy of invoice <strong>' . e($number) . '</strong> it refunds' : '') : 'A copy of invoice <strong>' . e($number) . '</strong> is attached')
+                        . '. Keep them for your records.</p>' : '')
                     . '<p class="kt-muted" style="font-size:13px;color:#64748B;margin:0;">Questions about this refund? Reply to this email or contact '
                     . e($f['agency']) . '.</p>';
                 $html = \App\Services\EmailTemplate::wrap($aid, $body, [
@@ -204,18 +220,18 @@ final class PaidMail
                     'preheader' => ($back ? $money . ' is on its way back to you' : 'A refund of ' . $money . ' has been approved') . ' from ' . $f['agency'] . '.',
                     'invoice_hero' => InvoiceMail::hero('refund', $number, $money, $back ? 'back to your ' . $method : 'approved',
                         ! empty($inv->centre_id) ? (int) $inv->centre_id : null),
-                ]);
+                ] + ($brand !== null ? ['force_brand' => $brand] : []));
                 $subject = ($testTo !== null ? '[TEST] ' : '') . ($back ? 'Refund of ' . $money : 'Refund approved: ' . $money) . ($number !== '' ? ' — invoice ' . $number : '');
                 $bcc = $copies;
                 $copies = [];
-                $send = function ($m) use ($to, $g, $subject, $bcc, $pdf, $pdfName, $testTo) {
+                $send = function ($m) use ($to, $g, $subject, $bcc, $attach, $testTo) {
                     if ($testTo !== null) MailScope::platform($m); else MailScope::billing($m);
                     $m->to($to, $g['name'] ?: null)->subject($subject);
                     foreach ($bcc as $c) $m->bcc($c);
-                    if ($pdf) $m->attachData($pdf, $pdfName, ['mime' => 'application/pdf']);
+                    foreach ($attach as $a) $m->attachData($a['data'], $a['name'], ['mime' => 'application/pdf']);
                 };
                 if ($testTo !== null) \Illuminate\Support\Facades\Mail::html($html, $send); else $am->html($html, $send);
-                $sent[] = ['to' => $to, 'subject' => $subject, 'pdf' => $pdf ? [$pdfName, strlen($pdf)] : null];
+                $sent[] = ['to' => $to, 'subject' => $subject, 'attachments' => array_map(fn ($a) => [$a['name'], strlen($a['data'])], $attach)];
             }
         } catch (Throwable $e) {
             Log::warning('refund email failed', ['payment' => $paymentId, 'msg' => $e->getMessage()]);
