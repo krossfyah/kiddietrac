@@ -1564,7 +1564,10 @@ TXT;
             . '<tr><td bgcolor="#1FA2A6" style="font-size:0;line-height:0;background:#1FA2A6"><img src="https://api.kiddietrac.com/email/brand-gradient.png" width="600" height="6" alt="" style="display:block;border:0;width:100%;height:6px"></td></tr>'
 
             // Graphic 1: photo.
-            . '<tr><td><img src="https://www.kiddietrac.com/images/life/colouring-800.jpg" width="600" alt="An educator and a child colouring a butterfly together" style="display:block;border:0;width:100%;max-width:600px;height:auto"></td></tr>'
+            // A revised proposal gets its own picture (2026-12-02, Anthony: "revised proposal email should [have] a new image vs the butterfly").
+            . ($revised
+                ? '<tr><td><img src="https://www.kiddietrac.com/images/life/director-laptop-800.jpg" width="600" alt="A centre director reviewing her proposal on a laptop" style="display:block;border:0;width:100%;max-width:600px;height:auto"></td></tr>'
+                : '<tr><td><img src="https://www.kiddietrac.com/images/life/colouring-800.jpg" width="600" alt="An educator and a child colouring a butterfly together" style="display:block;border:0;width:100%;max-width:600px;height:auto"></td></tr>')
 
             // Thank you + introduction.
             . '<tr><td class="kt-pad" style="padding:28px 40px 6px">'
