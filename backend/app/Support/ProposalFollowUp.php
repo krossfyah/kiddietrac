@@ -108,7 +108,7 @@ final class ProposalFollowUp
             $html = self::html($q, $lead, $pb, $signUrl, $n);
             Mail::html($html, function ($m) use ($lead, $q, $pb, $bytes) {
                 MailScope::platform($m);
-                $m->to($lead->email, $lead->name ?: null)->subject('Following up: your KiddieTrac proposal ' . ($q->number ?: ''));
+                $m->to($lead->email, $lead->name ?: null)->subject('Following up: your ' . (SalesController::isRevised($q) ? 'revised ' : '') . 'KiddieTrac proposal ' . ($q->number ?: ''));
                 if (! empty($pb['email']) && filter_var($pb['email'], FILTER_VALIDATE_EMAIL)) $m->replyTo($pb['email'], $pb['name'] ?: 'KiddieTrac Sales');
                 $m->attachData($bytes, ($q->number ?: 'proposal') . '.pdf', ['mime' => 'application/pdf']);
             });
@@ -118,8 +118,9 @@ final class ProposalFollowUp
         }
         // The task is done, the email is on the lead, and the next one is booked.
         self::closeTask($q, 'Followed up automatically on ' . Carbon::now(self::TZ)->format('D M j, g:i A') . ' ET');
-        SalesActivity::create(['lead_id' => $lead->id, 'user_id' => null, 'type' => 'email', 'done' => true, 'due_date' => now()->toDateString(),
-            'body' => 'Followed up on proposal ' . ($q->number ?: '') . ' automatically (' . $n . ' of ' . (int) $q->followup_max . ') — emailed ' . $lead->email . ' with the sign link and the PDF.']);
+        $act = SalesActivity::create(['lead_id' => $lead->id, 'user_id' => null, 'type' => 'email', 'done' => true, 'due_date' => now()->toDateString(),
+            'body' => 'Followed up on ' . (SalesController::isRevised($q) ? 'revised ' : '') . 'proposal ' . ($q->number ?: '') . ' automatically (' . $n . ' of ' . (int) $q->followup_max . ') — emailed ' . $lead->email . ' with the sign link and the PDF.']);
+        SalesController::filePdfOnActivity($q, (int) $lead->id, $act, $bytes, ($q->number ?: 'proposal') . '.pdf');   // the PDF it carried (2026-12-02)
         $more = $n < (int) $q->followup_max;
         $next = $more ? self::nextAt((int) $q->followup_days) : null;
         $q->followups_sent = $n;
@@ -135,13 +136,15 @@ final class ProposalFollowUp
         $first = trim((string) strtok((string) ($lead->name ?: ''), ' ')) ?: 'there';
         $org = $lead->company ?: 'your centre';
         $rep = $pb['name'] ?: 'The KiddieTrac Team';
-        $sentOn = $q->sent_at ? Carbon::parse($q->sent_at)->tz(self::TZ)->format('F j') : null;
+        $revised = SalesController::isRevised($q);
+        $sentAt = $revised ? ($q->email_sent_at ?: $q->sent_at) : $q->sent_at;   // a revision: when that version went out
+        $sentOn = $sentAt ? Carbon::parse($sentAt)->tz(self::TZ)->format('F j') : null;
         $repLine = implode(' · ', array_filter([$pb['title'] ? e($pb['title']) : null,
             $pb['email'] ? '<a href="mailto:' . e($pb['email']) . '" style="color:' . $teal . ';text-decoration:none">' . e($pb['email']) . '</a>' : null,
             $pb['phone'] ? '<a href="tel:' . e(preg_replace('/[^0-9+]/', '', $pb['phone'])) . '" style="color:' . $teal . ';text-decoration:none">' . e($pb['phone']) . '</a>' : null])) ?: 'KiddieTrac';
         $lead1 = $n === 1
-            ? 'I wanted to follow up on the proposal I sent' . ($sentOn ? ' on ' . e($sentOn) : '') . ' for ' . e($org) . ', and see whether you had any questions.'
-            : 'Just checking in once more on the proposal for ' . e($org) . '. I know things get busy, so I am happy to make this easy.';
+            ? 'I wanted to follow up on the ' . ($revised ? 'revised ' : '') . 'proposal I sent' . ($sentOn ? ' on ' . e($sentOn) : '') . ' for ' . e($org) . ', and see whether you had any questions.'
+            : 'Just checking in once more on the ' . ($revised ? 'revised ' : '') . 'proposal for ' . e($org) . '. I know things get busy, so I am happy to make this easy.';
         return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>'
             . '<body style="margin:0;padding:0;background:#EEF3F6">'
             . '<div style="display:none;max-height:0;overflow:hidden">A quick follow-up on your KiddieTrac proposal.</div>'

@@ -558,8 +558,11 @@ class SalesController extends Controller
         $rows = SalesActivity::with('user:id,first_name,last_name')->where('lead_id', $q->lead_id)
             ->whereRaw('body REGEXP ?', [$base . '([^0-9]|$)'])->orderByDesc('created_at')->orderByDesc('id')->limit(300)->get();
         $iso = fn ($t) => $t ? \Illuminate\Support\Carbon::parse($t)->toIso8601String() : null;
+        // The PDF each email carried, kept since 2026-12-02 (filePdfOnActivity), opened from the History.
+        $files = \App\Http\Controllers\Api\SalesActivityFileController::forActivities($rows->pluck('id')->all());   // signed links, as on the lead
         $events = $rows->map(fn ($a) => ['at' => $iso($a->created_at), 'type' => $a->type, 'body' => (string) $a->body,
-            'by' => $a->user ? trim($a->user->first_name . ' ' . $a->user->last_name) : null])->values()->all();
+            'by' => $a->user ? trim($a->user->first_name . ' ' . $a->user->last_name) : null,
+            'files' => array_map(fn ($f) => ['id' => $f['id'], 'name' => $f['name'], 'url' => $f['url'], 'size' => $f['size']], $files[$a->id] ?? [])])->values()->all();
         $events[] = ['at' => $iso($q->created_at), 'type' => 'created', 'body' => 'Proposal ' . $base . ' created', 'by' => null];
 
         return response()->json(['history' => $events, 'state' => self::quoteState($q)]);
@@ -775,16 +778,33 @@ class SalesController extends Controller
     /** The signed PDF beside the lead's other files, attached to the history entry (like the NDA). */
     private function fileSignedOnLead(SalesQuote $q, SalesLead $lead, ?SalesActivity $act, string $bytes): void
     {
-        if (! $act) return;
+        self::filePdfOnActivity($q, (int) $lead->id, $act, $bytes, ($q->number ?: 'proposal') . '-signed.pdf');
+    }
+
+    /* EVERY PDF THAT WENT OUT IS KEPT (2026-12-02, Anthony: "all proposal history with files sent should be
+       tracked/stored on the lead proposal to show the history"). The exact PDF attached to an email (first send,
+       resend, revision, automatic follow-up, signed copy) is stored with the lead's files and attached to that email's
+       history entry, so the lead's history and the proposal's History both open the version the customer got. */
+    public static function filePdfOnActivity(SalesQuote $q, int $leadId, ?SalesActivity $act, string $bytes, string $name): void
+    {
+        if (! $act || $bytes === '') return;
         try {
-            $rel = 'sales-activity/' . (int) $lead->id . '/' . \Illuminate\Support\Str::uuid() . '.pdf';
+            $rel = 'sales-activity/' . $leadId . '/' . \Illuminate\Support\Str::uuid() . '.pdf';
             \Illuminate\Support\Facades\Storage::disk('public')->put($rel, $bytes);
-            DB::table('sales_activity_files')->insert(['activity_id' => $act->id, 'lead_id' => (int) $lead->id, 'kind' => 'document',
-                'original_name' => ($q->number ?: 'proposal') . '-signed.pdf', 'file_url' => '/storage/' . $rel, 'mime' => 'application/pdf', 'size' => strlen($bytes),
+            DB::table('sales_activity_files')->insert(['activity_id' => $act->id, 'lead_id' => $leadId, 'kind' => 'document',
+                'original_name' => $name, 'file_url' => '/storage/' . $rel, 'mime' => 'application/pdf', 'size' => strlen($bytes),
                 'uploaded_by_id' => auth()->id(), 'created_at' => now(), 'updated_at' => now()]);
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::warning('signed proposal filing failed', ['quote' => $q->id, 'error' => $e->getMessage()]);
+            \Illuminate\Support\Facades\Log::warning('proposal PDF filing failed', ['quote' => $q->id, 'file' => $name, 'error' => $e->getMessage()]);
         }
+    }
+
+    /* A REVISED PROPOSAL SAYS SO (2026-12-02, Anthony: "when editing a lead proposal quote and resending it out it
+       should state revised proposal ... in the email and the log history"). Revision 2 and later (quoteUpdate moves the
+       revision once per version the customer has had) is "revised" in the subject, the email, follow-ups and the log. */
+    public static function isRevised(SalesQuote $q): bool
+    {
+        return (int) ($q->revision ?? 1) > 1;
     }
 
     /** For ProposalSignController (public signing page). */
@@ -1453,12 +1473,16 @@ TXT;
             self::ensureSignToken($q);
         }
         $bytes = $this->quotePdfBytes($q);
+        $revised = self::isRevised($q);
+        // When the customer last got this proposal (any earlier version), for "replaces the one we sent on ...".
+        $lastOut = collect([$q->email_sent_at ?? null, $q->sent_at])->filter()->map(fn ($t) => \Illuminate\Support\Carbon::parse($t))->max();
+        $subject = ($revised ? 'Your revised KiddieTrac proposal ' : 'Your KiddieTrac proposal ') . ($q->number ?: '');
 
         try {
-            $body = $this->proposalEmailHtml($q, $lead, $note !== '' ? $note : null);
-            Mail::html($body, function ($m) use ($lead, $q, $bytes, $cc, $bcc) {
+            $body = $this->proposalEmailHtml($q, $lead, $note !== '' ? $note : null, $revised ? ($lastOut ?: false) : null);
+            Mail::html($body, function ($m) use ($lead, $q, $bytes, $cc, $bcc, $subject) {
                 \App\Support\MailScope::platform($m);   // sales, not tenant mail
-                $m->to($lead->email, $lead->name ?: null)->subject('Your KiddieTrac proposal ' . ($q->number ?: ''));
+                $m->to($lead->email, $lead->name ?: null)->subject($subject);
                 if ($cc) $m->cc($cc);
                 if ($bcc) $m->bcc($bcc);
                 // The email says "just reply": send replies to the sales contact, not the no-reply sender.
@@ -1478,10 +1502,13 @@ TXT;
             $q->save();
         }
         $this->proposalWentOut($q, 'emailed');
-        $this->logActivity($lead, 'email', 'Proposal ' . ($q->number ?: '') . ' emailed to ' . $lead->email
+        $act = $this->logActivity($lead, 'email', ($revised ? 'Revised proposal ' : 'Proposal ') . ($q->number ?: '') . ' emailed to ' . $lead->email
             . ($cc ? ' · CC ' . implode(', ', $cc) : '') . ($bcc ? ' · BCC ' . implode(', ', $bcc) : '')
             . ($note !== '' ? "\nNote in the email: " . $note : '')
-            . ($fuDays ? "\nAutomatic follow-up every " . $fuDays . ' day' . ($fuDays === 1 ? '' : 's') . ', up to ' . $fuMax . ' time' . ($fuMax === 1 ? '' : 's') . ', until it is signed.' : ''), null);
+            . ($fuDays ? "\nAutomatic follow-up every " . $fuDays . ' day' . ($fuDays === 1 ? '' : 's') . ', up to ' . $fuMax . ' time' . ($fuMax === 1 ? '' : 's') . ', until it is signed.' : '')
+            . ($revised ? "\nRevision " . (int) $q->revision . ': replaces the version sent' . ($lastOut ? ' ' . $lastOut->copy()->tz('America/Toronto')->format('M j, Y g:i A') . ' ET' : ' before') : '')
+            . "\nSubject: " . $subject . "\nAttached: " . ($q->number ?: 'proposal') . '.pdf', null);
+        self::filePdfOnActivity($q, (int) $lead->id, $act, $bytes, ($q->number ?: 'proposal') . '.pdf');
         // Remembered for "Resend proposal" (2026-10-23): the note, CC and BCC come back prefilled.
         DB::table('sales_quotes')->where('id', $q->id)->update(['email_note' => $note !== '' ? $note : null,
             'email_cc' => $cc ? json_encode(array_values($cc)) : null, 'email_bcc' => $bcc ? json_encode(array_values($bcc)) : null]);
@@ -1500,8 +1527,10 @@ TXT;
      * dates here — they live only in the attached PDF. Email-client safe: tables, inline styles,
      * hosted https images, no background images.
      */
-    private function proposalEmailHtml(SalesQuote $q, SalesLead $lead, ?string $note = null): string
+    private function proposalEmailHtml(SalesQuote $q, SalesLead $lead, ?string $note = null, $revisedSince = null): string
     {
+        // $revisedSince: null = first version; a date = revised, replacing what went out then; false = revised, date unknown.
+        $revised = $revisedSince !== null;
         $navy = '#1E2A5E'; $teal = '#1F6080'; $muted = '#5B6B7C';
         $first = trim((string) strtok((string) ($lead->name ?: ''), ' ')) ?: 'there';
         $org = $lead->company ?: 'your centre';
@@ -1525,7 +1554,7 @@ TXT;
             . '[data-ogsc] .kt-band,[data-ogsb] .kt-band{background:#081C41 !important}[data-ogsc] .kt-card,[data-ogsb] .kt-card{background:#ffffff !important}[data-ogsc] .kt-h{color:#1E2A5E !important}'
             . '@media (max-width:600px){.kt-col{display:block !important;width:100% !important;padding:0 0 10px !important}.kt-pad{padding-left:20px !important;padding-right:20px !important}}</style></head>'
             . '<body style="margin:0;padding:0;background:#EEF3F6">'
-            . '<div style="display:none;max-height:0;overflow:hidden">Thank you for your interest in KiddieTrac, the Smart Childcare Management Platform. Your proposal is attached.</div>'
+            . '<div style="display:none;max-height:0;overflow:hidden">' . ($revised ? 'Your revised KiddieTrac proposal is attached. It replaces the earlier version. ' : '') . 'Thank you for your interest in KiddieTrac, the Smart Childcare Management Platform. Your proposal is attached.</div>'
             . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#EEF3F6"><tr><td align="center" style="padding:24px 10px">'
             . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" class="kt-card" style="width:100%;max-width:600px;background:#ffffff;border-radius:16px;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#0D1B2A">'
 
@@ -1541,6 +1570,12 @@ TXT;
             . '<tr><td class="kt-pad" style="padding:28px 40px 6px">'
             . '<div class="kt-h" style="font-size:24px;line-height:1.3;font-weight:bold;color:' . $navy . ';margin:0 0 14px">Thank you for considering KiddieTrac</div>'
             . '<p style="margin:0 0 14px;font-size:15px;line-height:1.65">Hi ' . e($first) . ',</p>'
+            // Revised: said first, before anything else (2026-12-02).
+            . ($revised ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#FFF7E6;border:1px solid #F5D28A;border-radius:10px"><tr><td style="padding:14px 18px;font-size:15px;line-height:1.6;color:#0D1B2A">'
+                . '<div style="font-weight:bold;color:#8A5A00;margin-bottom:4px">&#128221; Revised proposal</div>'
+                . 'We have updated your proposal' . ($revisedSince ? ' since the one we sent on ' . e(\Illuminate\Support\Carbon::parse($revisedSince)->tz('America/Toronto')->format('F j, Y')) : '')
+                . '. The revised version, <strong>' . e($q->number) . '</strong>, is attached and replaces the earlier one, so please use this version.'
+                . '</td></tr></table>' : '')
             // The sender's own words, when they added some (2026-10-23).
             . ($note ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#F4F9FB;--kt-edge:#1FA2A6;border-radius:0 10px 10px 0"><tr><td style="padding:14px 18px;font-size:15px;line-height:1.65;color:#0D1B2A">'
                 . nl2br(e($note)) . '<div style="margin-top:8px;font-size:13px;color:' . $muted . '">— ' . e($rep) . '</div></td></tr></table>' : '')
@@ -1560,7 +1595,7 @@ TXT;
             // The proposal + next steps.
             . '<tr><td class="kt-pad" style="padding:22px 40px 4px">'
             . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="--kt-edge:#2C8AAC;background:#F4F9FB;border-radius:0 10px 10px 0"><tr><td style="padding:16px 18px;font-size:14.5px;line-height:1.6">'
-            . '<div style="font-weight:bold;color:' . $navy . ';margin-bottom:4px">&#128206; Your proposal is attached</div>'
+            . '<div style="font-weight:bold;color:' . $navy . ';margin-bottom:4px">&#128206; Your ' . ($revised ? 'revised ' : '') . 'proposal is attached</div>'
             . 'We have put together a proposal for ' . e($org) . ', attached to this email as a PDF together with our terms and conditions.'
             . '</td></tr></table>'
             . ($signUrl ? '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:20px auto 4px"><tr><td align="center" bgcolor="#1F6080" style="border-radius:10px;background:#1F6080">'

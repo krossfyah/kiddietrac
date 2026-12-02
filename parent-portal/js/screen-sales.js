@@ -1734,6 +1734,12 @@
             el('div', { style: 'font-size:12px;color:#64748B' }, [fmtStamp(h.at) + (h.by ? ' · ' + h.by : '')]),
             el('div', { style: 'font-weight:700;margin-top:1px;overflow-wrap:anywhere' }, [lines[0]]),
             lines.length > 1 ? el('ul', { style: 'margin:4px 0 0 18px;padding:0;color:#475569;overflow-wrap:anywhere' }, lines.slice(1).filter(function (x) { return x.trim(); }).map(function (x) { return el('li', { style: 'margin:2px 0' }, [x]); })) : null,
+            /* The PDF that email carried (2026-12-02): the exact version the customer got. */
+            (h.files && h.files.length) ? el('div', { style: 'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px' }, h.files.map(function (f) {
+              var href = f.url;
+              return el('a', { href: href, target: '_blank', rel: 'noopener', onclick: function (ev) { if (window.KT && KT.openFile) { ev.preventDefault(); KT.openFile(href, { title: f.name, filename: f.name, label: 'Proposal sent' }); } }, style: 'display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid #CBD5E1;border-radius:8px;background:#fff;color:#1E3A8A;font-weight:700;font-size:12.5px;text-decoration:none' },
+                ['📄 ' + f.name + (f.size ? ' · ' + Math.max(1, Math.round(f.size / 1024)) + ' KB' : '')]);
+            })) : null,
           ]),
         ]));
       });
