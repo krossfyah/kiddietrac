@@ -2133,9 +2133,38 @@
          banners and the export still cover every sign-off. The table is marked server-paged, so kt-table-filter
          keeps only its header sorting, which is re-applied here to the whole list. */
       var COLS = ['Form', 'Description', 'Signed by', 'Signed (agency time)', 'Copy emailed', 'Sent back', 'Counter-signed', 'Synced'];
+      /* MORE FILTERS, FOLDED AWAY (2026-12-02, Anthony: "add more filters to forms manager section to search by user name,
+         form type, date range and how this filter collapsable"). Signed by (name or email), Form (every form that has a
+         sign-off) and a date range on the signed date, in agency time. They sit in a panel under a "Filters" button that
+         shows how many are set; open or closed is remembered on this device. Search, sort, paging, the counts and the
+         export all work on the filtered list. */
+      var forms = {};
+      rows.forEach(function (r) { var t = (r.form_title || '').trim(); if (t) { forms[t] = (forms[t] || 0) + 1; } });
+      var formOpts = Object.keys(forms).sort(function (a, b) { return a.toLowerCase() < b.toLowerCase() ? -1 : 1; });
+      if (FMC.f.form && !forms[FMC.f.form]) { FMC.f.form = ''; }
+      var FS = 'box-sizing:border-box;height:34px;padding:6px 10px;border:1px solid #D1D5DB;border-radius:9px;font-size:13px;font-family:inherit;background:#fff;color:#111827;min-width:0;width:100%;';
+      var LB = 'display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;letter-spacing:.04em;';
       el.innerHTML = '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin:0 0 10px;">'
           + '<input type="search" id="fm-comp-q" value="' + esc(FMC.q) + '" placeholder="🔍 Search form, signer, email…" aria-label="Search completed forms"'
-          + ' style="flex:1 1 200px;max-width:340px;min-width:0;width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #D1D5DB;border-radius:9px;font-size:13px;font-family:inherit;"></div>'
+          + ' style="flex:1 1 200px;max-width:340px;min-width:0;width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #D1D5DB;border-radius:9px;font-size:13px;font-family:inherit;">'
+          + '<button type="button" id="fm-comp-ftog" data-kt-iconized="1" aria-expanded="false" aria-controls="fm-comp-fpanel" style="display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid #D1D5DB;border-radius:9px;background:#fff;color:#1F2937;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;">'
+          + '<span aria-hidden="true">⚲</span> Filters <span id="fm-comp-fn" style="display:none;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#0E7490;color:#fff;font-size:11px;line-height:18px;text-align:center;"></span><span id="fm-comp-fcar" aria-hidden="true" style="font-size:10px;color:#64748B;">▼</span></button></div>'
+        + '<div id="fm-comp-fpanel" hidden style="margin:0 0 12px;padding:12px 14px;border:1px solid #E5E7EB;border-radius:12px;background:#F8FAFC;">'
+          + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;">'
+            + '<label style="' + LB + '">Signed by<input type="search" id="fm-f-who" value="' + esc(FMC.f.who) + '" placeholder="Name or email" style="' + FS + 'text-transform:none;font-weight:400;letter-spacing:0;"></label>'
+            + '<label style="' + LB + '">Form<select id="fm-f-form" style="' + FS + 'text-transform:none;font-weight:400;letter-spacing:0;"><option value="">All forms</option>'
+              + formOpts.map(function (t) { return '<option value="' + esc(t) + '"' + (FMC.f.form === t ? ' selected' : '') + '>' + esc(t) + ' (' + forms[t] + ')</option>'; }).join('') + '</select></label>'
+            + '<label style="' + LB + '">Signed from<input type="date" id="fm-f-from" value="' + esc(FMC.f.from) + '" style="' + FS + 'text-transform:none;font-weight:400;letter-spacing:0;"></label>'
+            + '<label style="' + LB + '">Signed to<input type="date" id="fm-f-to" value="' + esc(FMC.f.to) + '" style="' + FS + 'text-transform:none;font-weight:400;letter-spacing:0;"></label>'
+          + '</div>'
+          + '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;">'
+            + '<span style="font-size:11.5px;color:#64748B;margin-right:4px;">Quick dates:</span>'
+            + [['7', 'Last 7 days'], ['30', 'Last 30 days'], ['month', 'This month'], ['year', 'This year']].map(function (x) {
+                return '<button type="button" data-fm-quick="' + x[0] + '" data-kt-iconized="1" style="height:28px;padding:0 10px;border:1px solid #CBD5E1;border-radius:999px;background:#fff;color:#334155;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;">' + x[1] + '</button>';
+              }).join('')
+            + '<span style="flex:1"></span><span id="fm-f-shown" style="font-size:12px;color:#475569;"></span>'
+            + '<button type="button" id="fm-f-clear" data-kt-iconized="1" style="height:28px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#B91C1C;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;">Clear filters</button>'
+          + '</div></div>'
         + '<table id="fm-comp-table" data-kt-no-kebab="1" data-kt-server-paged="1" data-kt-rows-key="fm-completed" style="width:100%;border-collapse:collapse;font-size:13px;background:#fff;border:1px solid #E5E7EB;border-radius:12px;overflow:hidden;">'
         + '<thead><tr style="background:#F9FAFB;">' + COLS.concat(['']).map(function (h) { return '<th style="text-align:left;padding:9px 14px;font-size:11px;color:#6B7280;text-transform:uppercase;">' + h + '</th>'; }).join('') + '</tr></thead>'
         + '<tbody id="fm-comp-body"></tbody></table><div id="fm-comp-pager"></div>';
@@ -2291,10 +2320,32 @@
         'Synced': function (r) { return !r.document_id ? 0 : (!r.document_user_exists ? 1 : 2); },
       };
       var view = [];
+      // The signed day in agency time (signed_at is UTC), worked out once per row: the date range is the day people saw.
+      var dayFmt = null;
+      try { dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: (KT.tz && KT.tz()) || undefined, year: 'numeric', month: '2-digit', day: '2-digit' }); } catch (e) {}
+      function dayOf(r) {
+        if (r.__fmDay === undefined) {
+          var iso = String(r.signed_at || '').trim().replace(' ', 'T');
+          if (iso && !/[Zz]|[+-]\d{2}:?\d{2}$/.test(iso)) { iso += 'Z'; }
+          var dt = iso ? new Date(iso) : null;
+          r.__fmDay = dt && !isNaN(dt.getTime()) ? (dayFmt ? dayFmt.format(dt) : dt.toISOString().slice(0, 10)) : '';
+        }
+        return r.__fmDay;
+      }
+      function whoOf(r) {
+        return [((r.first_name || '') + ' ' + (r.last_name || '')).trim(), r.signer_name, r.email].filter(Boolean).join(' ').toLowerCase();
+      }
+      function activeFilters() { var f = FMC.f; return (f.who.trim() ? 1 : 0) + (f.form ? 1 : 0) + (f.from || f.to ? 1 : 0); }
       function rebuildView() {
-        var q = (FMC.q || '').trim().toLowerCase();
+        var q = (FMC.q || '').trim().toLowerCase(), f = FMC.f, who = f.who.trim().toLowerCase();
+        var from = f.from, to = f.to;
+        if (from && to && from > to) { var sw = from; from = to; to = sw; }   // typed backwards: still the span they meant
         view = [];
         for (var i = 0; i < rows.length; i++) {
+          var r = rows[i];
+          if (f.form && (r.form_title || '').trim() !== f.form) { continue; }
+          if (who && whoOf(r).indexOf(who) === -1) { continue; }
+          if (from || to) { var day = dayOf(r); if (!day || (from && day < from) || (to && day > to)) { continue; } }
           if (!q || cellsOf(i).join(' ').toLowerCase().indexOf(q) !== -1) { view.push(i); }
         }
         if (FMC.sort && SORTKEY[FMC.sort.col]) {
@@ -2315,7 +2366,11 @@
         FMC.page = Math.min(Math.max(1, FMC.page || 1), pages);
         var slice = per ? view.slice((FMC.page - 1) * per, FMC.page * per) : view;
         tb.innerHTML = slice.length ? slice.map(function (i) { return rowHtml(rows[i]); }).join('')
-          : '<tr><td colspan="9" style="padding:28px;text-align:center;color:#6B7280;">No completed forms match “' + esc(FMC.q) + '”.</td></tr>';
+          : '<tr><td colspan="9" style="padding:28px;text-align:center;color:#6B7280;">' + (activeFilters()
+              ? 'No completed forms match these filters' + (FMC.q ? ' and “' + esc(FMC.q) + '”' : '') + '.'
+              : 'No completed forms match “' + esc(FMC.q) + '”.') + '</td></tr>';
+        var shownEl = el.querySelector('#fm-f-shown');
+        if (shownEl) { shownEl.textContent = activeFilters() || FMC.q ? view.length + ' of ' + rows.length + ' shown' : rows.length + ' completed'; }
         wireKebabs(el, rows);   // el, not tb: its "Email the copy" and "Delete" redraw through el.parentNode
         tbl.__ktRecordTotal = view.length;
         if (pagerEl && KT.pagerBar) {
@@ -2343,13 +2398,52 @@
         clearTimeout(qt);
         qt = setTimeout(function () { FMC.q = qBox.value; rebuildView(); FMC.page = 1; drawPage(); }, 180);
       });
+      // The filter panel: open/closed remembered on this device; the button shows how many filters are set.
+      var ftog = el.querySelector('#fm-comp-ftog'), fpanel = el.querySelector('#fm-comp-fpanel');
+      var fWho = el.querySelector('#fm-f-who'), fForm = el.querySelector('#fm-f-form'), fFrom = el.querySelector('#fm-f-from'), fTo = el.querySelector('#fm-f-to');
+      function badge() {
+        var n = activeFilters(), b = el.querySelector('#fm-comp-fn');
+        b.textContent = String(n); b.style.display = n ? 'inline-block' : 'none';
+        ftog.style.borderColor = n ? '#0E7490' : '#D1D5DB';
+      }
+      function setOpen(open, keep) {
+        fpanel.hidden = !open;
+        ftog.setAttribute('aria-expanded', open ? 'true' : 'false');
+        el.querySelector('#fm-comp-fcar').textContent = open ? '▲' : '▼';
+        if (keep) { try { localStorage.setItem('kt_fm_filters_open', open ? '1' : '0'); } catch (e) {} }
+      }
+      var wasOpen = null;
+      try { wasOpen = localStorage.getItem('kt_fm_filters_open'); } catch (e) {}
+      setOpen(wasOpen === '1' || (wasOpen === null && activeFilters() > 0), false);
+      ftog.addEventListener('click', function () { setOpen(fpanel.hidden, true); });
+      function apply() {
+        FMC.f = { who: fWho.value || '', form: fForm.value || '', from: fFrom.value || '', to: fTo.value || '' };
+        badge(); rebuildView(); FMC.page = 1; drawPage();
+      }
+      var ft = null;
+      fWho.addEventListener('input', function () { clearTimeout(ft); ft = setTimeout(apply, 180); });
+      [fForm, fFrom, fTo].forEach(function (x) { x.addEventListener('change', apply); });
+      el.querySelectorAll('[data-fm-quick]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var k = b.getAttribute('data-fm-quick'), today = dayFmt ? dayFmt.format(new Date()) : new Date().toISOString().slice(0, 10);
+          var y = +today.slice(0, 4), m = +today.slice(5, 7), dd = +today.slice(8, 10), start;
+          if (k === 'month') { start = today.slice(0, 8) + '01'; }
+          else if (k === 'year') { start = today.slice(0, 5) + '01-01'; }
+          else { var t = new Date(Date.UTC(y, m - 1, dd)); t.setUTCDate(t.getUTCDate() - (+k - 1)); start = t.toISOString().slice(0, 10); }
+          fFrom.value = start; fTo.value = today; apply();
+        });
+      });
+      el.querySelector('#fm-f-clear').addEventListener('click', function () {
+        fWho.value = ''; fForm.value = ''; fFrom.value = ''; fTo.value = ''; apply();
+      });
+      badge();
       rebuildView();
       drawPage();
     }).catch(function (e) { el.innerHTML = '<div style="padding:24px;color:#B91C1C;">Could not load: ' + esc(e.message || '') + '</div>'; });
   }
   /* The Completed tab's search, sort and page survive its own redraws (after a counter-sign, an email, a sync),
      so the row someone just acted on stays in front of them. */
-  var FMC = { q: '', page: 1, sort: null };
+  var FMC = { q: '', page: 1, sort: null, f: { who: '', form: '', from: '', to: '' } };
 
   function kebab(r) {
     return '<button class="fm-kebab" data-id="' + r.id + '" data-fid="' + r.managed_form_id + '" style="width:32px;height:32px;border:1px solid #E5E7EB;background:#fff;border-radius:8px;cursor:pointer;font-size:17px;color:#475569;" title="Actions" data-kt-iconized="1">⋮</button>';

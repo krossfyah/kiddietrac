@@ -544,7 +544,11 @@ try{var C=window.Capacitor;if(C&&C.Plugins&&C.Plugins.SplashScreen)C.Plugins.Spl
         <form id="loginForm" class="auth-form" novalidate>
           <div class="form-row">
             <label for="email">Email or username</label>
-            <input type="text" id="email" name="email" autocomplete="username webauthn" placeholder="you@example.com" required autofocus>
+            <input type="text" id="email" name="email" autocomplete="username webauthn" placeholder="you@example.com" required>
+            <!-- No autofocus on a phone (2026-12-02, Anthony: "the login page to kiddietrac still not mimicking the login page on
+                 mobile"): the app opens with the field resting; a phone browser focused it on load, so the label jumped up,
+                 the keyboard rose and the page squeezed itself to fit it. A computer (fine pointer) still lands in the field. -->
+            <script>(function(){try{if(window.matchMedia&&matchMedia('(hover: hover) and (pointer: fine)').matches&&!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())){var e=document.getElementById('email');if(e&&(!document.activeElement||document.activeElement===document.body)){e.focus();}}}catch(x){}})();</script>
           </div>
 
           <!-- Shown only when an email is shared by more than one account (needs_username). -->
