@@ -825,3 +825,9 @@ route auth/session
 route auth/heartbeat
 route notifications/phone-history
 route sales/booking-link
+# 2026-12-03 (tickets #433/#434): fingerprint sign-in key, outside sign-in hand-back to the app, export audit log, platform vague-audit bell. Core.
+route auth/biometric
+route me/biometric-key
+route me/app-return
+route exports/log
+job kt:audit-vague

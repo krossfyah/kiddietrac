@@ -73,6 +73,7 @@ final class AddonCoverageCommand extends Command
         'payroll:tables-check' => ['hr', 'app/Console/Commands/PayrollTablesCheckCommand.php'],
         'timeoff:remind-approvers' => ['timesheets', 'app/Console/Commands/TimeOffRemindApprovers.php'],
         'forms:remind-countersign' => ['forms', 'app/Console/Commands/CountersignRemindCommand.php'],
+        'kt:award-reminders' => ['awards', 'app/Support/AwardReminder.php'],   // monthly review-and-issue reminder (2026-12-03, ticket #434)
         'kt:payslip-notices' => ['payroll', 'app/Support/PayslipNotices.php'],
         'kiddietrac:safe-arrival' => ['sms', 'app/Console/Commands/SafeArrivalCommand.php'],
         'kiddietrac:safe-arrival-next' => ['sms', 'app/Console/Commands/SafeArrivalNextCallCommand.php'],

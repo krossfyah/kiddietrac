@@ -50,6 +50,10 @@ final class AwardReminder
     public static function runAgency(int $agencyId, bool $dry = false, bool $force = false, ?Carbon $now = null): array
     {
         $out = ['agency' => $agencyId];
+        // Educator awards is a plan feature: an agency without it gets no reminder about it (2026-12-03, ticket #434).
+        if (\App\Support\Features::skips($agencyId, 'awards', 'award reminder')) {
+            return $out + ['skipped' => 'feature off'];
+        }
         $cfg = EducatorPoints::settings($agencyId);
         if (! $cfg['enabled'] || ! $cfg['review_reminder']) {
             return $out + ['skipped' => 'off'];
