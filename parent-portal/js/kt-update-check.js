@@ -228,8 +228,10 @@
 
   /* Coming back to the tab is the moment a deploy is most likely to have landed
      since you last looked, and the moment a reload costs least. */
+  /* In the apps the look waits 15 s: the return itself has a burst of reads to get through first. A browser tab
+     still looks after 2 s. */
   d.addEventListener('visibilitychange', function () {
-    if (!d.hidden) { setTimeout(check, 2000); }
+    if (!d.hidden) { setTimeout(check, isNativeShell() ? 15000 : 2000); }
   });
 
   // Same fact, the one signal a native web view is guaranteed to get.
@@ -237,9 +239,16 @@
     var App = w.Capacitor && w.Capacitor.Plugins && w.Capacitor.Plugins.App;
     if (App && App.addListener) {
       App.addListener('appStateChange', function (st) {
+        /* NEVER ON THE WAY BACK, NEVER ON THE WAY OUT (2026-12-03). Anthony, 2026-12-03: "when navigating out of the mobile app and going back in it takes a long time to recover".
+     Taking a new build as the app came back made the first return after every deploy a full cold boot in front of the
+     person (Android, 03 Dec 02:39 UTC: the old page's return reads thrown away, then ~140 boot requests behind the
+     "Signing in..." cover, 10-25 s). Reloading on the way OUT instead was ruled out: Android also leaves the app for the
+     camera / file picker, a call and the Microsoft/Google sign-in, and a reload there loses the photo or the hand-back.
+     His choice: only where nobody sees it. A running app never reloads for an update; the service worker takes over at
+     once (skipWaiting + claim), so the next launch, the boot splash (kt-native-ui go()) or the next fresh sign-in
+     (SessionRule: at least every 9-12 h) brings the new build. */
         if (st && !st.isActive) { awayAt = Date.now(); return; }
-        // Back after five minutes or more: it is a fresh visit, the moment a reload costs nothing.
-        if (st && st.isActive) { if (pendingQuiet && awayAt && Date.now() - awayAt >= 5 * 60 * 1000) { setTimeout(quietReload, 300); } else { setTimeout(check, 2000); } }
+        if (st && st.isActive) { setTimeout(check, 15000); }
       });
     }
   } catch (e) {}

@@ -121,7 +121,26 @@
      keeping your place through a refresh is right, and keeping it when you clicked
      the menu is how "Audit log" started opening the Email log. */
   var refreshing = false;
+  /* NOTHING NEW, NOTHING REBUILT (2026-12-03, ticket #428: the audit log froze a Galaxy S25 for 9 s). Every 45 s a
+     live screen was torn down and rebuilt - cover, fresh rows, every layout sweep - whether or not anything had
+     changed, and on a phone a long list costs seconds of a frozen screen each time. A screen can now register a
+     cheap "is there anything new?" check (KT.autoRefresh.check(hash, fn), fn returns a promise of true/false); the
+     rebuild happens only on a yes. No check, a check that fails, or anything but a plain false: rebuilt as before. */
+  var checks = {};
   function refresh() {
+    if (!shellReady() || booting() || busy()) return;
+    var h = currentHash(), chk = checks[h], p = null;
+    if (chk) { try { p = chk(); } catch (e) { p = null; } }
+    if (p && typeof p.then === 'function') {
+      p.then(function (changed) {
+        if (changed === false || currentHash() !== h) return;
+        rebuild();
+      }, function () { rebuild(); });
+      return;
+    }
+    rebuild();
+  }
+  function rebuild() {
     if (!shellReady() || booting() || busy()) return;
     refreshing = true;
     // Tell the shell this one is ours, so it covers the blank moment instead of
@@ -188,5 +207,7 @@
     // kt-live asks this too, so both refresh paths obey one rule rather than two.
     readingHistory: readingHistory,
     isRefreshing: function () { return refreshing; },
+    // A screen's "anything new?" check for the timed and return-to-app refreshes (see refresh()). null removes it.
+    check: function (hash, fn) { if (fn) { checks[hash] = fn; } else { delete checks[hash]; } },
   };
 })();

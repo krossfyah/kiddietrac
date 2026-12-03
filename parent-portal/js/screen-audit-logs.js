@@ -1345,6 +1345,27 @@
       } catch (e) {}
     }
 
+    /* THE TIMED REFRESH ASKS FIRST (2026-12-03, ticket #428). The auto-refresh rebuilt this whole list every 45 s,
+       which froze a phone for seconds each time, even when no new entry had arrived. It now asks for one row of the
+       same view: the same newest entry and the same count means nothing to show, so nothing is rebuilt. Only while
+       this list is the one on screen; anything else (another tab, a closed screen) gets the old full refresh. */
+    function watchForNew(qs, data) {
+      if (!(window.KT && KT.autoRefresh && KT.autoRefresh.check)) return;
+      var logs = (data && data.logs) || [];
+      var seenTotal = data.total || 0;
+      var seenTop = (state.offset === 0 && logs.length) ? String(logs[0].id) : null;
+      var q = new URLSearchParams(qs.toString());
+      q.set('limit', '1'); q.set('offset', '0');
+      var url = '/admin/audit-logs?' + q.toString();
+      KT.autoRefresh.check('audit-logs', function () {
+        if (!listWrap.isConnected) return null;
+        return Api.get(url).then(function (d) {
+          var top = (d && d.logs && d.logs.length) ? String(d.logs[0].id) : null;
+          return (d.total || 0) !== seenTotal || (seenTop !== null && top !== seenTop);
+        });
+      });
+    }
+
     function reload() {
       holdHeight();
       if (fToggle.ktPaint) fToggle.ktPaint();
@@ -1362,6 +1383,7 @@
 
       Api.get('/admin/audit-logs?' + qs.toString()).then(function (data) {
         state.total = data.total || 0;
+        watchForNew(qs, data);
         if (data.filters) {
           // Never blank the dropdown: keep what we already have if a response
           // omits the list.

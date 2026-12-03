@@ -167,6 +167,9 @@
     } catch (e) {}
   }
   window.addEventListener('resize', function () { shaped = ''; shape(); });
+  // Rotating, or coming back to the app, can change the insets: look again once.
+  window.addEventListener('orientationchange', function () { shaped = ''; });
+  doc.addEventListener('visibilitychange', function () { if (!doc.hidden) shaped = ''; });
   // The Android app hands over the real corner radius after the page loads.
   window.addEventListener('kt:corners', function () { shaped = ''; shape(); });
 
@@ -180,9 +183,16 @@
   function update() {
     try {
       if (!doc.body) return;
-      shape();
       var el = ensure();
       if (!isEducatorView()) { el.classList.remove('kt-cg-on', 'kt-cg-in', 'kt-cg-out', 'kt-cg-brk'); return; }
+      /* THE SHAPE ONCE, NOT ON EVERY SWEEP (2026-12-03, ticket #428: the audit log froze a Galaxy S25 for 9 s). update()
+         runs on every sweep-bus tick, and shape() measured the screen each time: ownsScreen() -> envInset() adds a probe
+         element to <html>, forces a style + layout pass of the whole page, and removes it - a DOM change that rings the
+         sweep bus again. During a screen refresh (hundreds of new rows over the snapshot cover) that was dozens of
+         forced layouts: 6.2 s of a 16 s block at phone speed, for a frame only educators see. The shape depends on the
+         screen, not the page, so it is worked out once (and again after a resize, rotation, a new corner radius from
+         the app, or coming back to the app), and never for anyone who does not get the frame. */
+      if (!shaped) shape();
       /* NOT BEFORE THE APP IS UP, AND NOT ON A GUESS (2026-10-31, Anthony's TestFlight recording + the Pixel 8 emulator).
          Above the splash (it has to clear the status-bar band) the frame was drawn around the boot logo, and before the
          first /staff/punches answer isClockedIn() is false - so a clocked-in educator saw ORANGE for a beat, then green.

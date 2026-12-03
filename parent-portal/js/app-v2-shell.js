@@ -3003,33 +3003,45 @@
          came off. Measured, not modelled: whatever layout the page is in (window scroll on
          desktop, #appMain scroll on a phone, stuck or not), pin the copy to the live
          bar's position as it was the moment the picture was taken. */
-      try {
-        if (_barTop != null) {
-          var _sb = null;
-          for (var _sj = 0; _sj < snap.children.length; _sj++) { if (snap.children[_sj].id === 'kt-topbar') { _sb = snap.children[_sj]; break; } }
-          if (_sb) {
-            _sb.style.setProperty('position', 'relative', 'important');
-            _sb.style.setProperty('top', '0px', 'important');
-            var _d = _barTop - _sb.getBoundingClientRect().top;
-            if (Math.abs(_d) > 0.5) { _sb.style.setProperty('top', _d + 'px', 'important'); }
-          }
-        }
-      } catch (e) {}
       /* The same for every other sticky element (a bottom save bar, a table's sticky header): inside the clone
          they stick to the clone and land somewhere else - Educator rooms' save bar dropped out of view for the
          whole refresh. Measured live above; moved here. */
+      /* ALL WRITES, THEN ALL READS, THEN ALL MOVES (2026-12-03, ticket #428: the audit log froze a Galaxy S25 for
+         9 s). This used to un-stick one copy, measure it, move it, then the next: every measure after a write is a
+         full layout of the page AND its copy, once per sticky element - and the audit log has one per row, so a
+         background refresh spent ~5 s at phone speed laying the page out over and over. Now: un-stick every copy
+         (one write pass), measure every copy (ONE layout), then move each. A relative offset does not move anything
+         else, so the answers are the same - except for a sticky thing inside another one, which the old loop saw
+         after its parent had moved: that parent's move is taken off the child's here, so it lands where it did. */
       try {
+        var _pin = [];   // [copy, live top]
+        if (_barTop != null) {
+          for (var _sj = 0; _sj < snap.children.length; _sj++) { if (snap.children[_sj].id === 'kt-topbar') { _pin.push([snap.children[_sj], _barTop, 0]); break; } }
+        }
         if (_stk.length) {
           var _sa = snap.querySelectorAll('*');
-          _stk.forEach(function (it) {
-            var c = _sa[it[0]];
-            if (!c) { return; }
-            c.style.setProperty('position', 'relative', 'important');
-            c.style.setProperty('top', '0px', 'important');
-            c.style.setProperty('bottom', 'auto', 'important');
-            var dd = it[1] - c.getBoundingClientRect().top;
-            if (Math.abs(dd) > 0.5) { c.style.setProperty('top', dd + 'px', 'important'); }
-          });
+          for (var _si = 0; _si < _stk.length; _si++) { if (_sa[_stk[_si][0]]) { _pin.push([_sa[_stk[_si][0]], _stk[_si][1], 1]); } }
+        }
+        if (_pin.length) {
+          for (var _pw = 0; _pw < _pin.length; _pw++) {
+            var _pe = _pin[_pw][0];
+            _pe.style.setProperty('position', 'relative', 'important');
+            _pe.style.setProperty('top', '0px', 'important');
+            if (_pin[_pw][2]) { _pe.style.setProperty('bottom', 'auto', 'important'); }
+          }
+          var _tops = [];
+          for (var _pr = 0; _pr < _pin.length; _pr++) { _tops.push(_pin[_pr][0].getBoundingClientRect().top); }
+          var _moved = (typeof Map === 'function') ? new Map() : null;
+          for (var _pm = 0; _pm < _pin.length; _pm++) {
+            var _el = _pin[_pm][0], _dd = _pin[_pm][1] - _tops[_pm];
+            if (_moved && _moved.size) {
+              for (var _up = _el.parentNode; _up && _up !== snap; _up = _up.parentNode) { if (_moved.has(_up)) { _dd -= _moved.get(_up); } }
+            }
+            if (Math.abs(_dd) > 0.5) {
+              _el.style.setProperty('top', _dd + 'px', 'important');
+              if (_moved) { _moved.set(_el, _dd); }
+            }
+          }
         }
       } catch (e) {}
       window.__ktSnapGen = (gen == null ? null : gen);
@@ -3180,6 +3192,11 @@
       // but a screen that renders straight from memory can uncover inside that window.
       for (var c = 0; c < main.children.length; c++) { targets.push(main.children[c]); }
 
+      /* READ EVERY ONE, THEN WRITE (2026-12-03, ticket #428). Writing one element's delay and then asking the next
+         for its computed style made the browser restyle the page between them - #appMain's children hold the whole
+         screen - so a background refresh of the audit log spent ~1.6 s at phone speed here. All reads first (one
+         style pass), then all writes. */
+      var plan = [];
       for (var i = 0; i < targets.length; i++) {
         var el = targets[i];
         if (seen.indexOf(el) !== -1) { continue; }
@@ -3201,10 +3218,11 @@
             delays.push('-' + (dur + 1).toFixed(3) + 's');         // already over
           }
         }
-        // Inline !important: the stylesheet declares `animation: ... !important`, and an
-        // inline important declaration is the only thing that outranks it.
-        el.style.setProperty('animation-delay', delays.join(', '), 'important');
+        plan.push([el, delays.join(', ')]);
       }
+      // Inline !important: the stylesheet declares `animation: ... !important`, and an
+      // inline important declaration is the only thing that outranks it.
+      for (var w = 0; w < plan.length; w++) { plan[w][0].style.setProperty('animation-delay', plan[w][1], 'important'); }
     } catch (e) {}
   }
 
