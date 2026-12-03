@@ -45,6 +45,9 @@ final class EducatorPoints
     ];
 
     public const METHODS_ALLOWED = ['payroll_bonus', 'payout', 'gift_card_manual', 'gift_card_provider'];
+    /* The Award dialog may also START on "Certificate only" (2026-12-02, Anthony: "add option to not provide monetary
+       reward and only issue certificate"). Not a money method: it opens the thank-you certificate (ThankYouAward). */
+    public const DEFAULT_METHODS = ['payroll_bonus', 'payout', 'gift_card_manual', 'gift_card_provider', 'certificate'];
 
     public const DEFAULTS = [
         'enabled' => true,
@@ -55,6 +58,8 @@ final class EducatorPoints
         'rate_amount' => 0,
         // The Award dialog's preselected method (2026-11-02, Settings → Educator awards).
         'default_method' => 'payroll_bonus',
+        // Monthly "review and issue awards" reminder to admins and directors (App\Support\AwardReminder, 2026-12-02).
+        'review_reminder' => true,
     ];
 
     public static function settings(int $agencyId): array
@@ -74,7 +79,8 @@ final class EducatorPoints
         $out['rate_points'] = max(1, (int) $out['rate_points']);
         $out['rate_amount'] = max(0, round((float) $out['rate_amount'], 2));
         $out['currency'] = strtoupper(substr((string) $out['currency'], 0, 3)) ?: 'CAD';
-        $out['default_method'] = in_array($out['default_method'], self::METHODS_ALLOWED, true) ? $out['default_method'] : 'payroll_bonus';
+        $out['default_method'] = in_array($out['default_method'], self::DEFAULT_METHODS, true) ? $out['default_method'] : 'payroll_bonus';
+        $out['review_reminder'] = (bool) $out['review_reminder'];
 
         return $out;
     }
@@ -88,7 +94,8 @@ final class EducatorPoints
             'currency' => isset($in['currency']) && in_array(strtoupper((string) $in['currency']), ['CAD', 'USD'], true) ? strtoupper((string) $in['currency']) : $cur['currency'],
             'rate_points' => isset($in['rate_points']) ? max(1, min(100000, (int) $in['rate_points'])) : $cur['rate_points'],
             'rate_amount' => isset($in['rate_amount']) ? max(0, min(100000, round((float) $in['rate_amount'], 2))) : $cur['rate_amount'],
-            'default_method' => isset($in['default_method']) && in_array($in['default_method'], self::METHODS_ALLOWED, true) ? $in['default_method'] : $cur['default_method'],
+            'default_method' => isset($in['default_method']) && in_array($in['default_method'], self::DEFAULT_METHODS, true) ? $in['default_method'] : $cur['default_method'],
+            'review_reminder' => array_key_exists('review_reminder', $in) && $in['review_reminder'] !== null ? (bool) $in['review_reminder'] : $cur['review_reminder'],
             'points' => [], 'caps' => [],
         ];
         foreach (self::ACTIVITIES as $k => $a) {

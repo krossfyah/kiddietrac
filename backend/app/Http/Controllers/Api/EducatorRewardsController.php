@@ -477,7 +477,8 @@ class EducatorRewardsController extends Controller
             'enabled' => 'nullable|boolean', 'leaderboard' => 'nullable|boolean',
             'currency' => 'nullable|in:CAD,USD',
             'rate_points' => 'nullable|integer|min:1|max:100000', 'rate_amount' => 'nullable|numeric|min:0|max:100000',
-            'default_method' => 'nullable|in:payroll_bonus,payout,gift_card_manual,gift_card_provider',
+            'default_method' => 'nullable|in:payroll_bonus,payout,gift_card_manual,gift_card_provider,certificate',
+            'review_reminder' => 'nullable|boolean',
             'points' => 'nullable|array', 'points.*' => 'integer|min:0|max:1000',
             'caps' => 'nullable|array', 'caps.*' => 'integer|min:0|max:1000',
         ]);

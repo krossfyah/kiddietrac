@@ -65,7 +65,7 @@ final class NotifyAudience
     public const TYPES = [
         // staff: the job
         'clock' => 'staff', 'clock_reminder' => 'staff', 'time_off' => 'staff', 'time_off_reminder' => 'staff',
-        'award' => 'staff', 'educator_reward' => 'staff', 'bio_reminder' => 'staff', 'staff_notify_setup' => 'staff',
+        'award' => 'staff', 'educator_reward' => 'staff', 'award_reminder' => 'staff', 'bio_reminder' => 'staff', 'staff_notify_setup' => 'staff',
         'records_reminder' => 'staff', 'records_escalated' => 'staff', 'compliance' => 'staff', 'report_card_request' => 'staff',
         'report_card_reminder' => 'staff', 'headcount_due' => 'staff', 'headcount_strike' => 'staff',
         'ratio_breach' => 'staff', 'children_still_in' => 'staff', 'team_message' => 'staff', 'sms_reply' => 'staff',
@@ -132,6 +132,7 @@ final class NotifyAudience
         'staff_walkie' => 'staff',   // "Walkie-talkie channels": added to a custom channel (2026-11-28)
         'staff_injuries' => 'staff',   // HrInjuries::notifyReported: a staff injury / near miss reported (2026-11-27)
         'staff_documents' => 'staff',   // HrLibrary: company documents to approve, returned / published, reviews due (2026-11-29)
+        'staff_awards' => 'staff',   // AwardReminder: monthly review-and-issue-awards reminder (2026-12-02)
         'staff_submissions' => 'staff',   // StaffSubmissionsFeed: what the team submitted, in the admin bell (2026-11-26)
     ];
 

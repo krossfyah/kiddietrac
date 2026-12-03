@@ -240,6 +240,9 @@
     var body = freshBody(root, 'rw-body');
     if (rwTab === 'history') { return drawHistory(main, body); }
 
+    // The monthly reminder links to the month it is about (#educator-rewards?month=2026-11, AwardReminder).
+    var mm = fresh && /[?&]month=(\d{4}-\d{2})\b/.exec(location.hash);
+    if (mm) { rwMonth = mm[1]; }
     var d;
     try { d = await Api.get('/educator-points?month=' + (rwMonth || '') + (rwCentre ? '&centre_id=' + rwCentre : '')); }
     catch (e) { body.innerHTML = '<div class="kt-card" style="padding:16px;">' + esc((e && e.message) || 'Could not load') + '</div>'; return; }
@@ -356,8 +359,8 @@
     };
     ov.innerHTML = '<div data-kt-scroll="1" style="background:#fff;border-radius:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:18px;box-sizing:border-box;box-shadow:0 30px 80px -20px rgba(8,20,40,.6);">'
       + dlgHead('🎁 Reward ' + esc(row.name), esc(monthLabel(d.month)) + ' · <b>' + num(row.total) + '</b> points' + (row.suggested ? ' · suggested ' + money(row.suggested, cur) : ''))
-      + '<label style="' + L + '">Amount (' + esc(cur) + ')</label>'
-      + '<input id="rw-amt" type="text" inputmode="decimal" data-kt-nofit="1" value="' + (row.suggested ? row.suggested.toFixed(2) : '') + '" placeholder="0.00" style="' + F + 'width:160px;">'
+      + '<div id="rw-amtbox"><label style="' + L + '">Amount (' + esc(cur) + ')</label>'
+      + '<input id="rw-amt" type="text" inputmode="decimal" data-kt-nofit="1" value="' + (row.suggested ? row.suggested.toFixed(2) : '') + '" placeholder="0.00" style="' + F + 'width:160px;"></div>'
       + '<label style="' + L + '">How</label><div style="display:grid;gap:6px;">'
       + opt('payroll_bonus', 'Bonus in the next pay run', 'Added as a line when you next run payroll for them, and marked paid then.')
       + opt('payout', 'Payout', 'Paid outside KiddieTrac (e-transfer, cheque). Recorded as paid now.')
@@ -365,6 +368,9 @@
       + opt('gift_card_provider', 'Send a gift card' + (provs.length === 1 ? ' via ' + esc(provs[0].label) : (provs.length > 1 ? ' via Giftbit or Tango Card' : '')),
           pv ? '<span id="rw-pvnote">' + provNote(pv) + '</span>'
             : 'Connect your gift card account first: an agency admin adds Giftbit or Tango Card in Settings → Payment providers → Gift cards.', !pv)
+      /* NO MONEY, JUST THE CERTIFICATE (2026-12-02, Anthony: "add option to not provide monetary reward and only issue
+         certificate"). Opens the thank-you certificate (signed letter + PDF, ThankYouAward); nothing is paid. */
+      + opt('certificate', '🏅 Certificate only (no money)', 'A signed certificate of appreciation and a letter, emailed to them. Nothing is paid.')
       + '</div>'
       + '<div id="rw-ref" hidden><label style="' + L + '">Reference (optional)</label><input id="rw-reference" type="text" data-kt-nofit="1" maxlength="120" placeholder="e.g. e-transfer #4821" style="' + F + '"></div>'
       + '<div id="rw-card" hidden><label style="' + L + '">Brand</label><input id="rw-brand" type="text" data-kt-nofit="1" maxlength="80" placeholder="e.g. Amazon, Tim Hortons" style="' + F + '">'
@@ -382,7 +388,7 @@
       + '<div id="rw-blist" data-kt-scroll="1" style="max-height:220px;overflow:auto;border:1px solid #E2E8F0;border-radius:10px;padding:6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;">'
       + '<div style="grid-column:1/-1;color:#94A3B8;font-size:12.5px;padding:6px;">Loading gift cards\u2026</div></div>'
       + '<div id="rw-bnote" style="font-size:12px;color:#475569;margin-top:6px;"></div></div>'
-      + '<label style="' + L + '">Note to them (optional)</label><textarea id="rw-note" rows="2" maxlength="1000" placeholder="Thank you for the amazing observations this month!" style="width:100%;box-sizing:border-box;border:1px solid #CBD5E1;border-radius:8px;padding:7px 9px;font:inherit;font-size:13px;"></textarea>'
+      + '<div id="rw-notebox"><label style="' + L + '">Note to them (optional)</label><textarea id="rw-note" rows="2" maxlength="1000" placeholder="Thank you for the amazing observations this month!" style="width:100%;box-sizing:border-box;border:1px solid #CBD5E1;border-radius:8px;padding:7px 9px;font:inherit;font-size:13px;"></textarea></div>'
       + '<div id="rw-who" style="margin-top:10px;background:#F0F9FF;border:1px solid #BAE6FD;border-radius:9px;padding:8px 11px;font-size:12.5px;color:#0C4A6E;line-height:1.45;">📣 Checking who will be told…</div>'
       + '<div id="rw-err" style="display:none;margin-top:10px;background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;border-radius:9px;padding:8px 11px;font-size:12.5px;"></div>'
       + '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">'
@@ -428,6 +434,11 @@
     }
     function sync() {
       var m = method();
+      var cert = m === 'certificate';
+      q('#rw-amtbox').hidden = cert;
+      q('#rw-notebox').hidden = cert;
+      q('#rw-who').hidden = cert;
+      q('#rw-go').textContent = cert ? 'Next: the certificate →' : 'Give reward';
       q('#rw-ref').hidden = m !== 'payout';
       q('#rw-card').hidden = m !== 'gift_card_manual';
       q('#rw-prov').hidden = m !== 'gift_card_provider';
@@ -484,6 +495,7 @@
     q('#rw-x').onclick = close;
     q('#rw-go').onclick = function () {
       var err = q('#rw-err');
+      if (method() === 'certificate') { close(); openThanks(row, d, onDone); return; }
       var amt = parseFloat(String(q('#rw-amt').value).replace(/[^0-9.]/g, ''));
       if (!(amt > 0)) { err.textContent = 'Enter an amount.'; err.style.display = ''; return; }
       var m = method();
@@ -956,9 +968,13 @@
       + '<div style="font-size:11.5px;color:#94A3B8;margin-top:4px;">$0 = no suggestion; directors type the amount each time.</div>'
       + '<div style="font-size:13px;color:#334155;margin:12px 0 4px;">Award dialog starts on</div>'
       + '<select id="st-dm" data-kt-nofit="1" style="' + INPUT + 'width:260px;min-width:0;max-width:100%;"' + dis + '>'
-      + [['payroll_bonus', 'Bonus in the next pay run'], ['payout', 'Payout (paid outside KiddieTrac)'], ['gift_card_manual', 'Gift card you bought'], ['gift_card_provider', 'Gift card service (Giftbit / Tango Card)']].map(function (o) {
+      + [['payroll_bonus', 'Bonus in the next pay run'], ['payout', 'Payout (paid outside KiddieTrac)'], ['gift_card_manual', 'Gift card you bought'], ['gift_card_provider', 'Gift card service (Giftbit / Tango Card)'], ['certificate', 'Certificate only (no money)']].map(function (o) {
           return '<option value="' + o[0] + '"' + (s.default_method === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'
       + '<div style="font-size:11.5px;color:#94A3B8;margin-top:4px;">Whoever gives the award can still pick another way.</div>'
+      /* MONTHLY REMINDER (2026-12-02, Anthony: "remind admin/directors to review educator awards and issue award - list
+         out all educators and who is the top for the month - make this a setting"). App\Support\AwardReminder. */
+      + '<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:14px;"><input type="checkbox" id="st-rr"' + (s.review_reminder !== false ? ' checked' : '') + dis + ' style="margin-top:2px;"> '
+      + '<span>Monthly reminder to review and issue awards<span style="display:block;font-size:11.5px;color:#94A3B8;margin-top:2px;">On the first weekday of each month at 9:00 AM: agency admins and centre directors get an email and a notification listing every educator\u2019s points for the month just ended, with the top educator.</span></span></label>'
       + (isAgencyAdmin() ? '<div style="margin-top:10px;font-size:12.5px;"><a href="#payment-providers?tab=giftcards" style="color:#0E7C90;font-weight:700;text-decoration:none;">🎁 Gift card provider · Payment providers</a>'
           + '<span style="color:#94A3B8;"> (Giftbit / Tango Card accounts, test or live)</span></div>' : '')
       + '</div>'
@@ -968,7 +984,7 @@
       + '<div><b>Centre directors</b> give awards to the educators and home visitors at their own centres (not to themselves or another director).</div>'
       + '<div style="margin-top:8px;"><b>Told:</b> the educator gets an in-app notice, a push and an email; the agency admins and the director(s) of their centre get a hidden copy. A gift card itself is never in the email.</div>'
       + '<div style="margin-top:8px;color:#64748B;font-size:12px;">Automatic thank-you awards have their own schedule and recipients under the Automatic awards tab.</div></div></div></div>'
-      + (edit ? '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><span id="st-msg" style="align-self:center;font-size:12.5px;"></span><button type="button" id="st-save" class="kt-btn kt-btn-primary">Save point values</button></div>'
+      + (edit ? '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;"><span id="st-msg" style="align-self:center;font-size:12.5px;"></span><button type="button" id="st-save" class="kt-btn kt-btn-primary">Save settings</button></div>'
         : '<div style="font-size:12.5px;color:#64748B;margin-top:10px;">Only an agency admin can change these.</div>');
     body.innerHTML = h;
     if (!edit) { return; }
@@ -976,11 +992,12 @@
       var btn = e.currentTarget, msg = body.querySelector('#st-msg');
       var p = { enabled: body.querySelector('#st-en').checked, leaderboard: body.querySelector('#st-lb').checked,
         rate_amount: parseFloat(body.querySelector('#st-ra').value) || 0, rate_points: parseInt(body.querySelector('#st-rp').value, 10) || 100,
-        currency: body.querySelector('#st-cur').value, default_method: body.querySelector('#st-dm').value, points: {}, caps: {} };
+        currency: body.querySelector('#st-cur').value, default_method: body.querySelector('#st-dm').value,
+        review_reminder: body.querySelector('#st-rr').checked, points: {}, caps: {} };
       body.querySelectorAll('[data-pts]').forEach(function (i) { p.points[i.getAttribute('data-pts')] = parseInt(i.value, 10) || 0; });
       body.querySelectorAll('[data-cap]').forEach(function (i) { p.caps[i.getAttribute('data-cap')] = parseInt(i.value, 10) || 0; });
       btn.disabled = true; msg.style.color = '#64748B'; msg.textContent = 'Saving…';
-      try { await Api.put('/educator-points/settings', p); toast('Point values saved', 'success'); drawSettings(main, body); }
+      try { await Api.put('/educator-points/settings', p); toast('Educator award settings saved', 'success'); drawSettings(main, body); }
       catch (err) { btn.disabled = false; msg.style.color = '#B91C1C'; msg.textContent = (err && err.message) || 'Could not save'; }
     });
   }

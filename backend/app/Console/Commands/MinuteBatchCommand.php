@@ -80,6 +80,7 @@ class MinuteBatchCommand extends Command
             'records:remind' => 14,
             'kt:ticket-sla' => 10,
             'kt:thank-you-awards' => 30,
+            'kt:award-reminders' => 14,   // monthly review-and-issue-awards reminder (AwardReminder, 2026-12-02)
             'kt:mail-gate-watch --hours=2 --fix' => 14,
             'kt:cold-reach' => 14,
         ],

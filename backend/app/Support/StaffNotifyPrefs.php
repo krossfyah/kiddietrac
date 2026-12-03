@@ -84,6 +84,9 @@ final class StaffNotifyPrefs
         // Feed only (StaffSubmissionsFeed, 2026-11-26): no bell type of its own; the switch hides these items from the bell.
         'staff_submissions' => ['Staff submissions', 'In the bell: drills, hazards, medication doses, field trips, report cards sent for approval, shared notes, signed forms, policies acknowledged, certificates uploaded and HR tasks your team completes.',
             [], ['push'], self::MGMT],
+        // Monthly "review and issue educator awards" reminder (AwardReminder, 2026-12-02).
+        'staff_awards' => ['Educator award reminders', 'The monthly reminder to review last month\'s educator points and issue awards, with the top educator. An agency admin can also turn it off for everyone in Settings → Educator awards.',
+            ['award_reminder'], ['push', 'email'], self::MGMT],
         'staff_tickets' => ['Support tickets', 'New tickets, replies and overdue tickets. The support inbox always gets the email.',
             ['support_ticket'], ['push', 'email'], ['platform_admin']],
     ];
