@@ -178,7 +178,8 @@
     }
     // Confirm the vault actually took — enabled without a token can't unlock.
     if (result && !hasVault()) { lastError = 'no session token to store'; }
-    bioDiag('enroll', { ok: result, kind: kind, vault: hasVault() });
+    if (result) { try { await armKey(true); } catch (e) {} }
+    bioDiag('enroll', { ok: result, kind: kind, vault: hasVault(), key: hasKey() });
     // Only on a real enrolment, and only after it worked: an alert for something that
     // did not happen is worse than no alert, because it teaches people to ignore them.
     if (result) {
@@ -196,8 +197,9 @@
     // Reported BEFORE the local flags go, while there is still something to report, and
     // only if it was actually on — disable() also runs as a cleanup for a dead vault
      // token, and that is not somebody switching the feature off.
-    if (get('kt_biometric_enabled') === '1') { report('/me/biometric-revoked', {}); }
+    if (get('kt_biometric_enabled') === '1') { report('/me/biometric-revoked', { device_id: get('kt_bio_device') || '' }); }
     del('kt_biometric_enabled'); del('kt_bio_cred'); del('kt_biometric_declined');
+    del('kt_bio_key'); del('kt_bio_key_id');
     del('kt_bio_token'); del('kt_bio_user'); del('kt_bio_agency'); del('kt_bio_view');
     del('kt_bio_reported');
     return Promise.resolve(true);
@@ -227,7 +229,66 @@
   }
 
   function isEnabled() { return get('kt_biometric_enabled') === '1'; }
-  function hasVault() { return !!get('kt_bio_token'); }
+  function hasVault() { return !!get('kt_bio_token') || hasKey(); }
+
+  /* THE PHONE'S SIGN-IN KEY (2026-12-03, Anthony: "when i register my biometrics ... and try to log back in later it
+     asks me again to re-register"). The vault used to hold only this sign-in's token; the server ends every sign-in
+     9 h / 12 h after it starts (SessionRule), so the next unlock replayed a dead token and disable() wiped the
+     enrolment. Now enrolling also gets this phone its own key (POST /me/biometric-key). When the stored sign-in is
+     over, the fingerprint/face check is followed by POST /auth/biometric, which starts a NEW sign-in. The server
+     refuses the key after a password change, a remote sign-out of this phone, a switched-off account, a sign-in
+     lock, or 60 days unused; only then is the person sent to the password. */
+  function hasKey() { return !!(get('kt_bio_key') && get('kt_bio_key_id')); }
+  function deviceId() {
+    var d = get('kt_bio_device');
+    if (!d || !/^[A-Za-z0-9_-]{16,64}$/.test(d)) { d = b64url(rand(24)); set('kt_bio_device', d); }
+    return d;
+  }
+  function platform() {
+    try { var C = window.Capacitor; if (C && C.isNativePlatform && C.isNativePlatform()) { var p = C.getPlatform(); if (p === 'ios' || p === 'android') return p; } } catch (e) {}
+    return 'web';
+  }
+  /* Get (or replace) this phone's key from the signed-in session. Quiet: a failure leaves the old behaviour. */
+  function armKey(replace) {
+    try {
+      var t = tok();
+      if (!t || !isEnabled() || (hasKey() && !replace) || armKey._busy) return Promise.resolve(false);
+      armKey._busy = true;
+      return fetch(apiBase() + '/me/biometric-key', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + t, 'Accept': 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ device_id: deviceId() })
+      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (b) {
+        armKey._busy = false;
+        if (b && b.key && b.key_id) { set('kt_bio_key', b.key); set('kt_bio_key_id', String(b.key_id)); bioDiag('key', { ok: true }); return true; }
+        bioDiag('key', { ok: false }); return false;
+      }).catch(function () { armKey._busy = false; return false; });
+    } catch (e) { armKey._busy = false; return Promise.resolve(false); }
+  }
+  /* The fingerprint/face already passed on the device: trade the key for a new sign-in.
+     Resolves 'ok' | 'refused' (the key is dead: password needed) | 'offline' (try again; keep everything). */
+  function keySignIn() {
+    if (!hasKey()) return Promise.resolve('refused');
+    try {
+      return fetch(apiBase() + '/auth/biometric', {
+        method: 'POST',
+        headers: { 'Accept': 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key_id: parseInt(get('kt_bio_key_id'), 10), key: get('kt_bio_key'), device_id: deviceId(),
+          device_name: navigator.userAgent.substring(0, 100), device_platform: platform() })
+      }).then(function (r) {
+        if (r.status === 429 || r.status >= 500) { bioDiag('key-signin', { status: r.status }); return 'offline'; }
+        if (!r.ok) { bioDiag('key-signin', { status: r.status }); return 'refused'; }
+        return r.json().then(function (b) {
+          if (!b || !b.token) return 'refused';
+          set('kt_bio_token', b.token);
+          if (b.user) set('kt_bio_user', JSON.stringify(b.user));
+          restoreSession();
+          bioDiag('key-signin', { status: 200 });
+          return 'ok';
+        });
+      }).catch(function () { return 'offline'; });
+    } catch (e) { return Promise.resolve('offline'); }
+  }
 
   function persistSession() {
     try {
@@ -295,8 +356,22 @@
       } catch (e) {}
       (window.KT_portalFade || function (u, r) { if (r) location.replace(u); else window.location.href = u; })(dest, true);   // the sign-in fade (kt-launch-scene.js)
     };
+    var refused = function () {
+      disable();
+      try { sessionStorage.removeItem('kt_token'); } catch (e) {}
+      if (window.KT_out) window.KT_out.go('/index.html?signed_out=biometric_expired', true); else location.replace('/index.html?signed_out=biometric_expired');
+    };
+    var fresh = function () {
+      keySignIn().then(function (res) {
+        if (res === 'ok') { go(); return; }
+        if (res === 'refused') { refused(); return; }
+        // No connection / server busy: keep the enrolment, let them try again or use the password.
+        try { sessionStorage.removeItem('kt_token'); } catch (e) {}
+        location.replace('/index.html?signed_out=offline');
+      });
+    };
     var t = tok();
-    if (!t) { go(); return; }
+    if (!t) { if (hasKey()) { fresh(); } else { go(); } return; }
     var settled = false;
     var timer = setTimeout(function () { if (!settled) { settled = true; go(); } }, 3500);
     try {
@@ -305,9 +380,8 @@
           if (settled) return; settled = true; try { clearTimeout(timer); } catch (e) {}
           bioDiag('validated', { status: r.status });
           if (r.status === 401 || r.status === 419) {
-            disable();
-            try { sessionStorage.removeItem('kt_token'); } catch (e) {}
-            if (window.KT_out) window.KT_out.go('/index.html?signed_out=biometric_expired', true); else location.replace('/index.html?signed_out=biometric_expired');
+            // The stored sign-in is over (9 h / 12 h): start a new one with this phone's key.
+            if (hasKey()) { fresh(); } else { refused(); }
           } else { go(); }
         })
         .catch(function () { if (!settled) { settled = true; try { clearTimeout(timer); } catch (e) {} go(); } });
@@ -585,7 +659,7 @@
     var kind = await available(); if (!kind) return;
     var onDashboard = /dashboard\.html/i.test(location.pathname);
     if (tok() && onDashboard) {
-      if (isEnabled()) { persistSession(); return; }   // keep the vault token fresh
+      if (isEnabled()) { persistSession(); armKey(false); return; }   // keep the vault token fresh; give an older enrolment its key
       // Re-offer after a while instead of suppressing forever on one "Not now".
       var dc = parseInt(get('kt_biometric_declined') || '0', 10) || 0;
       if (dc && (Date.now() - dc) < (7 * 24 * 3600 * 1000)) return;

@@ -240,6 +240,9 @@ Route::prefix('v1')->group(function () {
    unauthenticated auth routes, because an open verify endpoint is a guessing endpoint. */
 Route::post('/auth/passkey/options', [\App\Http\Controllers\Api\PasskeyController::class, 'loginOptions'])->middleware('throttle:120,1,r-auth-passkey-options');
 Route::post('/auth/passkey/verify',  [\App\Http\Controllers\Api\PasskeyController::class, 'loginVerify'])->middleware('throttle:30,1,r-auth-passkey-verify');
+/* FINGERPRINT / FACE SIGN-IN (2026-12-03): the phone's own key, after the device's biometric check, starts a new sign-in
+   (BiometricController::signIn). Public like the passkey verify, and throttled like it. */
+Route::post('/auth/biometric', [\App\Http\Controllers\Api\BiometricController::class, 'signIn'])->middleware('throttle:30,1,r-auth-biometric');
 
     Route::post('/auth/forgot', [AuthController::class, 'forgotPassword'])->middleware('throttle:3,1,r-auth-forgot');
     // The 6-digit code from email / text / call (2026-10-15). 10 tries a minute per IP on
@@ -1118,6 +1121,7 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
         Route::post('/me/biometric-enrolled', [\App\Http\Controllers\Api\BiometricController::class, 'enrolled']);
         Route::post('/me/device-permissions', [\App\Http\Controllers\Api\DevicePermissionsController::class, 'store'])->middleware('throttle:20,1,r-device-permissions');
         Route::post('/me/biometric-revoked',  [\App\Http\Controllers\Api\BiometricController::class, 'revoked']);
+        Route::post('/me/biometric-key',      [\App\Http\Controllers\Api\BiometricController::class, 'issueKey'])->middleware('throttle:10,1,r-me-biometric-key');
         // Signed-in devices: see them, sign a lost one out remotely (2026-11-09, DeviceSessionController).
         Route::get ('/me/devices',          [\App\Http\Controllers\Api\DeviceSessionController::class, 'mine']);
         Route::post('/me/devices/sign-out', [\App\Http\Controllers\Api\DeviceSessionController::class, 'signOutMine'])->middleware('throttle:30,1,r-me-devices-out');

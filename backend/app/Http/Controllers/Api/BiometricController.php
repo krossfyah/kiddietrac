@@ -92,7 +92,13 @@ final class BiometricController extends Controller
             ->where('user_id', $user->id)
             ->where('fingerprint', $fingerprint)
             ->whereNull('revoked_at')
-            ->update(['revoked_at' => now()]);
+            ->update(['revoked_at' => now(), 'key_hash' => null]);
+        // Switching it off also kills this phone's sign-in key (2026-12-03), whatever its browser string is now.
+        $dev = (string) $request->input('device_id', '');
+        if ($dev !== '') {
+            $n += DB::table('biometric_enrolments')->where('user_id', $user->id)->where('device_id', $dev)->whereNotNull('key_hash')
+                ->update(['key_hash' => null, 'revoked_at' => DB::raw('COALESCE(revoked_at, NOW())')]);
+        }
 
         return response()->json(['revoked' => $n > 0]);
     }
@@ -241,5 +247,161 @@ final class BiometricController extends Controller
         }
 
         return $browser ? $os . ' · ' . $browser : $os;
+    }
+
+    /* ───────────── A FINGERPRINT THAT CAN START A SIGN-IN (2026-12-03) ─────────────
+
+       Anthony: "when i register my biometrics on the mobile app and try to log back in later it asks me again to
+       re-register". The phone's vault held this sign-in's token and nothing else. The server ends every sign-in 9 h
+       (floor staff) or 12 h (everyone else) after it starts (SessionRule), so the next unlock replayed a dead token,
+       got a 401 and wiped the enrolment. He chose: the fingerprint starts a NEW sign-in, as banking apps do.
+
+       issueKey: from a real signed-in session on the phone, a random key for THAT device (only its hash is kept).
+       signIn:   the phone, after the fingerprint/face check passes on the device, sends the key; the server checks it
+                 and the same doors as a password or passkey sign-in, then issues a fresh token (a new 9 h / 12 h).
+       A key dies with: switching biometrics off, the device being signed out remotely (DeviceSessionController),
+       a password change, an admin-set temporary password, a switched-off account, a sign-in lock, or KEY_IDLE_DAYS
+       without use. */
+
+    public const KEY_IDLE_DAYS = 60;
+
+    /** POST /me/biometric-key {device_id} - the key this phone signs in with. */
+    public function issueKey(Request $request): JsonResponse
+    {
+        $data = $request->validate(['device_id' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{16,64}$/']]);
+        $pat = $request->user()?->currentAccessToken();
+        if (! $pat || ! isset($pat->id) || str_starts_with((string) $pat->name, 'impersonation:')) {
+            // "View as" is the super admin looking, not the person: it must never mint that person's key.
+            return response()->json(['message' => 'Fingerprint sign-in can only be set up on your own sign-in.'], 403);
+        }
+        $user = $request->user();
+        $ua = (string) $request->userAgent();
+        $secret = bin2hex(random_bytes(32));
+        $device = self::describeDevice($ua);
+        $fingerprint = hash('sha256', $user->id . '|' . $ua . '|' . $device);
+        $key = ['key_hash' => hash('sha256', $secret), 'device_id' => $data['device_id'], 'key_token_id' => (int) $pat->id,
+            'key_issued_at' => now(), 'key_used_at' => null];
+        // One live key per person per device: a re-enrolment (or a new app version's browser string) replaces the old one.
+        DB::table('biometric_enrolments')->where('user_id', $user->id)->where('device_id', $data['device_id'])
+            ->where('fingerprint', '!=', $fingerprint)->whereNotNull('key_hash')
+            ->update(['key_hash' => null, 'revoked_at' => DB::raw('COALESCE(revoked_at, NOW())')]);
+        // The enrolment row (one per person per browser string, biometric_user_device_uniq) carries the key. A new or
+        // switched-back-on enrolment is news, so the "turned on" alert goes from here; enrolled() then sees it was sent.
+        $row = DB::table('biometric_enrolments')->where('user_id', $user->id)->where('fingerprint', $fingerprint)->first(['id', 'revoked_at']);
+        $news = ! $row || $row->revoked_at !== null;
+        if ($row) {
+            DB::table('biometric_enrolments')->where('id', $row->id)->update($key + ($news
+                ? ['revoked_at' => null, 'enrolled_at' => now(), 'ip' => (string) $request->ip(), 'device' => $device] : []));
+            $id = (int) $row->id;
+        } else {
+            $id = DB::table('biometric_enrolments')->insertGetId($key + [
+                'user_id' => $user->id, 'fingerprint' => $fingerprint, 'device' => $device, 'ip' => (string) $request->ip(),
+                'user_agent' => mb_substr($ua, 0, 500), 'was_catch_up' => false, 'enrolled_at' => now(), 'created_at' => now(),
+            ]);
+        }
+        if ($news) {
+            try { self::alert($user, $device, (string) $request->ip(), now(), false); } catch (\Throwable $e) { Log::warning('biometric alert failed', ['error' => $e->getMessage()]); }
+        }
+        $this->bioAudit((int) $user->id, 'biometric.key_issued', $id, [
+            'summary' => 'Set up fingerprint / face sign-in on ' . $device,
+        ], $request);
+
+        return response()->json(['key_id' => $id, 'key' => $secret]);
+    }
+
+    /** POST /auth/biometric {key_id, key, device_id, device_name, device_platform} - a new sign-in, no password. */
+    public function signIn(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'key_id' => ['required', 'integer'],
+            'key' => ['required', 'string', 'size:64'],
+            'device_id' => ['required', 'string', 'max:64'],
+            'device_name' => ['required', 'string', 'max:120'],
+            'device_platform' => ['nullable', 'string', 'in:ios,android,web,unknown'],
+        ]);
+        $no = fn (string $why, ?int $uid = null, int $code = 401) => $this->bioRefuse($request, $why, $uid, $code);
+
+        $row = DB::table('biometric_enrolments')->where('id', (int) $data['key_id'])->first();
+        if (! $row || ! $row->key_hash || $row->revoked_at || ! hash_equals((string) $row->key_hash, hash('sha256', $data['key']))
+            || ! hash_equals((string) $row->device_id, (string) $data['device_id'])) {
+            return $no('the fingerprint key is not valid (switched off, replaced or signed out)', $row ? (int) $row->user_id : null);
+        }
+        $uid = (int) $row->user_id;
+        $kill = fn () => DB::table('biometric_enrolments')->where('id', $row->id)->update(['key_hash' => null, 'revoked_at' => now()]);
+        $last = $row->key_used_at ?: $row->key_issued_at;
+        if ($last && Carbon::parse((string) $last)->lt(now()->subDays(self::KEY_IDLE_DAYS))) {
+            $kill();
+            return $no('the fingerprint key was not used for ' . self::KEY_IDLE_DAYS . ' days', $uid);
+        }
+        $user = DB::table('users')->where('id', $uid)->whereNull('deleted_at')->first();
+        if (! $user || in_array($user->status, \App\Support\Audience::OFF_STATUSES, true)) {
+            $kill();
+            return $no('the account is not active', $uid, 403);
+        }
+        if (! empty($user->must_change_password)
+            || ($user->password_changed_at && $row->key_issued_at && Carbon::parse((string) $user->password_changed_at)->gt(Carbon::parse((string) $row->key_issued_at)))) {
+            // A new password (theirs, or a temporary one an admin set) ends every fingerprint key made before it.
+            $kill();
+            return $no('the password changed after fingerprint sign-in was set up', $uid);
+        }
+        if (! \App\Support\BrandLock::allows($request, $uid, 'biometric')) {
+            return $no('this app is not the one the account signs in with', $uid, 422);
+        }
+        if ($locked = \App\Support\SignInLocks::refusal($uid, $request, 'biometric')) {
+            return $locked;
+        }
+
+        // The same tail as a password / passkey sign-in (PasskeyController::issueSession).
+        $model = \App\Models\User::find($uid);
+        $tokenObj = $model->createToken($data['device_name'], ['*'], now()->addDays(30));
+        DB::table('biometric_enrolments')->where('id', $row->id)->update(['key_used_at' => now(), 'key_token_id' => (int) $tokenObj->accessToken->id]);
+        \App\Support\AccountStatus::markClaimed($uid);
+        DB::table('users')->where('id', $uid)->update(['last_login_at' => now(), 'last_login_ip' => $request->ip(), 'updated_at' => now()]);
+        $roles = DB::table('role_assignments')->where('user_id', $uid)->where('active', 1)->pluck('role')->unique()->values()->all();
+        \App\Support\SignInAlert::check($uid, $request, 'biometric');
+        $this->bioAudit($uid, 'login', $row->id, [
+            'method' => 'biometric',
+            'summary' => 'Signed in with fingerprint / face on ' . ($row->device ?: self::describeDevice((string) $request->userAgent())),
+            'account' => trim(($user->first_name ?? '') . ' ' . ($user->last_name ?? '')),
+            'username' => $user->username, 'email' => $user->email,
+            'device' => (string) ($data['device_platform'] ?? 'unknown'), 'device_name' => $data['device_name'],
+            'roles' => $roles, 'no_active_role' => $roles === [],
+        ], $request);
+
+        return response()->json([
+            'token' => $tokenObj->plainTextToken,
+            'expires_at' => $tokenObj->accessToken->expires_at?->toIso8601String(),
+            'user' => app(AuthController::class)->formatUser($model),
+            'must_change_password' => false,
+        ]);
+    }
+
+    private function bioRefuse(Request $request, string $why, ?int $uid, int $code): JsonResponse
+    {
+        $this->bioAudit($uid, 'biometric.sign_in_refused', null, ['summary' => 'Fingerprint / face sign-in refused: ' . $why], $request);
+        return response()->json(['message' => 'Please sign in with your password. Fingerprint sign-in will be set up again after.', 'biometric' => 'reset'], $code);
+    }
+
+    private function bioAudit(?int $uid, string $action, ?int $enrolmentId, array $payload, Request $request): void
+    {
+        try {
+            $agency = $uid ? DB::table('role_assignments')->where('user_id', $uid)->where('active', 1)->whereNotNull('agency_id')->value('agency_id') : null;
+            \App\Support\Audit::write([
+                'user_id' => $uid, 'agency_id' => $agency ? (int) $agency : null, 'action' => $action,
+                'entity_type' => $enrolmentId ? 'biometric_enrolment' : null, 'entity_id' => $enrolmentId,
+                'payload' => json_encode($payload), 'ip_address' => $request->ip(),
+                'user_agent' => mb_substr((string) $request->userAgent(), 0, 500), 'created_at' => now(),
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('biometric audit failed', ['error' => $e->getMessage()]);
+        }
+    }
+
+    /** Device sign-out: the fingerprint keys riding on those sign-ins die with them (DeviceSessionController). */
+    public static function revokeForTokens(array $tokenIds): int
+    {
+        if (! $tokenIds) return 0;
+        return DB::table('biometric_enrolments')->whereIn('key_token_id', array_map('intval', $tokenIds))->whereNotNull('key_hash')
+            ->update(['key_hash' => null, 'revoked_at' => DB::raw('COALESCE(revoked_at, NOW())')]);
     }
 }

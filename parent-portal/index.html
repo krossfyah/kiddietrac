@@ -658,7 +658,11 @@ try{var C=window.Capacitor;if(C&&C.Plugins&&C.Plugins.SplashScreen)C.Plugins.Spl
       var banner = document.getElementById('signedOutBanner');
       var msg = {
         idle: 'You were signed out after a period of inactivity. Sign in again to continue.',
-        absolute: 'For security, sessions are capped at 12 hours. Please sign in again.',
+        // The limit is 9 hours for educators and 12 for everyone else (SessionRule), so no number here.
+        absolute: 'For security, your sign-in has reached its time limit. Please sign in again.',
+        // Fingerprint / face sign-in (2026-12-03): the phone's key was refused, or the server could not be reached.
+        biometric_expired: 'Please sign in with your password. You can turn fingerprint / face sign-in back on after.',
+        offline: 'We could not reach KiddieTrac to sign you in. Check your connection, then try your fingerprint or face again.',
         'signed out': 'You signed out. See you next time!',
         expired: 'Your session has ended. Please sign in again.',
         other_tab: 'You were signed out in another window. Sign in again to continue.',
@@ -945,7 +949,7 @@ try{var C=window.Capacitor;if(C&&C.Plugins&&C.Plugins.SplashScreen)C.Plugins.Spl
   <script src="/js/push-client.js?v=20261102if" defer></script>
   <script src="/js/kt-social-login.js?v=20261026zk"></script>
   <script src="/js/kt-pin.js?v=202610220030logo" defer></script>
-  <script src="/js/kt-biometric.js?v=20261103ios" defer></script>
+  <script src="/js/kt-biometric.js?v=bio1203" defer></script>
   <script src="/js/kt-passkeys.js?v=20261104cm" defer></script>
   <script src="/js/kt-crash-report.js?v=20261124fz" defer></script>
   <!-- Freeze watchdog on the sign-in page too: a lock-up before anybody is signed in

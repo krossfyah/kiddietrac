@@ -70,6 +70,8 @@ final class DeviceSessionController extends Controller
             DB::table('device_tokens')->whereIn('access_token_id', $gone)->delete();
             DB::table('personal_access_tokens')->whereIn('id', $gone)->delete();
         });
+        // A phone signed out remotely cannot sign back in with its fingerprint either (2026-12-03).
+        BiometricController::revokeForTokens($gone);
 
         return count($gone);
     }

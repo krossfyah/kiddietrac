@@ -612,6 +612,8 @@ post marketing/images | Uploaded a marketing image
 post me/account-deletion | Asked to delete their account
 post me/biometric-enrolled | Turned on fingerprint or face sign-in
 post me/biometric-revoked | Turned off fingerprint or face sign-in
+post me/biometric-key | Set up fingerprint or face sign-in on this phone
+post auth/biometric | Signed in with fingerprint or face
 put me/contact-prefs | Changed how they want to be contacted
 put me/markers | Marked something as seen
 put me/notification-prefs | Changed their notification settings

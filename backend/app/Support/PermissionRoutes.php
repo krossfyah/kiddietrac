@@ -1177,6 +1177,7 @@ final class PermissionRoutes
         'POST api/v1/me/account-deletion' => true,
         'POST api/v1/me/biometric-enrolled' => true,
         'POST api/v1/me/biometric-revoked' => true,
+        'POST api/v1/me/biometric-key' => true,   // this phone's fingerprint sign-in key (2026-12-03): self-service, like its neighbours
         'POST api/v1/me/blocks' => true,
         'POST api/v1/me/app-return' => true,
         'POST api/v1/me/calendar-connections/connect' => true,
