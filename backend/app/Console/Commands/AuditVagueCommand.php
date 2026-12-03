@@ -46,6 +46,11 @@ class AuditVagueCommand extends Command
         'sales_campaign_false_replies_cleared' => 'a one-off clean-up; the recipient ids are listed',
     ];
 
+    /** Requests about the person themselves or the app's own housekeeping: complete without a record. */
+    private const SELF_PATHS = 'me/|auth/|notifications|badges|presence|diag/|push/|heartbeat|app-return|reminders/state|parent/announcements/state|provider/announcements/state'
+        // complete sentences with nothing to name: a preview, finishing a Microsoft sign-in, reading a photo
+        . '|admin/email-header-seasons/preview|email/microsoft/finish|sales/email/microsoft/finish|provider/play-spark/scan';
+
     private const KEY = 'kt_audit_vague_alerted';
     private const SAMPLE = 3;
 
@@ -54,15 +59,23 @@ class AuditVagueCommand extends Command
         $since = now()->subHours(max(1, (int) $this->option('hours')));
         $test = TestAgency::ids() ?: [0];
         // The newest few rows of every named action: enough to judge it, cheap enough to render.
-        $groups = DB::table('audit_logs')->where('created_at', '>=', $since)->where('action', 'not like', '%:%')
+        /* Named entries, and (2026-12-03) the requests that CHANGE or TAKE something (post/put/patch/delete): one line
+           per route, ids folded ("post:api/v1/exports/table"). Reads are left out: opening a list is complete as it is. */
+        $fam = "REGEXP_REPLACE(REPLACE(action, ' [fail]', ''), '/[0-9]+(/|$)', '/{n}\\\\1')";
+        $groups = DB::table('audit_logs')->where('created_at', '>=', $since)
+            ->where(fn ($w) => $w->where('action', 'not like', '%:%')
+                ->orWhere(fn ($q) => $q->where('action', 'like', 'post:%')->orWhere('action', 'like', 'put:%')
+                    ->orWhere('action', 'like', 'patch:%')->orWhere('action', 'like', 'delete:%')))
+            ->where('action', 'not like', '%[fail]%')
             ->where(fn ($w) => $w->whereNull('agency_id')->orWhereNotIn('agency_id', $test))
-            ->selectRaw('action, COUNT(*) n, MAX(id) last_id, SUBSTRING_INDEX(GROUP_CONCAT(id ORDER BY id DESC), ",", ' . self::SAMPLE . ') ids')
-            ->groupBy('action')->get();
+            ->selectRaw($fam . ' action, COUNT(*) n, MAX(id) last_id, SUBSTRING_INDEX(GROUP_CONCAT(id ORDER BY id DESC), ",", ' . self::SAMPLE . ') ids')
+            ->groupByRaw($fam)->get();
         $ctl = app(AdminController::class);
         $found = [];
         foreach ($groups as $g) {
             $action = trim(str_replace('[fail]', '', (string) $g->action));
             if (isset(self::SELF_EVIDENT[$action])) continue;
+            if (preg_match('#^\w+:api/v1/(' . self::SELF_PATHS . ')#', $action)) continue;
             $sample = array_map('intval', explode(',', (string) $g->ids));
             $rows = DB::table('audit_logs as al')->leftJoin('users as u', 'u.id', '=', 'al.user_id')->whereIn('al.id', $sample)
                 ->get(['al.id', 'al.user_id', 'al.agency_id', 'al.action', 'al.entity_type', 'al.entity_id', 'al.payload', 'al.ip_address', 'al.user_agent', 'al.created_at',

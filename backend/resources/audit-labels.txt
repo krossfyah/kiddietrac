@@ -518,6 +518,7 @@ post engagement/reenrollment/{id}/respond | Answered the re-enrolment request
 post public/reenrolment-reply/{token} | Answered the re-enrolment request from the email link
 post engagement/sign-document | Signed a document
 post exports/table | Exported a table
+post exports/log | Downloaded or printed a table
 post family/checkin | Submitted a health check-in
 post family/pickup-auth | Added an authorized pick-up person
 delete family/pickup-auth/{id} | Removed an authorized pick-up person

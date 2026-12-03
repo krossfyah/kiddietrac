@@ -875,6 +875,9 @@ final class AdminController extends Controller
             $__p = json_decode((string) $r->payload, true);
             if (is_array($__p) && empty($__p['subject']) && ! empty($__p['path']) && ! empty($__p['method'])) {
                 $__s = \App\Support\AuditSubject::forPath((string) $__p['method'], (string) $__p['path'], $r->agency_id !== null ? (int) $r->agency_id : null);
+                if (($__s === null || $__s === '') && is_array($__p['input'] ?? null)) {
+                    $__s = \App\Support\AuditSubject::fromBody($__p['input'], $r->agency_id !== null ? (int) $r->agency_id : null);
+                }
                 if ($__s !== null && $__s !== '') { $__p['subject'] = $__s; $r->payload = json_encode($__p); }
             }
         } catch (\Throwable $e) {

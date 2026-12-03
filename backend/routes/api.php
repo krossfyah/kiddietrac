@@ -1122,6 +1122,8 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
         Route::post('/me/device-permissions', [\App\Http\Controllers\Api\DevicePermissionsController::class, 'store'])->middleware('throttle:20,1,r-device-permissions');
         Route::post('/me/biometric-revoked',  [\App\Http\Controllers\Api\BiometricController::class, 'revoked']);
         Route::post('/me/biometric-key',      [\App\Http\Controllers\Api\BiometricController::class, 'issueKey'])->middleware('throttle:10,1,r-me-biometric-key');
+        // A CSV or printout made on the device, recorded for the audit log (2026-12-03). Anyone who can see a table can export it.
+        Route::post('/exports/log', [\App\Http\Controllers\Api\ReportsController::class, 'exportLog'])->middleware('throttle:60,1,r-exports-log');
         // Signed-in devices: see them, sign a lost one out remotely (2026-11-09, DeviceSessionController).
         Route::get ('/me/devices',          [\App\Http\Controllers\Api\DeviceSessionController::class, 'mine']);
         Route::post('/me/devices/sign-out', [\App\Http\Controllers\Api\DeviceSessionController::class, 'signOutMine'])->middleware('throttle:30,1,r-me-devices-out');

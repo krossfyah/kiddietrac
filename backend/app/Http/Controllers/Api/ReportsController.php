@@ -1895,6 +1895,24 @@ final class ReportsController extends Controller
     }
 
     /**
+     * POST /exports/log {title, format: csv|print, row_count, screen} - an export or printout made ON THE DEVICE
+     * (2026-12-03, "Lloydene is exporting a table but no idea which section or table"). A CSV is built in the browser
+     * and a printout never reaches the server, so neither was in the audit log at all. Nothing is done here: the
+     * request itself is the record (AuditActivity names it from the body: "Children · CSV · 245 rows · on Children").
+     */
+    public function exportLog(Request $request): \Illuminate\Http\Response
+    {
+        $request->validate([
+            'title' => 'nullable|string|max:140',
+            'format' => 'required|in:csv,print',
+            'row_count' => 'nullable|integer|min:0|max:1000000',
+            'screen' => 'nullable|string|max:120',
+        ]);
+
+        return response()->noContent();
+    }
+
+    /**
      * Generic table export used by the bottom CSV/PDF/Excel bar on any data
      * table. The frontend posts the table's headers + rows; we render a branded,
      * confidential .xlsx (PhpSpreadsheet) or .pdf (dompdf) — same look as the

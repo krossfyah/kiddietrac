@@ -467,6 +467,8 @@
     var title = opts.title || 'KiddieTrac';
     if (typeof src === 'string') { src = { html: src }; }
     if (!src) { return Promise.resolve(false); }
+    // Every printout in the audit log: what and from where (KT.logExport, kt-table-export.js; 2026-12-03).
+    try { if (w.KT && w.KT.logExport) { w.KT.logExport(title, 'print', null); } } catch (e) {}
     if (src.html != null) { return printHtml(src.html, title, opts); }
     var vo = Object.assign({}, opts, { mime: src.mime || opts.mime });
     var h = src.blob ? viewBlob(src.blob, vo) : (src.url ? view(String(src.url), vo) : null);

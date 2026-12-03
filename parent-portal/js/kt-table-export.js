@@ -90,7 +90,27 @@
     var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     var s = d.headers.map(q).join(',') + '\n' + d.rows.map(function (r) { return r.map(q).join(','); }).join('\n');
     save(new Blob(['﻿' + s], { type: 'text/csv' }), sane(titleFor(table)) + '.csv');
+    logExport(titleFor(table), 'csv', d.rows.length);
   }
+
+  /* THE AUDIT LOG SEES WHAT WAS TAKEN AWAY (2026-12-03, "Lloydene is exporting a table but no idea which section or
+     table"). A CSV is made here and a printout never reaches the server, so neither was recorded. POST /exports/log
+     is the record (title, format, how many rows, which screen). Fire and forget: an export never waits on it. */
+  function logExport(title, fmt, rows) {
+    try {
+      var base = (KT && KT.API_BASE) || 'https://api.kiddietrac.com/api/v1';
+      var token = sessionStorage.getItem('kt_token') || localStorage.getItem('kt_token');
+      if (!token) return;
+      var agency = ''; try { agency = sessionStorage.getItem('kt_active_agency_id') || ''; } catch (e) {}
+      var screen = pageTitle();
+      fetch(base + '/exports/log', {
+        method: 'POST', keepalive: true,
+        headers: { 'Authorization': 'Bearer ' + token, 'X-Active-Agency-Id': agency, 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ title: String(title || screen).slice(0, 140), format: fmt, row_count: rows == null ? undefined : rows, screen: screen === 'Report' ? undefined : screen.slice(0, 120) })
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  KT.logExport = logExport;
 
   /* KiddieTrac's own screens (Platform, Sales, the superadmin reports) export with KiddieTrac's brand, not the
      active agency's - a superadmin working inside iLearn got iLearn's logo on KiddieTrac's sales figures
@@ -117,7 +137,8 @@
       var res = await fetch(base + '/exports/table', {
         method: 'POST',
         headers: { 'Authorization': 'Bearer ' + token, 'X-Active-Agency-Id': agency, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: titleFor(table), format: fmt, columns: d.headers, rows: d.rows, brand: platformBrand(table) ? 'platform' : undefined }),
+        // screen: which part of the portal it came from, for the audit log (2026-12-03).
+        body: JSON.stringify({ title: titleFor(table), format: fmt, columns: d.headers, rows: d.rows, brand: platformBrand(table) ? 'platform' : undefined, screen: pageTitle() === 'Report' ? undefined : pageTitle() }),
       });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       save(await res.blob(), sane(titleFor(table)) + '.' + fmt);

@@ -308,6 +308,10 @@ class AuditActivity
         try {
             $subject = ($this->preSubject !== null && $agencyId !== null && $agencyId === $this->preAgency)
                 ? $this->preSubject : \App\Support\AuditSubject::forRoute($request->route(), $agencyId);
+            // No id in the address: what the body says it was about (AuditSubject::fromBody, 2026-12-03).
+            if (($subject === null || $subject === '') && is_array($payload['input'] ?? null)) {
+                $subject = \App\Support\AuditSubject::fromBody($payload['input'], $agencyId);
+            }
             if ($subject !== null && $subject !== '') $payload['subject'] = $subject;
         } catch (Throwable $e) {
         }
@@ -462,6 +466,18 @@ class AuditActivity
         });
         $json = json_encode($input);
         if ($json !== false && strlen($json) > 4000) {
+            /* SHRUNK, NOT DROPPED (2026-12-03, "Lloydene is exporting a table but no idea which section or table"). A
+               table export sends every row, so the whole body used to be replaced by its key names and the title went
+               with it. Short fields stay; a long list keeps only its size; a big object keeps its keys. */
+            $small = ['_compacted' => true];
+            foreach ($input as $k => $v) {
+                if (is_scalar($v) || $v === null) { $small[$k] = is_string($v) ? mb_substr($v, 0, 200) : $v; continue; }
+                $vj = json_encode($v);
+                if ($vj !== false && strlen($vj) <= 300) { $small[$k] = $v; continue; }
+                $small[$k] = array_is_list($v) ? ['_count' => count($v)] : ['_keys' => array_slice(array_keys($v), 0, 20)];
+            }
+            $sj = json_encode($small);
+            if ($sj !== false && strlen($sj) <= 4000) return $small;
             return ['_truncated' => true, 'keys' => array_slice(array_keys($input), 0, 40)];
         }
         return $input;

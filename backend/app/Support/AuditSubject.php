@@ -132,6 +132,80 @@ class AuditSubject
     }
 
     /**
+     * WHAT A REQUEST WITH NO ID IN ITS ADDRESS WAS ABOUT, FROM ITS BODY (2026-12-03, Anthony: "Lloydene is exporting a
+     * table but no idea which section or table or anything"). "Exported a table" + "Children (Excel, 245 rows) on
+     * Children"; "Saved the weekly menu" + "Sunny Meadows · week of Dec 1"; "Asked for time off" + "Vacation · Dec 22
+     * - Jan 2". Short labelling fields only (title, name, type, status, format...), counts of lists, dates, and the
+     * centre / child / family / room / person the body points at - those named only when proven to be $agencyId's,
+     * exactly like an address id. Free text (notes, message bodies, html, signatures) never.
+     */
+    public static function fromBody(array $in, ?int $agencyId): ?string
+    {
+        if (! $in || isset($in['_truncated'])) return null;
+        $parts = [];
+        $fmt = ['xlsx' => 'Excel', 'xls' => 'Excel', 'pdf' => 'PDF', 'csv' => 'CSV', 'print' => 'printed', 'docx' => 'Word'];
+        $text = 0;
+        foreach (self::BODY_TEXT as $k) {
+            if ($text >= 3 || ! isset($in[$k]) || ! is_scalar($in[$k]) || is_bool($in[$k])) continue;
+            $v = trim((string) $in[$k]);
+            if ($v === '' || $v === '[redacted]' || mb_strlen($v) > 90 || preg_match('/<[a-z!\/]|^eyJ|^enc:/i', $v)) continue;
+            if ($k === 'format') { $v = $fmt[strtolower($v)] ?? strtoupper($v); }
+            elseif (preg_match('/^[a-z][a-z0-9_-]*$/', $v)) { $v = self::words($v); }   // a code: "sick_day" -> "Sick day", "delete" -> "Delete"
+            $parts[] = $v;
+            $text++;
+        }
+        $refs = 0;
+        foreach (self::BODY_REFS as $k => $table) {
+            if ($refs >= 2 || empty($in[$k]) || ! is_scalar($in[$k]) || ! ctype_digit((string) $in[$k])) continue;
+            $s = self::auto($table);
+            $n = $s ? self::record($s, (int) $in[$k], $agencyId) : null;
+            if ($n !== null && $n !== '') { $parts[] = $n; $refs++; }
+        }
+        if (isset($in['row_count']) && is_numeric($in['row_count'])) {
+            $c = (int) $in['row_count'];
+            $parts[] = $c . ' ' . ($c === 1 ? 'row' : 'rows');
+        } else foreach (self::BODY_LISTS as $k => $word) {
+            if (! isset($in[$k]) || ! is_array($in[$k])) continue;
+            $c = isset($in[$k]['_count']) ? (int) $in[$k]['_count'] : count($in[$k]);
+            if ($c > 0) { $parts[] = $c . ' ' . ($c === 1 ? rtrim($word, 's') : $word); break; }
+        }
+        $d = fn ($v) => self::when($v);
+        if (! empty($in['week_start']) && ($w = $d($in['week_start']))) $parts[] = 'week of ' . $w;
+        foreach ([['start_at', 'end_at'], ['start_date', 'end_date'], ['from', 'to'], ['date_from', 'date_to']] as [$a, $b]) {
+            if (! empty($in[$a]) && ($x = $d($in[$a]))) { $y = ! empty($in[$b]) ? $d($in[$b]) : null; $parts[] = $y && $y !== $x ? $x . ' – ' . $y : $x; break; }
+        }
+        if (! empty($in['date']) && is_scalar($in['date']) && ($x = $d($in['date']))) $parts[] = $x;
+        if (! empty($in['screen']) && is_string($in['screen']) && mb_strlen($in['screen']) <= 80
+            && ! in_array(trim($in['screen']), $parts, true)) $parts[] = 'on ' . trim($in['screen']);
+        $parts = array_values(array_unique(array_filter($parts, fn ($p) => $p !== '')));
+        return $parts ? mb_substr(implode(' · ', $parts), 0, 160) : null;
+    }
+
+    /** "2026-12-01" / "2026-12-01T09:00" -> "Dec 1", with the year only when it is not this year. */
+    private static function when($v): ?string
+    {
+        if (! is_scalar($v) || ! preg_match('/^\d{4}-\d{2}-\d{2}/', (string) $v)) return null;
+        try {
+            $c = \Illuminate\Support\Carbon::parse(substr((string) $v, 0, 10));
+            return $c->format($c->year === now()->year ? 'M j' : 'M j, Y');
+        } catch (Throwable $e) {
+            return null;
+        }
+    }
+
+    /** Body fields that LABEL a request (never free text), most telling first. */
+    private const BODY_TEXT = ['title', 'name', 'display_name', 'subject', 'file_name', 'filename', 'label', 'report', 'request_type',
+        'email_address', 'type', 'kind', 'category', 'stage', 'status', 'action', 'folder', 'audience', 'key', 'format'];
+
+    /** Body ids worth naming, and their table. Named through record(): only when proven to be the reader's agency's. */
+    private const BODY_REFS = ['child_id' => 'children', 'family_id' => 'families', 'centre_id' => 'centres', 'room_id' => 'rooms',
+        'user_id' => 'users', 'recipient_user_id' => 'users', 'educator_id' => 'users', 'guardian_id' => 'users', 'staff_id' => 'users'];
+
+    /** Lists whose size says what was done ("245 rows", "3 items"). */
+    private const BODY_LISTS = ['rows' => 'rows', 'child_ids' => 'children', 'user_ids' => 'people', 'family_ids' => 'families',
+        'ids' => 'items', 'keys' => 'items', 'items' => 'items', 'names' => 'names', 'recipients' => 'recipients'];
+
+    /**
      * For kt:audit-labels: every api route parameter and how it is named.
      * @return array<int,array{uri:string,param:string,how:?string}> how = null when nothing names it
      */
