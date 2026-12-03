@@ -4242,6 +4242,12 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
         Route::post  ('/educator-points/auto/drafts/{id}/skip',   [\App\Http\Controllers\Api\ThankYouAutoController::class, 'skip'])->whereNumber('id')->middleware('throttle:60,1,r-ty-auto-skip');
         Route::post  ('/educator-points/auto/send-all',           [\App\Http\Controllers\Api\ThankYouAutoController::class, 'sendAll'])->middleware('throttle:6,1,r-ty-auto-all');
         Route::delete('/educator-points/awards/{id}',   [\App\Http\Controllers\Api\EducatorRewardsController::class, 'cancel'])->whereNumber('id');
+        // Award history ⋮ (2026-12-02): view, edit, PDF (download + print), resend.
+        Route::get   ('/educator-points/awards/{id}/view',   [\App\Http\Controllers\Api\EducatorRewardsController::class, 'viewAward'])->whereNumber('id');
+        Route::get   ('/educator-points/awards/{id}/pdf',    [\App\Http\Controllers\Api\EducatorRewardsController::class, 'awardPdf'])->whereNumber('id')->middleware('throttle:30,1,r-award-pdf');
+        Route::put   ('/educator-points/awards/{id}',        [\App\Http\Controllers\Api\EducatorRewardsController::class, 'updateAward'])->whereNumber('id')->middleware('throttle:30,1,r-award-edit');
+        Route::post  ('/educator-points/awards/{id}/resend', [\App\Http\Controllers\Api\EducatorRewardsController::class, 'resendAward'])->whereNumber('id')->middleware('throttle:10,1,r-award-resend');
+        Route::post  ('/educator-points/auto/my-signature',  [\App\Http\Controllers\Api\ThankYouAutoController::class, 'mySignature'])->middleware('throttle:10,1,r-ty-mysig');
         Route::post  ('/educator-points/awards/{id}/refresh', [\App\Http\Controllers\Api\EducatorRewardsController::class, 'refreshOne'])->whereNumber('id')->middleware('throttle:30,1,r-grp-3573');
         // This agency's own Giftbit account and catalogue (2026-10-20).
         Route::get   ('/educator-points/notify-preview',       [\App\Http\Controllers\Api\EducatorRewardsController::class, 'notifyPreview']);

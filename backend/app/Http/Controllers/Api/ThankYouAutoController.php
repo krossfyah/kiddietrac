@@ -91,7 +91,42 @@ class ThankYouAutoController extends Controller
             'ai_available' => \App\Support\AiBundle::on($aid),
             'staff' => $staff, 'preview_month' => $month, 'preview_month_label' => ThankYouAuto::monthLabel($month), 'preview' => $preview,
             'drafts' => $drafts, 'history' => $history,
+            'my_sig' => $this->mySig($request, $aid),
         ]);
+    }
+
+    /** Me: can I be a signer, do I have a saved signature, and have I let automatic awards use it. */
+    private function mySig(Request $request, int $aid): array
+    {
+        $uid = (int) $request->user()->id;
+        $signer = in_array($uid, array_map(fn ($s) => (int) ($s['user_id'] ?? 0), ThankYouAward::signers($aid)), true);
+        $saved = DB::table('user_signatures')->where('user_id', $uid)->where('kind', 'signature')->whereNull('revoked_at')->exists();
+        return ['signer' => $signer, 'saved' => $saved, 'on' => ThankYouAward::autoSigOn($aid, $uid), 'viewing_as' => $this->viewingAs($request),
+            'consent' => ThankYouAward::AUTO_SIG_CONSENT];
+    }
+
+    /** POST /educator-points/auto/my-signature {on} — only ever for yourself. */
+    public function mySignature(Request $request): JsonResponse
+    {
+        $aid = $this->agency($request);
+        abort_if($this->viewingAs($request), 403, 'Only the person themselves can allow their saved signature to be used.');
+        $on = (bool) $request->validate(['on' => 'required|boolean'])['on'];
+        $uid = (int) $request->user()->id;
+        if ($on && ! DB::table('user_signatures')->where('user_id', $uid)->where('kind', 'signature')->whereNull('revoked_at')->exists()) {
+            return response()->json(['message' => 'Save your signature first (My settings → Signature), then turn this on.'], 422);
+        }
+        ThankYouAward::setAutoSig($aid, $uid, $on, $request->ip());
+        ThankYouAuto::audit($aid, $uid, 'thank_you_auto.my_signature', null, [
+            'summary' => ThankYouAuto::name($uid) . ($on ? ' allowed their saved signature on the automatic thank-you awards they sign.' : ' stopped their saved signature being used on automatic thank-you awards.'),
+            'on' => $on, 'consent' => $on ? ThankYouAward::AUTO_SIG_CONSENT : null,
+        ]);
+        return response()->json(['ok' => true, 'my_sig' => $this->mySig($request, $aid)]);
+    }
+
+    private function viewingAs(Request $request): bool
+    {
+        $pat = method_exists($request->user(), 'currentAccessToken') ? $request->user()->currentAccessToken() : null;
+        return $pat && isset($pat->name) && str_starts_with((string) $pat->name, 'impersonation:');
     }
 
     public function save(Request $request): JsonResponse

@@ -80,6 +80,117 @@ final class ThankYouAward
         return $all[0];
     }
 
+    /* THE SENDER SIGNS (2026-12-02, Anthony: "going forward award for educator should contain signature from admin on
+       the award itself"; he chose "the sender signs"). Whoever sends the award signs it - drawn, or their saved signature
+       tapped on (kt-signature-pad + SavedSignatureController: never applied for anyone else). "Signed by" is that person:
+       first name, and their title here (Owner / Administrator / Centre director). Kept on the award (educator_rewards
+       .signature + .cert) so the award history can show, print, download and resend it exactly as sent. */
+    public static function senderSigner(int $agencyId, int $userId): ?array
+    {
+        $first = trim((string) DB::table('users')->where('id', $userId)->value('first_name'));
+        if ($first === '') return null;
+        $roles = DB::table('role_assignments')->where('agency_id', $agencyId)->where('user_id', $userId)->where('active', 1)->pluck('role')->all();
+        $owner = self::signers($agencyId)[0] ?? null;
+        $title = ($owner && (int) ($owner['user_id'] ?? 0) === $userId && $owner['title'] === 'Owner') ? 'Owner'
+            : (in_array('agency_admin', $roles, true) ? 'Administrator' : (in_array('centre_director', $roles, true) ? 'Centre director' : 'Administrator'));
+        return ['key' => 'u' . $userId, 'user_id' => $userId, 'first' => $first, 'title' => $title];
+    }
+
+    /** A signature image as sent by the pad: a PNG data URI under 400 KB, or null. */
+    public static function cleanSignature(?string $img): ?string
+    {
+        $img = trim((string) $img);
+        if (! preg_match('#^data:image/png;base64,([A-Za-z0-9+/=]+)$#', $img, $m) || strlen($img) > 400000) return null;
+        $bin = base64_decode($m[1], true);
+        if ($bin === false || strlen($bin) < 100) return null;
+        $info = @getimagesizefromstring($bin);
+        return ($info && ($info[2] ?? 0) === IMAGETYPE_PNG) ? $img : null;
+    }
+
+    /**
+     * A person's saved signature applied to one award, with its evidence row (the same row a tap on "Use my saved
+     * signature" writes). Only ever called for the person's own request, or for automatic awards the signer turned on
+     * themselves. [image, use_id] or null when they have none.
+     */
+    public static function applySaved(int $userId, string $context, ?string $ip = null, ?string $ua = null, ?string $consent = null): ?array
+    {
+        $r = DB::table('user_signatures')->where('user_id', $userId)->where('kind', 'signature')->whereNull('revoked_at')->orderByDesc('id')->first();
+        if (! $r || ! self::cleanSignature((string) $r->image)) return null;
+        $useId = DB::table('user_signature_uses')->insertGetId([
+            'user_id' => $userId, 'user_signature_id' => (int) $r->id, 'kind' => 'signature',
+            'context' => mb_substr(preg_replace('/[^A-Za-z0-9:_\-.\/]/', '', $context), 0, 120),
+            'consent_text' => $consent ?: \App\Http\Controllers\Api\SavedSignatureController::USE_TEXT['signature'],
+            'ip' => $ip, 'ua' => $ua !== null ? mb_substr($ua, 0, 255) : null, 'used_at' => now(),
+        ]);
+        return [(string) $r->image, (int) $useId];
+    }
+
+    /* AUTOMATIC AWARDS carry the chosen signer's saved signature ONLY when that person turned it on themselves
+       (Settings → Educator awards, "Use my saved signature on automatic awards I sign"). Kept per agency in
+       agencies.settings.award_sig_auto = {uid: {at, ip}}; nobody can switch it on for someone else. */
+    public const AUTO_SIG_CONSENT = 'I let KiddieTrac apply my saved signature to the automatic educator awards I am chosen to sign, until I turn this off.';
+
+    public static function autoSigOn(int $agencyId, ?int $userId): bool
+    {
+        if (! $userId) return false;
+        $s = json_decode((string) DB::table('agencies')->where('id', $agencyId)->value('settings'), true) ?: [];
+        return ! empty($s['award_sig_auto'][(string) $userId]);
+    }
+
+    public static function setAutoSig(int $agencyId, int $userId, bool $on, ?string $ip): void
+    {
+        DB::transaction(function () use ($agencyId, $userId, $on, $ip) {
+            $row = DB::table('agencies')->where('id', $agencyId)->lockForUpdate()->first(['settings']);
+            $s = json_decode((string) ($row->settings ?? ''), true) ?: [];
+            $map = (array) ($s['award_sig_auto'] ?? []);
+            if ($on) $map[(string) $userId] = ['at' => now()->toIso8601String(), 'ip' => $ip];
+            else unset($map[(string) $userId]);
+            $s['award_sig_auto'] = $map;
+            DB::table('agencies')->where('id', $agencyId)->update(['settings' => json_encode($s), 'updated_at' => now()]);
+        });
+    }
+
+    /** The signature line on the certificate: the image on a white tile, or (older awards) the first name in script. */
+    private static function sigMark(array $ctx, string $src, string $script, string $c1, int $h): string
+    {
+        $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+        if (! empty($ctx['signature'])) {
+            return '<div style="display:inline-block;background:#FFFFFF;border-radius:6px;padding:2px 8px;line-height:0;">'
+                . '<img src="' . $e($src) . '" alt="Signature of ' . $e($ctx['signer']['first']) . '" height="' . $h . '" style="display:block;height:' . $h . 'px;width:auto;max-width:240px;border:0;"></div>';
+        }
+        return '<div style="' . $script . 'font-size:32px;line-height:1.1;color:' . $c1 . ';">' . $e($ctx['signer']['first']) . '</div>';
+    }
+
+    /** Everything needed to show, print or resend an award that was already sent (an educator_rewards row). */
+    public static function fromReward(object $r): array
+    {
+        $agencyId = (int) $r->agency_id;
+        $cert = json_decode((string) ($r->cert ?? ''), true) ?: [];
+        $signer = $cert['signer'] ?? null;
+        if (! $signer) {
+            // Older awards: "Signed by Anthony (Owner)" / "Automatic · signed by Anthony (Owner)".
+            $signer = preg_match('/signed by (.+?) \((.+?)\)/i', (string) $r->reference, $m) ? ['first' => $m[1], 'title' => $m[2]] : ['first' => '', 'title' => ''];
+        }
+        $ctx = self::context($agencyId, (int) $r->user_id, (string) $r->month, $r->note ?: null, $signer);
+        $ctx['points'] = (int) $r->points;
+        $ctx['note'] = (string) ($r->letter ?? '');
+        $ctx['auto'] = ($r->source ?? '') === 'auto';
+        $ctx['signature'] = self::cleanSignature($r->signature ?? null);
+        $tz = AgencyTime::tz($agencyId);
+        $ctx['date'] = ! empty($cert['date']) ? Carbon::parse($cert['date'], $tz) : Carbon::parse($r->created_at)->setTimezone($tz);
+        return $ctx;
+    }
+
+    /** The award's details for the educator_rewards row (what fromReward reads back). */
+    public static function certRow(array $ctx, ?int $useId, ?string $method, ?string $ip): array
+    {
+        return [
+            'signature' => $ctx['signature'] ?? null,
+            'cert' => json_encode(['signer' => ['user_id' => $ctx['signer']['user_id'] ?? null, 'first' => $ctx['signer']['first'], 'title' => $ctx['signer']['title']],
+                'date' => $ctx['date']->format('Y-m-d'), 'sig_method' => $method, 'sig_use_id' => $useId, 'ip' => $ip]),
+        ];
+    }
+
     /** The agency's own logo (absolute URL), or null. White label: the white-label brand's logo, never KiddieTrac's. */
     public static function logoUrl(int $agencyId): ?string
     {
@@ -207,7 +318,8 @@ final class ThankYouAward
             // signature + date
             . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:26px;"><tr>'
             . '<td width="50%" align="center" valign="bottom" style="padding:0 14px;">'
-            . '<div style="' . $SCRIPT . 'font-size:32px;line-height:1.1;color:' . $c1 . ';">' . $e($ctx['signer']['first']) . '</div>'
+            // The signature: embedded with the email (cid - Gmail blocks data: images), or a data URI on screen (sig_src).
+            . self::sigMark($ctx, (string) ($ctx['sig_src'] ?? 'cid:kt-signature.png'), $SCRIPT, $c1, 56)
             . '<div style="border-top:1px solid #CBD5E1;margin-top:4px;padding-top:6px;' . $F . 'font-size:12px;color:#475569;">'
             . '<strong style="color:#0F172A;">' . $e($ctx['signer']['first']) . '</strong> · ' . $e($ctx['signer']['title']) . '<br>' . $e($ctx['agency']) . '</div></td>'
             . '<td width="50%" align="center" valign="bottom" style="padding:0 14px;">'
@@ -406,7 +518,9 @@ final class ThankYouAward
                 . ($msg !== '' ? '<div class="c" style="margin:12px auto 0;width:70%;font-family:\'DejaVu Serif\',serif;font-style:italic;font-size:13.5px;color:#1E293B">“' . $e($msg) . '”</div>' : '')
                 . '<table align="center" style="margin:' . ($msg !== '' ? '64' : '84') . 'px auto 0;width:86%;border-collapse:collapse"><tr>'
                 . '<td style="width:50%;text-align:center;vertical-align:bottom;padding:0 30px">'
-                . '<div style="font-family:Times-Roman,serif;font-style:italic;font-size:30px;color:' . $c1 . '">' . $e($ctx['signer']['first']) . '</div>'
+                . (! empty($ctx['signature'])
+                    ? '<img src="' . $e($ctx['signature']) . '" style="height:58px;width:auto;max-width:260px">'
+                    : '<div style="font-family:Times-Roman,serif;font-style:italic;font-size:30px;color:' . $c1 . '">' . $e($ctx['signer']['first']) . '</div>')
                 . '<div style="border-top:1px solid #94A3B8;margin-top:2px;padding-top:4px;font-size:11px;color:#475569"><b style="color:#0F172A">' . $e($ctx['signer']['first']) . '</b> · ' . $e($ctx['signer']['title']) . ', ' . $e($ctx['agency']) . '</div></td>'
                 . '<td style="width:50%;text-align:center;vertical-align:bottom;padding:0 30px">'
                 . '<div style="font-family:\'DejaVu Serif\',serif;font-size:16px">' . $e($ctx['date']->format('F j, Y')) . '</div>'
@@ -449,11 +563,14 @@ final class ThankYouAward
         $bccE = array_column($bcc, 'email');
         $pdf64 = $pdf !== null ? base64_encode($pdf) : null;
         $pdfName = self::pdfName($ctx);
-        dispatch(function () use ($agencyId, $toE, $bccE, $subject, $html, $pdf64, $pdfName) {
-            \App\Services\AgencyMailer::forAgency($agencyId)->html($html, function ($m) use ($toE, $bccE, $subject, $pdf64, $pdfName) {
+        // The signature rides in the email itself (cid:kt-signature.png in build()).
+        $sig64 = ! empty($ctx['signature']) ? substr((string) $ctx['signature'], strlen('data:image/png;base64,')) : null;
+        dispatch(function () use ($agencyId, $toE, $bccE, $subject, $html, $pdf64, $pdfName, $sig64) {
+            \App\Services\AgencyMailer::forAgency($agencyId)->html($html, function ($m) use ($toE, $bccE, $subject, $pdf64, $pdfName, $sig64) {
                 $m->to($toE)->from('noreply@kiddietrac.com', 'KiddieTrac')
                   ->replyTo('support@kiddietrac.com', 'Kiddietrac Support')->subject($subject);
                 if ($bccE) $m->bcc($bccE);
+                if ($sig64) $m->embedData(base64_decode($sig64), 'kt-signature.png', 'image/png');
                 if ($pdf64) $m->attachData(base64_decode($pdf64), $pdfName, ['mime' => 'application/pdf']);
             });
         })->onQueue('mail');

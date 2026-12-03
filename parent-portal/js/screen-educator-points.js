@@ -532,7 +532,10 @@
 
   /* SEND A THANK-YOU AWARD (2026-10-30, Anthony: "send email with an award thanking the educator (nicely designed and
      signed and dated by the agency owner)"). App\Support\ThankYouAward: a certificate in the agency's colours, signed
-     by the owner (first name) and dated today; the sender may pick another admin to sign. */
+     by the owner (first name) and dated today; the sender may pick another admin to sign.
+     2026-12-02 (Anthony: "award for educator should contain signature from admin on the award itself"): THE SENDER
+     SIGNS - "Signed by" is the person sending, and they draw their signature or tap "Use my saved signature"
+     (KT.signaturePadInline). The signature goes on the certificate, in the email and the PDF. */
   function openThanks(row, d, onDone) {
     var ov = document.createElement('div');
     ov.className = 'kt-scrim';
@@ -541,14 +544,15 @@
     var L = 'display:block;font-size:11px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:.5px;margin:12px 0 5px;';
     ov.innerHTML = '<div data-kt-scroll="1" style="background:#fff;border-radius:16px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:18px;box-sizing:border-box;box-shadow:0 30px 80px -20px rgba(8,20,40,.6);">'
       + dlgHead('🏅 Thank ' + esc(row.name), 'A certificate of appreciation for ' + esc(monthLabel(d.month)) + ' · <b>' + num(row.total) + '</b> points, emailed to them.')
-      + '<label style="' + L + '">Signed by</label><select id="ty-signer" data-kt-nofit="1" style="' + INPUT + 'width:100%;"><option>Loading…</option></select>'
-      + '<div id="ty-date" style="font-size:12px;color:#64748B;margin-top:4px;"></div>'
+      + '<label style="' + L + '">Signed by</label><div id="ty-signer" style="font-size:13.5px;font-weight:700;color:#0F172A;">Loading…</div>'
+      + '<div id="ty-date" style="font-size:12px;color:#64748B;margin-top:2px;"></div>'
       + '<div style="display:flex;align-items:center;gap:8px;margin:12px 0 5px;"><label style="' + L + 'margin:0;flex:1;">Letter in the email</label>'
       + '<select id="ty-tone" data-kt-nofit="1" title="Tone" style="' + INPUT + 'width:auto;"><option value="warm">Warm</option><option value="formal">Formal</option><option value="short">Short</option></select>'
       + '<button type="button" id="ty-rw" class="kt-btn" style="white-space:nowrap;">✨ Rewrite</button></div>'
       + '<textarea id="ty-note" rows="9" maxlength="3000" placeholder="Writing a letter from ' + esc(String(row.name || '').split(' ')[0] || 'their') + '\'s month…" style="width:100%;box-sizing:border-box;border:1px solid #CBD5E1;border-radius:8px;padding:8px 10px;font:inherit;font-size:13px;line-height:1.5;"></textarea>'
       + '<div id="ty-note-hint" style="font-size:11.5px;color:#64748B;margin-top:4px;">Written from their real month: observations, photos, logs and walks. Edit anything before sending.</div>'
       + '<label style="' + L + '">Personal message on the certificate (optional)</label><textarea id="ty-msg" rows="3" maxlength="600" placeholder="Thank you for the beautiful observations and the calm you bring to the toddler room every day." style="width:100%;box-sizing:border-box;border:1px solid #CBD5E1;border-radius:8px;padding:7px 9px;font:inherit;font-size:13px;"></textarea>'
+      + '<label style="' + L + '">Your signature on the certificate</label><div id="ty-sig"></div>'
       + '<div id="ty-who" style="margin-top:10px;background:#F0F9FF;border:1px solid #BAE6FD;border-radius:9px;padding:8px 11px;font-size:12.5px;color:#0C4A6E;line-height:1.45;">📣 Checking who will be told…</div>'
       + '<div id="ty-err" style="display:none;margin-top:10px;background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;border-radius:9px;padding:8px 11px;font-size:12.5px;"></div>'
       + '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">'
@@ -558,21 +562,29 @@
     function close() { if (ov.parentNode) { ov.parentNode.removeChild(ov); } }
     q('#ty-x').onclick = close;
     var first = String(row.name || '').split(' ')[0] || 'They';
+    var pad = null, signer = null;
+    function ready() { q('#ty-go').disabled = !(signer && pad && !pad.isEmpty()); }
+    if (KT.signaturePadInline) {
+      pad = KT.signaturePadInline(q('#ty-sig'), { context: 'educator_award:' + row.user_id + ':' + d.month, height: 130,
+        hint: 'Sign with your finger or mouse', onChange: ready });
+    } else { q('#ty-sig').textContent = 'The signature pad could not load. Refresh the page and try again.'; }
     Api.get('/educator-points/thanks?user_id=' + row.user_id).then(function (w) {
       var sg = w.signers || [];
-      q('#ty-signer').innerHTML = sg.length ? sg.map(function (s, i) { return '<option value="' + esc(s.key) + '">' + esc(s.first) + ' · ' + esc(s.title) + (i === 0 ? ' (default)' : '') + '</option>'; }).join('')
-        : '<option value="">No agency admin to sign</option>';
+      signer = sg[0] || null;
+      q('#ty-signer').innerHTML = signer ? esc(signer.first) + ' <span style="font-weight:600;color:#64748B;">· ' + esc(signer.title) + ' (you)</span>'
+        : '<span style="color:#B91C1C;">Add your first name to your profile to sign awards.</span>';
+      if (w.viewing_as) { signer = null; q('#ty-signer').innerHTML = '<span style="color:#B91C1C;">An award is signed by the person sending it. Sign in as yourself to send one.</span>'; }
       q('#ty-date').textContent = 'Dated ' + (w.date || 'today') + '. Only first names are shown in the email.';
       var names = (w.bcc || []).map(function (b) { return esc(b.name) + ' <span style="color:#64748B;">(' + esc(b.role) + ')</span>'; });
       q('#ty-who').innerHTML = '📣 ' + (w.educator_email ? esc(first) + ' gets the email and an in-app notice' : esc(first) + ' has no email address: they get an in-app notice')
         + (names.length ? '; BCC ' + names.join(', ') + '.' : '.');
-      q('#ty-go').disabled = !sg.length;
+      ready();
     }).catch(function (e) { q('#ty-who').textContent = (e && e.message) || 'Could not check who will be told.'; });
     var noteAi = false;
     function draft() {
       var b = q('#ty-rw'), ta = q('#ty-note');
       b.disabled = true; b.textContent = '✨ Writing…'; ta.style.opacity = '.6';
-      Api.post('/educator-points/thanks/note', { user_id: row.user_id, month: d.month, tone: q('#ty-tone').value, signer: q('#ty-signer').value || null }).then(function (r) {
+      Api.post('/educator-points/thanks/note', { user_id: row.user_id, month: d.month, tone: q('#ty-tone').value }).then(function (r) {
         ta.value = r.note || ''; noteAi = !!r.ai;
         q('#ty-note-hint').textContent = r.ai ? 'Drafted from their real month: observations, photos, logs and walks. Edit anything before sending.'
           : (r.ai_available ? 'The writing helper is busy, so this is our standard letter. Edit anything before sending.' : 'Our standard letter, filled in from their month. Edit anything before sending.');
@@ -584,9 +596,11 @@
     draft();
     q('#ty-go').onclick = function () {
       var btn = q('#ty-go'), err = q('#ty-err');
+      if (!pad || pad.isEmpty()) { err.textContent = 'Sign the award first: draw your signature, or tap "Use my saved signature".'; err.style.display = ''; return; }
       btn.disabled = true; btn.textContent = 'Sending…'; err.style.display = 'none';
-      Api.post('/educator-points/thanks', { user_id: row.user_id, month: d.month, message: q('#ty-msg').value.trim() || null, signer: q('#ty-signer').value || null,
-        note: q('#ty-note').value.trim() || null, note_ai: noteAi }).then(function () {
+      Api.post('/educator-points/thanks', { user_id: row.user_id, month: d.month, message: q('#ty-msg').value.trim() || null,
+        note: q('#ty-note').value.trim() || null, note_ai: noteAi, signature: pad.toDataURL({ save: false }), signature_method: pad.method() === 'saved' ? 'saved' : 'drawn' }).then(function () {
+        try { pad.commit(); } catch (e2) { /* "save for next time" is a nicety */ }
         close(); toast('Thank-you award sent to ' + row.name + '.', 'success'); if (onDone) { onDone(); }
       }).catch(function (e) {
         btn.disabled = false; btn.textContent = 'Send award';
@@ -749,7 +763,10 @@
       + '</div>'
       + '<div style="' + CARD + '"><div style="font-weight:800;color:#0F172A;margin-bottom:10px;">🏅 The reward</div>'
       + row('AWARD', '<span>A thank-you certificate by email, with a personal letter</span>', 'Bonuses, payouts and gift cards are always given by hand under Educator rewards → Points & awards.')
-      + row('SIGNED BY', sel('ta-signer', (d.signers || []).map(function (x) { return [x.key, x.first + ' · ' + x.title]; }), s.signer || ((d.signers || [])[0] || {}).key))
+      + row('SIGNED BY', sel('ta-signer', (d.signers || []).map(function (x) { return [x.key, x.first + ' · ' + x.title]; }), s.signer || ((d.signers || [])[0] || {}).key)
+          + (d.my_sig && d.my_sig.signer && !d.my_sig.viewing_as ? '<label style="display:flex;gap:6px;align-items:flex-start;font-size:12.5px;color:#334155;margin-top:6px;"><input type="checkbox" id="ta-mysig" data-kt-noswitch="1"' + (d.my_sig.on ? ' checked' : '') + (d.my_sig.saved ? '' : ' disabled') + ' style="margin-top:2px;"> <span>Use <b>my</b> saved signature on the automatic awards I sign'
+            + (d.my_sig.saved ? '' : ' <span style="color:#64748B;">(save one first under My settings → Signature)</span>') + '</span></label>' : ''),
+          'The signer’s saved signature goes on the certificate only if they tick this themselves; otherwise their first name is written in script.')
       + row('LETTER', sel('ta-tone', [['warm', 'Warm'], ['formal', 'Formal'], ['short', 'Short']], s.tone, 140), d.ai_available ? '✨ Each letter is written for that educator from their own month, and can be edited before it goes out (review mode).' : 'A written letter from their month (the AI Bundle writes a personal one).')
       + row('CERTIFICATE MESSAGE', '<input type="text" id="ta-msg" value="' + esc(s.message) + '"' + dis + ' placeholder="Optional, e.g. Thank you for everything you do" style="' + INPUT + 'width:100%;">')
       + row('ATTACH', chk('ta-pdf', s.pdf, 'The PDF certificate'))
@@ -808,6 +825,21 @@
       catch (err) { if (btn) { btn.disabled = false; } msg.style.color = '#B91C1C'; msg.textContent = (err && err.message) || 'Could not save. Try again in a moment.'; }
     }
     q('#ta-save').addEventListener('click', function (e) { save(e.currentTarget); });
+    var mys = q('#ta-mysig');
+    if (mys) {
+      mys.addEventListener('change', function () {
+        var on = mys.checked;
+        var go = function () {
+          mys.disabled = true;
+          Api.post('/educator-points/auto/my-signature', { on: on }).then(function () { toast(on ? 'Your saved signature will go on the automatic awards you sign' : 'Your saved signature is no longer used on automatic awards', 'success'); })
+            .catch(function (e) { mys.checked = !on; toast((e && e.message) || 'Could not change it.', 'error'); }).then(function () { mys.disabled = false; });
+        };
+        if (on && KT.confirm) {
+          KT.confirm({ title: 'Use your saved signature on automatic awards?', description: (d.my_sig && d.my_sig.consent) || '', okLabel: 'Allow' })
+            .then(function (ok) { if (ok) { go(); } else { mys.checked = false; } });
+        } else { go(); }
+      });
+    }
     q('#ta-en').addEventListener('change', function () { save(null); });
   }
 
@@ -849,6 +881,65 @@
      month, newest first, from the stored rows (points, amount and people as they were then; departed staff stay).
      One table, so the house export bar (CSV / Excel / PDF) exports all of it; month rows are group headings. */
   var hist = { from: '', to: '', centre: '', user: '', cancelled: false };
+  /* AWARD HISTORY ⋮ (2026-12-02, Anthony: "award history table should have kebab to view the award and or edit
+     anything and download, print, resend"). View = the certificate exactly as sent (signature and all) or the award's
+     details; Edit = the message (and a certificate's letter); Download / Print = the PDF certificate; Resend = the
+     certificate email to the educator again. */
+  function awardPdfBlob(id) {
+    return Api.get('/educator-points/awards/' + id + '/pdf').then(function (p) {
+      var bin = atob(p.pdf), u8 = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) { u8[i] = bin.charCodeAt(i); }
+      return { blob: new Blob([u8], { type: 'application/pdf' }), filename: p.filename || 'certificate.pdf' };
+    });
+  }
+  function historyAction(act, r, redraw) {
+    var fail = function (e) { toast((e && e.message) || 'Something went wrong. Try again in a moment.', 'error'); };
+    if (act === 'view') {
+      Api.get('/educator-points/awards/' + r.id + '/view').then(function (a) {
+        if (a.certificate && a.html) { KT.viewHtml(a.html, { title: '🏅 ' + (a.name || r.name) + ' · ' + r.month_label, label: 'Certificate' }); return; }
+        var line = function (k, v) { return v ? '<tr><td style="padding:6px 14px 6px 0;color:#64748B;font-weight:700;white-space:nowrap;vertical-align:top;">' + esc(k) + '</td><td style="padding:6px 0;color:#0F172A;">' + v + '</td></tr>' : ''; };
+        KT.viewHtml('<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;font-size:14px;margin:18px;color:#0F172A}</style></head><body><table>'
+          + line('Educator', '<b>' + esc(r.name) + '</b>') + line('Month', esc(r.month_label)) + line('Award', esc(r.method_label) + (r.brand ? ' (' + esc(r.brand) + ')' : ''))
+          + line('Points', esc(num(r.points))) + line('Reward', esc(r.method === 'thank_you' ? 'Certificate' : money(r.amount, r.currency))) + line('Method', esc(r.kind))
+          + line('Approved by', esc(r.approved_by || '')) + line('Date', esc(r.date_full || r.date || '')) + line('Status', esc((STATUS[r.status] || [r.status])[0]))
+          + line('Message', a.note ? esc(a.note).replace(/\n/g, '<br>') : '') + '</table></body></html>', { title: '🎁 ' + r.name + ' · ' + r.month_label, label: 'Award' });
+      }).catch(fail);
+      return;
+    }
+    if (act === 'edit') {
+      Api.get('/educator-points/awards/' + r.id + '/view').then(function (a) {
+        var cert = a.method === 'thank_you';
+        var fields = [{ key: 'note', label: cert ? 'Personal message on the certificate' : 'Message to the educator', type: 'textarea', rows: 3, value: a.note || '' }];
+        if (cert) { fields.push({ key: 'letter', label: 'Letter in the email', type: 'textarea', rows: 8, value: a.letter || '' }); }
+        return KT.prompt({ title: 'Edit ' + r.name + '’s award', description: cert ? 'Changes show when you view, print, download or resend the certificate. The signature and date stay as signed.' : 'The points and the reward itself stay as they were given.',
+          okLabel: 'Save', fields: fields }).then(function (v) {
+          if (v == null || v === false) { return; }
+          var p = { note: (v.note != null ? String(v.note) : '') };
+          if (cert) { p.letter = v.letter != null ? String(v.letter) : ''; }
+          return Api.put('/educator-points/awards/' + r.id, p).then(function () { toast('Award updated', 'success'); redraw(); });
+        });
+      }).catch(fail);
+      return;
+    }
+    if (act === 'pdf') {
+      awardPdfBlob(r.id).then(function (p) {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(p.blob); a.download = p.filename;
+        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      }).catch(fail);
+      return;
+    }
+    if (act === 'print') {
+      awardPdfBlob(r.id).then(function (p) { return KT.printDoc({ blob: p.blob, mime: 'application/pdf' }, { title: p.filename, filename: p.filename }); }).catch(fail);
+      return;
+    }
+    if (act === 'resend') {
+      var go = function () {
+        Api.post('/educator-points/awards/' + r.id + '/resend', {}).then(function (x) { toast('Certificate resent to ' + r.name + (x && x.to ? ' (' + x.to + ')' : '') + '.', 'success'); redraw(); }).catch(fail);
+      };
+      if (KT.confirm) { KT.confirm({ title: 'Resend ' + r.name + '’s certificate?', description: 'They get the certificate email again, signed and dated as it was first sent.', okLabel: 'Resend' }).then(function (ok) { if (ok) { go(); } }); } else { go(); }
+    }
+  }
+
   async function drawHistory(main, body) {
     var qs = [];
     if (hist.from) { qs.push('from=' + hist.from); }
@@ -884,7 +975,7 @@
       return r.approved_by ? esc(r.approved_by) : '<span style="color:#CBD5E1;">—</span>';
     }
     function rewardOf(r) { return r.method === 'thank_you' ? 'Certificate' : money(r.amount, r.currency); }
-    var COLS = 9;
+    var COLS = 10;
     var table = '';
     if (!rows.length) {
       table = '<div class="kt-card" data-kt-empty="1" style="padding:28px 16px;text-align:center;color:#64748B;">'
@@ -893,7 +984,7 @@
         + '<div style="font-size:13px;">' + (qs.length ? 'Try a wider month range or clear the filters.' : 'Every bonus, payout, gift card and thank-you award given from Points & awards, or sent automatically, is kept here for good, month by month.') + '</div></div>';
     } else {
       table = '<div class="kt-card" style="padding:0;overflow:auto;" data-kt-scroll="1"><table id="rh-table" data-kt-no-filter="1" data-kt-no-bulk="1" data-kt-export-title="Educator award history" style="width:100%;">'
-        + '<thead><tr><th style="min-width:190px;">Educator</th><th style="min-width:170px;">Award</th><th style="text-align:right;">Points</th><th style="text-align:right;">Reward</th><th style="min-width:110px;">Method</th><th style="min-width:130px;">Approved by</th><th style="white-space:nowrap;">Date</th><th>How</th><th>Status</th></tr></thead><tbody>'
+        + '<thead><tr><th style="min-width:190px;">Educator</th><th style="min-width:170px;">Award</th><th style="text-align:right;">Points</th><th style="text-align:right;">Reward</th><th style="min-width:110px;">Method</th><th style="min-width:130px;">Approved by</th><th style="white-space:nowrap;">Date</th><th>How</th><th>Status</th><th style="width:1%;"></th></tr></thead><tbody>'
         + months.map(function (m) {
           var list = byMonth[m];
           var mm = list.reduce(function (a, r) { return a + (Number(r.amount) || 0); }, 0);
@@ -911,7 +1002,14 @@
                 + '<td>' + approver(r) + '</td>'
                 + '<td style="white-space:nowrap;"><span data-export="' + esc(r.date_full || '') + '">' + esc(r.date || '') + '</span></td>'
                 + '<td><span style="font-size:11px;font-weight:800;border-radius:999px;padding:2px 8px;' + (r.source === 'auto' ? 'color:#5B21B6;background:#EDE9FE;' : 'color:#0F172A;background:#F1F5F9;') + '">' + (r.source === 'auto' ? 'Automatic' : 'Manual') + '</span></td>'
-                + '<td>' + pill(r.status) + '</td></tr>';
+                + '<td>' + pill(r.status) + '</td>'
+                // ⋮ (2026-12-02): plain buttons; kt-row-actions folds them into the row menu.
+                + '<td style="white-space:nowrap;"><button type="button" class="kt-btn" data-rh-act="view" data-id="' + r.id + '">View</button>'
+                + (r.status !== 'cancelled' ? '<button type="button" class="kt-btn" data-rh-act="edit" data-id="' + r.id + '">Edit</button>' : '')
+                + (r.method === 'thank_you' ? '<button type="button" class="kt-btn" data-rh-act="pdf" data-id="' + r.id + '">Download PDF</button>'
+                  + '<button type="button" class="kt-btn" data-rh-act="print" data-id="' + r.id + '">Print</button>'
+                  + (r.status !== 'cancelled' ? '<button type="button" class="kt-btn" data-rh-act="resend" data-id="' + r.id + '">Resend</button>' : '') : '')
+                + '</td></tr>';
             }).join('');
         }).join('') + '</tbody></table></div>';
     }
@@ -932,6 +1030,14 @@
           })
         };
       };
+    }
+    if (t) {
+      t.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-rh-act]'); if (!b) { return; }
+        var id = b.getAttribute('data-id');
+        var r = rows.filter(function (x) { return String(x.id) === String(id); })[0];
+        if (r) { historyAction(b.getAttribute('data-rh-act'), r, function () { drawHistory(main, body); }); }
+      });
     }
     function on(id, fn) { var el = body.querySelector('#' + id); if (el) { el.addEventListener('change', fn); } }
     on('rh-from', function (e) { var v = e.target.value; if (!v || /^\d{4}-\d{2}$/.test(v)) { hist.from = v; drawHistory(main, body); } });

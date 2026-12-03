@@ -279,6 +279,12 @@ final class ThankYouAuto
         $ctx = ThankYouAward::context($agencyId, $uid, $d->month, $d->message ?: null, $signer);
         $ctx['note'] = (string) $d->letter;
         $ctx['auto'] = true;
+        // The signer's own saved signature, only if they turned that on themselves (2026-12-02); else their name in script.
+        $sigUse = null;
+        if (! empty($signer['user_id']) && ThankYouAward::autoSigOn($agencyId, (int) $signer['user_id'])) {
+            $sv = ThankYouAward::applySaved((int) $signer['user_id'], 'educator_award_auto:' . $draftId, null, 'kt:thank-you-awards', ThankYouAward::AUTO_SIG_CONSENT);
+            if ($sv) { [$ctx['signature'], $sigUse] = $sv; }
+        }
         $mail = ['sent' => false];
         try {
             $mail = ThankYouAward::send($agencyId, $ctx, $uid, ['bcc' => $c['bcc_managers'], 'pdf' => $c['pdf']]);
@@ -292,7 +298,8 @@ final class ThankYouAuto
             'amount' => 0, 'currency' => $cfg['currency'], 'method' => 'thank_you', 'status' => $ok ? 'sent' : 'failed',
             'reference' => mb_substr('Automatic · signed by ' . $signer['first'] . ' (' . $signer['title'] . ')', 0, 120),
             'note' => $d->message, 'letter' => $d->letter, 'awarded_by_id' => $byUserId, 'created_at' => now(), 'updated_at' => now(),
-        ] + EducatorAwardHistory::snapshot($agencyId, $uid, $byUserId, 'auto'));
+        ] + ThankYouAward::certRow($ctx, $sigUse, $sigUse ? 'saved_auto' : null, null)
+          + EducatorAwardHistory::snapshot($agencyId, $uid, $byUserId, 'auto'));
         DB::table('thank_you_auto_drafts')->where('id', $draftId)->update(['status' => $ok ? 'sent' : 'failed', 'reward_id' => $rid,
             'decided_by_id' => $byUserId, 'decided_at' => now(), 'updated_at' => now()]);
         $monthLabel = self::monthLabel($d->month);
@@ -310,7 +317,7 @@ final class ThankYouAuto
         $who = $byUserId ? self::name($byUserId) : 'System (scheduled: kt:thank-you-awards)';
         self::audit($agencyId, $byUserId, 'educator_reward.thanked', $rid, [
             'summary' => $who . ' sent ' . self::name($uid) . ' an automatic thank-you award for ' . $monthLabel . ' (' . number_format((int) $ctx['points']) . ' points), signed by '
-                . $signer['first'] . ' (' . $signer['title'] . '), with a personal letter' . ($d->letter_ai ? ' (drafted with the AI writing helper)' : '')
+                . $signer['first'] . ' (' . $signer['title'] . ($sigUse ? ', their saved signature as they allowed' : ', name only: no saved signature allowed') . '), with a personal letter' . ($d->letter_ai ? ' (drafted with the AI writing helper)' : '')
                 . (($mail['pdf'] ?? false) ? ' and a PDF certificate' : '') . '.'
                 . ($ok ? ' Emailed ' . $mail['to_email'] . (! empty($mail['bcc_emails']) ? ', BCC ' . implode(', ', $mail['bcc_emails']) : '') . '.' : ' No email could be sent.'),
             'user_id' => $uid, 'month' => $d->month, 'points' => (int) $ctx['points'], 'signer' => $signer['key'], 'push' => $push,

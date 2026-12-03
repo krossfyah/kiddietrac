@@ -1238,6 +1238,9 @@ post educator-points/auto/drafts/{id} | Edited an automatic thank-you award draf
 post educator-points/auto/drafts/{id}/send | Sent an automatic thank-you award
 post educator-points/auto/drafts/{id}/skip | Skipped an automatic thank-you award
 post educator-points/auto/send-all | Sent all pending automatic thank-you awards
+post educator-points/auto/my-signature | Changed whether their saved signature goes on automatic awards
+put educator-points/awards/{id} | Edited an educator award's message or letter
+post educator-points/awards/{id}/resend | Resent an educator's certificate of appreciation
 patch me/calendar-feed | Changed what their calendar link shows
 post me/calendar-feed/reset | Reset their calendar link
 post me/app-return | Came back to the app after a Microsoft / Google sign-in

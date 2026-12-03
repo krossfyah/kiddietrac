@@ -809,11 +809,14 @@ class EducatorRewardsController extends Controller
         if (! isset(EducatorPoints::earners($agencyId, $this->scope($request, $agencyId))[$uid])) {
             return response()->json(['message' => 'Not found'], 404);
         }
-        $signers = \App\Support\ThankYouAward::signers($agencyId);
+        // The person sending signs (2026-12-02): "Signed by" is them.
+        $me = \App\Support\ThankYouAward::senderSigner($agencyId, (int) $request->user()->id);
+        $signers = $me ? [$me] : [];
         $rc = \App\Support\RewardMail::recipients($agencyId, $uid);
 
         return response()->json([
             'signers' => array_map(fn ($s) => ['key' => $s['key'], 'first' => $s['first'], 'title' => $s['title']], $signers),
+            'viewing_as' => $this->viewingAs($request),
             'date' => now()->setTimezone(\App\Support\AgencyTime::tz($agencyId))->format('F j, Y'),
             'educator_email' => (bool) $rc['to'],
             'bcc' => array_map(fn ($b) => ['name' => $b['name'] ?: $b['email'], 'role' => $b['role'] === 'agency_admin' ? 'agency admin' : 'director'], $rc['bcc']),
@@ -836,7 +839,12 @@ class EducatorRewardsController extends Controller
             'signer' => 'nullable|string|max:20',
             'note' => 'nullable|string|max:3000',
             'note_ai' => 'nullable|boolean',
+            'signature' => 'nullable|string|max:400000',
+            'signature_method' => 'nullable|in:drawn,saved',
         ]);
+        if ($this->viewingAs($request)) {
+            return response()->json(['message' => 'An award is signed by the person sending it. Sign in as yourself to send one.'], 403);
+        }
         if ($data['month'] > EducatorPoints::month($agencyId, null)) {
             return response()->json(['message' => 'That month has not happened yet.'], 422);
         }
@@ -849,12 +857,18 @@ class EducatorRewardsController extends Controller
         if (! $this->isAdmin($request) && ($uid === $me || $earners[$uid]['role'] === 'centre_director')) {
             return response()->json(['message' => 'An agency admin thanks directors.'], 403);
         }
-        $signer = \App\Support\ThankYouAward::signer($agencyId, $data['signer'] ?? null);
+        // THE SENDER SIGNS (2026-12-02): their name, their title and their own signature on the certificate.
+        $signer = \App\Support\ThankYouAward::senderSigner($agencyId, $me);
         if (! $signer) {
-            return response()->json(['message' => 'This agency has no admin to sign the award. Add the owner under Agency settings first.'], 422);
+            return response()->json(['message' => 'Add your first name to your profile, then sign and send the award.'], 422);
+        }
+        $signature = \App\Support\ThankYouAward::cleanSignature($data['signature'] ?? null);
+        if (! $signature) {
+            return response()->json(['message' => 'Sign the award first: draw your signature, or tap "Use my saved signature".'], 422);
         }
         $message = trim((string) ($data['message'] ?? '')) ?: null;
         $ctx = \App\Support\ThankYouAward::context($agencyId, $uid, $data['month'], $message, $signer);
+        $ctx['signature'] = $signature;
         // The letter in the email body: what the sender saw and edited; if they sent none, write one now (2026-10-31).
         $letter = trim((string) ($data['note'] ?? ''));
         $letterAi = (bool) ($data['note_ai'] ?? false);
@@ -876,7 +890,8 @@ class EducatorRewardsController extends Controller
             'amount' => 0, 'currency' => $cfg['currency'], 'method' => 'thank_you', 'status' => ($mail['sent'] ?? false) ? 'sent' : 'failed',
             'reference' => mb_substr('Signed by ' . $signer['first'] . ' (' . $signer['title'] . ')', 0, 120),
             'note' => $message, 'letter' => $letter, 'awarded_by_id' => $me, 'created_at' => now(), 'updated_at' => now(),
-        ] + \App\Support\EducatorAwardHistory::snapshot($agencyId, $uid, $me, 'manual'));
+        ] + \App\Support\ThankYouAward::certRow($ctx, null, $data['signature_method'] ?? 'drawn', $request->ip())
+          + \App\Support\EducatorAwardHistory::snapshot($agencyId, $uid, $me, 'manual'));
         $monthLabel = \Illuminate\Support\Carbon::parse($data['month'] . '-01')->format('F Y');
         $body = mb_substr($signer['first'] . ' sent you a certificate of appreciation for ' . $monthLabel . '. Check your email.', 0, 240);
         \App\Support\Notify::write([
@@ -892,7 +907,7 @@ class EducatorRewardsController extends Controller
         }
         $this->audit($request, $agencyId, 'educator_reward.thanked', $id, [
             'summary' => 'Sent ' . $earners[$uid]['name'] . ' a thank-you award for ' . $data['month'] . ' (' . $ctx['points'] . ' points), signed by '
-                . $signer['first'] . ' (' . $signer['title'] . '), with a personal letter' . ($letterAi ? ' (drafted with the AI writing helper and reviewed by the sender)' : '')
+                . $signer['first'] . ' (' . $signer['title'] . ', ' . (($data['signature_method'] ?? 'drawn') === 'saved' ? 'their saved signature' : 'signature drawn') . '), with a personal letter' . ($letterAi ? ' (drafted with the AI writing helper and reviewed by the sender)' : '')
                 . (($mail['pdf'] ?? false) ? ' and a PDF certificate' : '') . '.'
                 . (($mail['sent'] ?? false) ? ' Emailed ' . $mail['to_email'] . (! empty($mail['bcc_emails']) ? ', BCC ' . implode(', ', $mail['bcc_emails']) : '') . '.' : ' No email could be sent.'),
             'user_id' => $uid, 'month' => $data['month'], 'points' => (int) $ctx['points'], 'signer' => $signer['key'], 'push' => $push,
@@ -924,11 +939,105 @@ class EducatorRewardsController extends Controller
         if (! isset(EducatorPoints::earners($agencyId, $this->scope($request, $agencyId))[$uid])) {
             return response()->json(['message' => 'That person is not on your team.'], 422);
         }
-        $signer = \App\Support\ThankYouAward::signer($agencyId, $data['signer'] ?? null) ?: ['first' => '', 'title' => ''];
+        $signer = \App\Support\ThankYouAward::senderSigner($agencyId, (int) $request->user()->id) ?: ['first' => '', 'title' => ''];
         $ctx = \App\Support\ThankYouAward::context($agencyId, $uid, $data['month'], null, $signer);
         $n = \App\Support\ThankYouAward::note($agencyId, $ctx, $data['tone'] ?? 'warm');
 
         return response()->json(['note' => $n['note'], 'ai' => $n['ai'], 'ai_available' => \App\Support\AiBundle::on($agencyId)]);
+    }
+
+    /* ───────────── AWARD HISTORY ⋮: view, edit, download, print, resend (2026-12-02, Anthony: "award history table
+       should have kebab to view the award and or edit anything and download, print, resend") ───────────── */
+
+    /** The award, if this person may see it: admins any in the agency; directors their centres' (then or now). */
+    private function historyAward(Request $request, int $id): ?object
+    {
+        $agencyId = (int) $this->resolveAgencyId($request);
+        abort_unless($agencyId && ($this->isAdmin($request) || $this->isDirector($request)), 403);
+        $a = DB::table('educator_rewards')->where('id', $id)->where('agency_id', $agencyId)->first();
+        if (! $a) return null;
+        $scope = $this->scope($request, $agencyId);
+        if ($scope === null) return $a;
+        $then = array_map('intval', (array) (json_decode((string) ($a->centre_ids ?? ''), true) ?: []));
+        if (array_intersect($then, $scope) || isset(EducatorPoints::earners($agencyId, $scope)[(int) $a->user_id])) return $a;
+        return null;
+    }
+
+    /** GET /educator-points/awards/{id}/view — the award as it was given (the certificate itself for a thank-you). */
+    public function viewAward(Request $request, int $id): JsonResponse
+    {
+        $a = $this->historyAward($request, $id);
+        if (! $a) return response()->json(['message' => 'That award could not be found.'], 404);
+        $out = ['id' => (int) $a->id, 'method' => $a->method, 'status' => $a->status, 'note' => $a->note, 'letter' => $a->letter,
+            'month' => $a->month, 'points' => (int) $a->points, 'certificate' => $a->method === 'thank_you',
+            'can_edit' => $a->status !== 'cancelled', 'can_resend' => $a->method === 'thank_you' && $a->status !== 'cancelled'];
+        if ($a->method === 'thank_you') {
+            $ctx = \App\Support\ThankYouAward::fromReward($a);
+            $ctx['sig_src'] = $ctx['signature'] ?? '';   // on screen: the image itself, not the email's cid
+            [$subject, $html] = \App\Support\ThankYouAward::build((int) $a->agency_id, $ctx);
+            $out += ['subject' => $subject, 'html' => $html, 'name' => $ctx['name'], 'signed_by' => trim($ctx['signer']['first'] . ' · ' . $ctx['signer']['title'], ' ·'),
+                'signed' => ! empty($ctx['signature']), 'date' => $ctx['date']->format('F j, Y'), 'filename' => \App\Support\ThankYouAward::pdfName($ctx)];
+        }
+        return response()->json($out);
+    }
+
+    /** GET /educator-points/awards/{id}/pdf — the certificate PDF as sent, {pdf: base64, filename}. */
+    public function awardPdf(Request $request, int $id): JsonResponse
+    {
+        $a = $this->historyAward($request, $id);
+        if (! $a || $a->method !== 'thank_you') return response()->json(['message' => 'Only a certificate can be downloaded.'], 404);
+        $ctx = \App\Support\ThankYouAward::fromReward($a);
+        $pdf = \App\Support\ThankYouAward::pdf((int) $a->agency_id, $ctx);
+        if ($pdf === null) return response()->json(['message' => 'The certificate PDF could not be made. Try again in a moment.'], 503);
+        return response()->json(['pdf' => base64_encode($pdf), 'filename' => \App\Support\ThankYouAward::pdfName($ctx)]);
+    }
+
+    /** PUT /educator-points/awards/{id} {note?, letter?} — fix the personal message (and a certificate's letter). */
+    public function updateAward(Request $request, int $id): JsonResponse
+    {
+        $a = $this->historyAward($request, $id);
+        if (! $a) return response()->json(['message' => 'That award could not be found.'], 404);
+        if ($a->status === 'cancelled') return response()->json(['message' => 'A cancelled award cannot be changed.'], 422);
+        $data = $request->validate(['note' => 'nullable|string|max:' . ($a->method === 'thank_you' ? 600 : 1000), 'letter' => 'nullable|string|max:3000']);
+        $up = [];
+        if ($request->has('note')) $up['note'] = trim((string) ($data['note'] ?? '')) ?: null;
+        if ($a->method === 'thank_you' && $request->has('letter')) $up['letter'] = trim((string) ($data['letter'] ?? '')) ?: null;
+        if (! $up) return response()->json(['message' => 'Nothing to change.'], 422);
+        DB::table('educator_rewards')->where('id', $id)->update($up + ['updated_at' => now()]);
+        $this->audit($request, (int) $a->agency_id, 'educator_reward.edited', $id, [
+            'summary' => 'Changed the ' . (isset($up['letter']) ? 'letter and message' : 'message') . ' on ' . ($a->earner_name ?: 'an educator') . "'s " . ($a->method === 'thank_you' ? 'certificate' : 'award') . ' for ' . $a->month . '.',
+            'before' => array_intersect_key((array) $a, $up), 'after' => $up,
+        ]);
+        return response()->json(['ok' => true]);
+    }
+
+    /** POST /educator-points/awards/{id}/resend — the certificate email again (same signature, same date), to the educator. */
+    public function resendAward(Request $request, int $id): JsonResponse
+    {
+        $a = $this->historyAward($request, $id);
+        if (! $a || $a->method !== 'thank_you') return response()->json(['message' => 'Only a certificate can be resent.'], 404);
+        if ($a->status === 'cancelled') return response()->json(['message' => 'A cancelled award cannot be resent.'], 422);
+        $ctx = \App\Support\ThankYouAward::fromReward($a);
+        $mail = ['sent' => false];
+        try {
+            $mail = \App\Support\ThankYouAward::send((int) $a->agency_id, $ctx, (int) $a->user_id, ['bcc' => false]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+        if (! ($mail['sent'] ?? false)) {
+            return response()->json(['message' => 'There is no email address to send it to (' . implode(', ', $mail['skipped'] ?? []) . ').'], 422);
+        }
+        if ($a->status === 'failed') DB::table('educator_rewards')->where('id', $id)->update(['status' => 'sent', 'updated_at' => now()]);
+        $this->audit($request, (int) $a->agency_id, 'educator_reward.resent', $id, [
+            'summary' => 'Resent ' . ($ctx['name'] ?: 'an educator') . "'s certificate of appreciation for " . $a->month . ' to ' . $mail['to_email'] . '.',
+        ]);
+        return response()->json(['ok' => true, 'to' => $mail['to_email']]);
+    }
+
+    private function viewingAs(Request $request): bool
+    {
+        $pat = method_exists($request->user(), 'currentAccessToken') ? $request->user()->currentAccessToken() : null;
+        return $pat && isset($pat->name) && str_starts_with((string) $pat->name, 'impersonation:');
     }
 
     /** GET /educator-points/notify-preview?user_id= — who an award to this person will tell. */
