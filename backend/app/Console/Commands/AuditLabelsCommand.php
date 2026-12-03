@@ -73,6 +73,28 @@ final class AuditLabelsCommand extends Command
         }
         $missing = array_values(array_unique($missing));
         $uncovered = $this->option('labels-only') ? [] : $this->signedOutWithoutAudit();
+
+        /* EVERY ROUTE PARAMETER NAMES SOMETHING (2026-12-02, "read a help article - but which article?"). A route whose
+           {id}/{slug} nothing can turn into words writes rows that say WHAT was done but not to WHICH record. Each one
+           must resolve in App\Support\AuditSubject: automatically, or by a line in resources/audit-subjects.txt
+           ("<uri>#<param> | <table>" or "| none - why"). Lines for routes that no longer exist are reported too. */
+        $vague = [];
+        $live = [];
+        foreach (\App\Support\AuditSubject::coverage() as $c) {
+            $k = preg_replace('#^api/(v1/)?#', '', $c['uri']) . '#' . $c['param'];
+            $live[$k] = true;
+            if ($c['how'] === null) $vague[$k] = true;
+        }
+        $stale = array_diff_key(\App\Support\AuditSubject::registry(), $live);
+        if ($vague) {
+            $this->error(count($vague) . ' route parameter(s) the audit log could not name (rows would say what, not which):');
+            foreach (array_keys($vague) as $k) $this->line('  ' . $k . ' | <table, or "none - why">');
+            $this->line('  -> add each line to backend/resources/audit-subjects.txt.');
+        }
+        if ($stale) {
+            $this->warn(count($stale) . ' line(s) in resources/audit-subjects.txt name a route that no longer exists (remove them):');
+            foreach (array_keys($stale) as $k) $this->line('  ' . $k);
+        }
         if ($uncovered) {
             $this->error(count($uncovered) . ' signed-out write route(s) would leave NO audit row:');
             foreach ($uncovered as $line) {
@@ -80,9 +102,9 @@ final class AuditLabelsCommand extends Command
             }
             $this->line('  -> audit it in the controller, add it to AuditActivity::GUEST, or list it in UNAUDITED with the reason.');
         }
-        if (! $missing && ! $uncovered) {
+        if (! $missing && ! $uncovered && ! $vague) {
             if (! $this->option('quiet-ok')) {
-                $this->info('Every API write route has an audit label.');
+                $this->info('Every API write route has an audit label, and every route parameter names its record.');
             }
 
             return self::SUCCESS;

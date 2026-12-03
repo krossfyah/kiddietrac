@@ -861,6 +861,50 @@ final class AdminController extends Controller
      *   limit       — page size (default 50, max 200)
      *   offset      — pagination offset
      */
+    /**
+     * ONE ROW AS THE AUDIT LOG SHOWS IT (2026-12-02): the subject, sentence, record name, summary and details. The
+     * screen (auditLogs) and the watcher (kt:audit-vague) both use this, so "vague" means what a reader sees.
+     * Set the reader's agency first (auditReader).
+     */
+    public function presentAuditRow(object $r, ?string $auditTz): object
+    {
+        /* WHICH ONE (2026-12-02, "read a help article - but which article?"): rows written before the subject was
+           recorded get it now from their own path, named only if the record is this row's agency's
+           (App\Support\AuditSubject). AuditNarrator then shows "Read a help article: Audit log". */
+        try {
+            $__p = json_decode((string) $r->payload, true);
+            if (is_array($__p) && empty($__p['subject']) && ! empty($__p['path']) && ! empty($__p['method'])) {
+                $__s = \App\Support\AuditSubject::forPath((string) $__p['method'], (string) $__p['path'], $r->agency_id !== null ? (int) $r->agency_id : null);
+                if ($__s !== null && $__s !== '') { $__p['subject'] = $__s; $r->payload = json_encode($__p); }
+            }
+        } catch (\Throwable $e) {
+        }
+        // Plain words for every row, raw request lines included (App\Support\AuditLabels).
+        $r->action_label = $this->humanizeAuditAction($r->action, $r->payload);
+        // "childId" / "u" (route parameter names) -> the record kind, so names resolve.
+        $r->entity_type  = \App\Support\AuditLabels::entityType($r->entity_type);
+        $r->entity_name  = $this->describeAuditEntity($r->entity_type, $r->entity_id ? (int) $r->entity_id : null, $r->payload);
+        $__pl = json_decode((string) $r->payload, true);
+        $r->summary      = \App\Support\AuditDescriber::describe((string) $r->action, is_array($__pl) ? $__pl : [], $auditTz)
+            ?? $this->summarizeAuditPayload($r->payload, $auditTz);
+        // Every recorded field in words, for the detail popup (it used to print the raw JSON).
+        $r->details      = $this->auditDetails($r->payload, $auditTz);
+        // An IP address tells an auditor nothing. Where it came from does.
+        // cache-only: warm() above resolved the whole page in one call. If that
+        // failed, show the IP rather than making a blocking lookup per row.
+        $r->location     = \App\Support\GeoIp::locate($r->ip_address, true);
+        $r->payload      = $this->trimAuditPayloadBlobs($r->payload);
+        return $r;
+    }
+
+    /** Whose log is being read: which agency's records may be named (null + platform = the platform tab). */
+    public function auditReader(?int $agencyId, bool $platform): void
+    {
+        $this->auditRefAgencyId = $agencyId;
+        $this->auditRefPlatform = $platform;
+        $this->auditRefCache = [];
+    }
+
     /** "post:api/v1/admin/centres" → "Created · admin › centres"; "user.deleted" → "User deleted". */
     private function humanizeAuditAction(?string $action, ?string $payload = null): string
     {
@@ -1029,6 +1073,13 @@ final class AdminController extends Controller
                     return \Illuminate\Support\Facades\Schema::hasTable('managed_forms')
                         ? (DB::table('managed_forms')->where('id', $id)->value('title') ?: null)
                         : null;
+            }
+            /* ANY RECORD, NOT TWELVE KINDS (2026-12-02 sweep): "walkie_transmission #6", "support_ticket #406",
+               "headcount #91" named nothing. App\Support\AuditSubject names it from its own table, only when it is
+               proven to be this reader's agency's (the platform tab may name anything). */
+            if ($this->auditRefPlatform || $this->auditRefAgencyId) {
+                $n = \App\Support\AuditSubject::forEntity($t, $id, $this->auditRefPlatform ? null : $this->auditRefAgencyId);
+                if ($n !== null && $n !== '') return $n;
             }
         } catch (\Throwable $e) {
         }
@@ -1778,24 +1829,7 @@ final class AdminController extends Controller
         $this->auditRefPlatform = $platformScope && $callerIsPlatformAdmin;
         $this->auditRefCache = [];
 
-        $rows = $rows->map(function ($r) use ($auditTz) {
-            // Plain words for every row, raw request lines included (App\Support\AuditLabels).
-            $r->action_label = $this->humanizeAuditAction($r->action, $r->payload);
-            // "childId" / "u" (route parameter names) -> the record kind, so names resolve.
-            $r->entity_type  = \App\Support\AuditLabels::entityType($r->entity_type);
-            $r->entity_name  = $this->describeAuditEntity($r->entity_type, $r->entity_id ? (int) $r->entity_id : null, $r->payload);
-            $__pl = json_decode((string) $r->payload, true);
-            $r->summary      = \App\Support\AuditDescriber::describe((string) $r->action, is_array($__pl) ? $__pl : [], $auditTz)
-                ?? $this->summarizeAuditPayload($r->payload, $auditTz);
-            // Every recorded field in words, for the detail popup (it used to print the raw JSON).
-            $r->details      = $this->auditDetails($r->payload, $auditTz);
-            // An IP address tells an auditor nothing. Where it came from does.
-            // cache-only: warm() above resolved the whole page in one call. If that
-            // failed, show the IP rather than making a blocking lookup per row.
-            $r->location     = \App\Support\GeoIp::locate($r->ip_address, true);
-            $r->payload      = $this->trimAuditPayloadBlobs($r->payload);
-            return $r;
-        });
+        $rows = $rows->map(fn ($r) => $this->presentAuditRow($r, $auditTz));
 
         // Distinct values for the UI filter dropdowns.
         //

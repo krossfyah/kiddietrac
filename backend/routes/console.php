@@ -605,6 +605,11 @@ Schedule::command('kiddietrac:whats-new-digest')->weeklyOn(1, '09:00')->timezone
    when they find anything, and run before the morning's reminders and summaries. */
 Schedule::command('kt:integrity-check')->dailyAt('05:30')->timezone('America/Toronto')->withoutOverlapping(30)->onOneServer();
 Schedule::command('kt:leak-sweep')->dailyAt('05:40')->timezone('America/Toronto')->withoutOverlapping(60)->onOneServer();
+
+/* AUDIT LOG WATCHER (2026-12-02, Anthony: "some of the audit logs are vague ... add a watcher"). Reads yesterday's entries
+   as the audit log screen shows them and bells the platform admins about any kind that names no record (each kind once
+   a month). Its other half, the deploy guard, is kt:audit-labels (every route {id}/{slug} must name its record). */
+Schedule::command('kt:audit-vague')->dailyAt('06:10')->timezone('America/Toronto')->withoutOverlapping(60)->onOneServer();
 /* Global search coverage (2026-11-02): fails (and emails the platform admins) when a main record
    type or a newly created table has no search source and no written reason. See
    App\Support\SearchRegistry and KtSearchCoverage. */

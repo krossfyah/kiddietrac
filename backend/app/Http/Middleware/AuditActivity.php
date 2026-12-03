@@ -123,6 +123,9 @@ class AuditActivity
         }
     }
 
+    private ?string $preSubject = null;
+    private ?int $preAgency = null;
+
     public function handle(Request $request, Closure $next): Response
     {
         /* Watch for a real audit insert. Cheaper than the UPDATE it avoids, and exact:
@@ -138,6 +141,15 @@ class AuditActivity
         // goes on to write.
         $startedAt = now()->toDateTimeString();
         \App\Support\Audit::$namedThisRequest = false;
+
+        /* WHAT IT IS ABOUT, BEFORE IT CHANGES (2026-12-02): a delete or rename must still name the record as it was.
+           Resolved for the agency the request names; record() keeps it only if that is the agency the row is filed
+           under (App\Support\AuditSubject - names only what is proven to be that agency's). */
+        $this->preSubject = null;
+        $this->preAgency = (int) $request->header('X-Active-Agency-Id') ?: null;
+        if ($this->preAgency && in_array(strtoupper($request->method()), ['DELETE', 'PUT', 'PATCH', 'POST'], true)) {
+            try { $this->preSubject = \App\Support\AuditSubject::forRoute($request->route(), $this->preAgency); } catch (Throwable $e) {}
+        }
 
         $response = $next($request);
         try {
@@ -291,6 +303,14 @@ class AuditActivity
         // can filter strictly by it (no cross-tenant leakage). A platform_admin is
         // tagged to the agency they've switched into; everyone else to their own.
         $agencyId = \App\Support\AuditScope::resolve((int) ($user->id ?? 0), $request);
+
+        // Which help article, form, invoice, thread... (AuditSubject). AuditNarrator shows it after the sentence.
+        try {
+            $subject = ($this->preSubject !== null && $agencyId !== null && $agencyId === $this->preAgency)
+                ? $this->preSubject : \App\Support\AuditSubject::forRoute($request->route(), $agencyId);
+            if ($subject !== null && $subject !== '') $payload['subject'] = $subject;
+        } catch (Throwable $e) {
+        }
 
         \App\Support\Audit::write([
             'user_id'     => $user->id ?? null,

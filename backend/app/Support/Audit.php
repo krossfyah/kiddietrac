@@ -156,6 +156,32 @@ final class Audit
         return is_string($payload) ? json_encode($data) : $data;
     }
 
+    /**
+     * A NAMED ENTRY SAYS WHAT IT IS ABOUT (2026-12-02, "which article?"). A controller's own row that carries no record
+     * and no words of its own ("hr.library_acknowledged" with nothing else) gets the record the request is about,
+     * from the route (App\Support\AuditSubject), checked against the row's own agency. A row with no agency yet is
+     * left alone: it could be filed under any agency later, so nothing is named on it (fail closed).
+     */
+    private static function withSubject(array $r): array
+    {
+        try {
+            if (! empty($r['entity_id']) || empty($r['agency_id']) || app()->runningInConsole()) return $r;
+            $pl = $r['payload'] ?? null;
+            $pl = is_string($pl) ? (json_decode($pl, true) ?: []) : (is_array($pl) ? $pl : []);
+            foreach (['subject', 'summary', 'name', 'title', 'family_name', 'child', 'person', 'to'] as $k) {
+                if (! empty($pl[$k])) return $r;
+            }
+            $route = request()->route();
+            if (! $route || ! $route->parameterNames()) return $r;
+            $s = AuditSubject::forRoute($route, (int) $r['agency_id']);
+            if ($s === null || $s === '') return $r;
+            $pl['subject'] = $s;
+            $r['payload'] = json_encode($pl);
+        } catch (\Throwable $e) {
+        }
+        return $r;
+    }
+
     public static function write(array $row): void
     {
         if ($row === []) {
@@ -194,6 +220,7 @@ final class Audit
                 $__pl = is_string($__pl) ? (json_decode($__pl, true) ?: []) : (is_array($__pl) ? $__pl : []);
                 $r['payload'] = json_encode($__pl + $__extra);
             }
+            $r = self::withSubject($r);
             $r = array_intersect_key($r, array_flip(['user_id', 'agency_id', 'action', 'entity_type',
                 'entity_id', 'payload', 'ip_address', 'user_agent', 'created_at']));
             $rows[$i] = $r;
