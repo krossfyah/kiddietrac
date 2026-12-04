@@ -838,6 +838,8 @@ final class AgencyController extends Controller
            with us (Live). StaffSubmissionsFeed::incidents is the reader. */
         try {
             foreach (\App\Support\StaffSubmissionsFeed::incidents($request, $uid, $unscoped, $agencyIds) as $ev) $events->push($ev);
+            // Alberta: Child Care Connect steps still to do on reportable incidents (App\Support\AlbertaIncidents, 2026-12-04).
+            foreach (\App\Support\AlbertaIncidents::feed($request, $unscoped, $agencyIds) as $ev) $events->push($ev);
         } catch (\Throwable $e) {
             report($e);
         }

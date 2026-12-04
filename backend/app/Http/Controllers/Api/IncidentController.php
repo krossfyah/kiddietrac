@@ -61,6 +61,7 @@ class IncidentController extends Controller
             'witnesses.*.name'      => 'nullable|string|max:120',
             'witnesses.*.role'      => 'nullable|string|max:60',
             'body_parts_affected'   => 'nullable|array',
+            'ab_reportable_type'    => 'nullable|string|max:40',   // Alberta only (App\Support\AlbertaIncidents)
         ]);
         // SECURITY (v22p94): only the child's centre staff may file an incident.
         abort_unless($this->canAccessChildId($request->user(), (int) $data['child_id']), 403);
@@ -78,6 +79,15 @@ class IncidentController extends Controller
 
         // serious_occurrence type implies is_serious_occurrence = true
         if (($data['incident_type'] ?? null) === 'serious_occurrence') {
+            $data['is_serious_occurrence'] = true;
+        }
+        /* ALBERTA REPORTABLE TYPE (2026-12-04): kept only for an Alberta agency and a type its profile lists; it makes
+           the incident serious (directors are told at once) and starts the Child Care Connect clock. */
+        $abType = $data['ab_reportable_type'] ?? null;
+        unset($data['ab_reportable_type']);
+        if ($abType && \App\Support\AlbertaIncidents::applies((int) DB::table('centres')->where('id', $centreId)->value('agency_id'))
+            && isset(\App\Support\AlbertaIncidents::types()[$abType])) {
+            $data['ab_reportable_type'] = $abType;
             $data['is_serious_occurrence'] = true;
         }
 
@@ -153,7 +163,20 @@ class IncidentController extends Controller
             'follow_up_required'    => 'nullable|string|max:2000',
             'witnesses'             => 'nullable|array',
             'body_parts_affected'   => 'nullable|array',
+            'ab_reportable_type'    => 'nullable|string|max:40',
         ]);
+        if (array_key_exists('ab_reportable_type', $data)) {
+            $abType = $data['ab_reportable_type'];
+            unset($data['ab_reportable_type']);
+            if (\App\Support\AlbertaIncidents::applies(\App\Support\AlbertaIncidents::agencyOf($incident))) {
+                if (! $abType) {
+                    $data['ab_reportable_type'] = null;
+                } elseif (isset(\App\Support\AlbertaIncidents::types()[$abType])) {
+                    $data['ab_reportable_type'] = $abType;
+                    $data['is_serious_occurrence'] = true;
+                }
+            }
+        }
 
         $incident->update($data);
         return response()->json(['data' => $incident->fresh()]);
@@ -247,7 +270,8 @@ class IncidentController extends Controller
                 $roomName = DB::table('rooms')->where('id', $incident->room_id)->value('name');
                 $serious = (bool) $incident->is_serious_occurrence;
 
-                $title = $serious ? '🚨 SERIOUS OCCURRENCE — action needed' : '🚨 Incident report — action needed';
+                $title = $incident->ab_reportable_type ? '🚨 Reportable incident — tell Child Care Connect now'
+                    : ($serious ? '🚨 SERIOUS OCCURRENCE — action needed' : '🚨 Incident report — action needed');
                 $body  = trim(($kid ?: 'A child') . ' · '
                     . ucwords(str_replace('_', ' ', (string) $incident->incident_type))
                     . ($roomName ? ' · ' . $roomName : ''))
@@ -444,6 +468,8 @@ class IncidentController extends Controller
             $stamps['acks'][(string) $ak->id] = \App\Support\SignatureStamp::lines($ak->signed_at, $ak->ip_address, $ak->signer_location, $stampAg);
         }
         $incident->setAttribute('signature_stamps', $stamps);
+        // Alberta agencies: the Child Care Connect steps (App\Support\AlbertaIncidents). Staff only; null elsewhere.
+        $incident->setAttribute('alberta', $this->isStaff($request->user()) ? \App\Support\AlbertaIncidents::summary($incident, $stampAg) : null);
 
         return response()->json(['data' => $incident]);
     }

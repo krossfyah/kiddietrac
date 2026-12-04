@@ -137,6 +137,7 @@ director/guardians/{guardian}/kiosk-pin#guardian | families
 director/immunizations/{id}#id | immunizations
 director/incidents/{id}#id | incidents
 director/incidents/{id}/close#id | incidents
+director/incidents/{id}/alberta#id | incidents
 director/incidents/{id}/email#id | incidents
 director/incidents/{id}/notes#id | incidents
 director/incidents/{id}/notify-parent#id | incidents

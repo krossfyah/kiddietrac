@@ -400,6 +400,7 @@ post director/immunizations | Recorded an immunization
 patch director/immunizations/{id} | Updated an immunization
 delete director/immunizations/{id} | Deleted an immunization
 post director/incidents/{id}/close | Closed an incident report
+post director/incidents/{id}/alberta | Recorded a Child Care Connect step on an incident
 post director/incidents/{id}/email | Emailed an incident report
 post director/incidents/{id}/notes | Added a note to an incident report
 post director/incidents/{id}/notify-parent | Told the parent about an incident

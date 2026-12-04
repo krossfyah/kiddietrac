@@ -1822,6 +1822,10 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
                because a director's screen base is `/director` -- the button 404'd
                for every director and admin. */
             Route::get('/incidents/{id}/report.pdf',            [IncidentController::class, 'reportPdf']);
+            // Alberta reportable incidents: the Child Care Connect steps + our own printable record (2026-12-04).
+            Route::get('/incidents/{id}/alberta',               [\App\Http\Controllers\Api\AlbertaIncidentController::class, 'show'])->whereNumber('id');
+            Route::post('/incidents/{id}/alberta',              [\App\Http\Controllers\Api\AlbertaIncidentController::class, 'record'])->whereNumber('id');
+            Route::get('/incidents/{id}/alberta-report.pdf',    [\App\Http\Controllers\Api\AlbertaIncidentController::class, 'reportPdf'])->whereNumber('id');
 
             // v21: AI Lesson Plan Generator
             Route::get('/lesson-plans-ai',                       [AiLessonPlanController::class, 'index']);

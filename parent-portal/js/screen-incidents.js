@@ -601,6 +601,7 @@
         '</div>' +
       '</div>' +
 
+      '<div id="kt-ab-ccc"></div>' +
       sigsHtml +
       acksHtml +
       '<div id="kt-notes"></div>' +
@@ -612,6 +613,186 @@
     const viewOnly = String((ctx && ctx.params && ctx.params.view) || '') === '1';
     renderNotes(wrap.querySelector('#kt-notes'), inc, role, base, viewOnly);
     renderActions(wrap.querySelector('#kt-actions'), inc, role, base, viewOnly);
+    renderAlberta(wrap.querySelector('#kt-ab-ccc'), inc, role, viewOnly);
+  }
+
+  /* ===== ALBERTA — Child Care Connect (2026-12-04) =====
+     Alberta agencies only (the server sends inc.alberta for staff; null elsewhere). The reportable type, each
+     step with its due time, and — for directors and admins — buttons to record a step, mark the type, record that
+     the ministry asked for an investigation, undo a mistaken step, and open our own printable record (not the
+     government form). App\Support\AlbertaIncidents holds the rules. */
+  function isAlbertaAgency() {
+    return !!(window.KT && KT.jurisdiction && KT.jurisdiction.jurisdiction === 'CA-AB');
+  }
+  function abTypes() {
+    var inc = window.KT && KT.jurisdiction && KT.jurisdiction.incident;
+    return (inc && inc.reportable_types) || {};
+  }
+  async function openAbPdf(inc, btn) {
+    var was = btn ? btn.textContent : null;
+    if (btn) { btn.disabled = true; btn.textContent = 'Building…'; }
+    var inPanel = !!(window.KT && KT.openFile);
+    var win = inPanel ? null : window.open('', '_blank');
+    try {
+      var h = { Authorization: 'Bearer ' + authToken() };
+      var ag = sessionStorage.getItem('kt_active_agency_id') || localStorage.getItem('kt_active_agency_id');
+      if (ag) { h['X-Active-Agency-Id'] = ag; }
+      var r = await fetch(apiHost() + '/director/incidents/' + inc.id + '/alberta-report.pdf', { headers: h });
+      if (!r.ok) { throw new Error('HTTP ' + r.status); }
+      var b = await r.blob();
+      if (inPanel) { KT.openFile(b, { title: 'Alberta incident record', filename: 'alberta-incident-record.pdf', label: 'Alberta incident record' }); return; }
+      var u = URL.createObjectURL(b);
+      if (win) { win.location = u; } else { window.open(u, '_blank'); }
+      setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+    } catch (e) {
+      if (win) { win.close(); }
+      Dom.toast('Could not build the record (' + ((e && e.message) || 'error') + ')', 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = was; }
+    }
+  }
+
+  function renderAlberta(el, inc, role, viewOnly) {
+    var ab = inc && inc.alberta;
+    if (!el || !ab || !ab.applies) { return; }
+    var dir = isDirector(role) && !viewOnly;
+    Dom.clear(el);
+    var card = Dom.el('div', { style: 'background:var(--kt-surface);border:1px solid var(--kt-border);border-radius:14px;padding:20px;margin-bottom:16px;' });
+    el.appendChild(card);
+    card.appendChild(Dom.el('h2', { style: 'font-family:var(--kt-font-display);font-size:16px;margin-bottom:6px;' }, 'Alberta — Child Care Connect'));
+
+    var IN = 'width:100%;box-sizing:border-box;padding:9px 11px;border:1.5px solid #CBD5E1;border-radius:8px;font:inherit;font-size:14px;background:#fff;';
+    var LBL = 'display:block;font-weight:700;font-size:12.5px;color:#334155;margin:12px 0 5px;';
+
+    async function send(payload) {
+      var res = await Api.post('/director/incidents/' + inc.id + '/alberta', payload);
+      inc.alberta = (res && res.data) || inc.alberta;
+      Dom.toast('Saved.', 'success');
+      renderAlberta(el, inc, role, viewOnly);
+    }
+    function typeDialog() {
+      var box = Dom.el('div', {});
+      box.appendChild(Dom.el('div', { style: 'font-size:13px;color:#64748B;' },
+        'Alberta lists the incidents a program must report to Child Care Connect. Marking one starts the clock: report immediately (24 hours at the latest), then the written report within 2 working days.'));
+      box.appendChild(Dom.el('label', { style: LBL }, 'Which reportable incident is this?'));
+      var sel = Dom.el('select', { style: IN });
+      sel.appendChild(Dom.el('option', { value: '' }, 'Not a reportable incident'));
+      var t = ab.types || abTypes();
+      Object.keys(t).forEach(function (k) {
+        var o = Dom.el('option', { value: k }, t[k]); if (k === ab.reportable_type) { o.selected = true; } sel.appendChild(o);
+      });
+      box.appendChild(sel);
+      Shell.Modal.open({ title: 'Alberta reportable incident', body: box, actions: [{ label: 'Cancel' }, { label: 'Save', primary: true, onClick: async function () {
+        try { await send({ step: 'type', type: sel.value || null }); } catch (e) { Dom.toast((e && e.message) || 'Could not save', 'error'); return false; }
+      } }] });
+    }
+    function stepDialog(st) {
+      var box = Dom.el('div', {});
+      box.appendChild(Dom.el('div', { style: 'font-size:13px;color:#64748B;' }, st.rule || ''));
+      box.appendChild(Dom.el('label', { style: LBL }, 'When? (leave empty for now)'));
+      var at = Dom.el('input', { type: 'datetime-local', style: IN });
+      box.appendChild(at);
+      var how = null; var ref = null;
+      if (st.key === 'initial') {
+        box.appendChild(Dom.el('label', { style: LBL }, 'How was it reported?'));
+        how = Dom.el('select', { style: IN });
+        [['phone', 'Phone'], ['email', 'Email'], ['online', 'Online'], ['other', 'Other']].forEach(function (o) { how.appendChild(Dom.el('option', { value: o[0] }, o[1])); });
+        box.appendChild(how);
+        box.appendChild(Dom.el('label', { style: LBL }, 'Reference or the name of who you spoke to (optional)'));
+        ref = Dom.el('input', { type: 'text', style: IN, maxlength: '120' });
+        box.appendChild(ref);
+        if (ab.contact) {
+          box.appendChild(Dom.el('div', { style: 'font-size:12.5px;color:#64748B;margin-top:10px;' },
+            'Child Care Connect: ' + (ab.contact.phone || '') + (ab.contact.email ? ' · ' + ab.contact.email : '')));
+        }
+      }
+      Shell.Modal.open({ title: st.label, body: box, actions: [{ label: 'Cancel' }, { label: 'Record it', primary: true, onClick: async function () {
+        var p = { step: st.key };
+        if (at.value) { p.at = at.value; }
+        if (how) { p.method = how.value; p.reference = (ref.value || '').trim() || null; }
+        try { await send(p); } catch (e) { Dom.toast((e && e.message) || 'Could not save', 'error'); return false; }
+      } }] });
+    }
+    function undoDialog() {
+      var done = (ab.steps || []).filter(function (x) { return x.state === 'done'; });
+      if (!done.length) { Dom.toast('Nothing has been recorded yet.', 'error'); return; }
+      var box = Dom.el('div', {});
+      box.appendChild(Dom.el('label', { style: LBL + 'margin-top:0;' }, 'Which step was recorded by mistake?'));
+      var sel = Dom.el('select', { style: IN });
+      done.forEach(function (x) { sel.appendChild(Dom.el('option', { value: x.key }, x.label)); });
+      box.appendChild(sel);
+      box.appendChild(Dom.el('label', { style: LBL }, 'Why?'));
+      var why = Dom.el('textarea', { rows: '3', style: IN, placeholder: 'Recorded on the incident.' });
+      box.appendChild(why);
+      Shell.Modal.open({ title: 'Undo a step', body: box, actions: [{ label: 'Cancel' }, { label: 'Undo it', primary: true, onClick: async function () {
+        if (!why.value.trim()) { Dom.toast('Say why it is being undone.', 'error'); return false; }
+        try { await send({ step: 'undo', undo: sel.value, reason: why.value.trim() }); } catch (e) { Dom.toast((e && e.message) || 'Could not save', 'error'); return false; }
+      } }] });
+    }
+
+    if (!ab.reportable_type) {
+      card.appendChild(Dom.el('div', { style: 'font-size:13.5px;color:#475569;' }, 'Not marked as an Alberta reportable incident.'));
+      if (dir) {
+        var mk = Dom.el('button', { class: 'btn btn-secondary', style: 'margin-top:12px;' }, 'Mark as reportable…');
+        mk.addEventListener('click', typeDialog);
+        card.appendChild(mk);
+      }
+      return;
+    }
+
+    card.appendChild(Dom.el('div', { style: 'font-size:14px;font-weight:700;color:#0F172A;' }, ab.reportable_label || ''));
+    if (ab.police_or_cis) {
+      card.appendChild(Dom.el('div', { style: 'margin-top:8px;padding:9px 12px;border-radius:8px;background:#FBEAE8;color:#7A1710;font-size:13px;' },
+        'Contact the police and/or Child Intervention Services immediately. A day home stays closed until the incident has been inspected.'));
+    }
+    if (ab.contact) {
+      card.appendChild(Dom.el('div', { style: 'font-size:12.5px;color:#64748B;margin-top:6px;' },
+        'Child Care Connect: ' + (ab.contact.phone || '') + (ab.contact.email ? ' · ' + ab.contact.email : '')));
+    }
+    var list = Dom.el('div', { style: 'margin-top:12px;display:flex;flex-direction:column;gap:8px;' });
+    card.appendChild(list);
+    (ab.steps || []).forEach(function (st) {
+      var tone = st.state === 'done' ? ['#ECFDF5', '#166534', 'Done ' + fmtInstant(st.done)]
+        : st.state === 'overdue' ? ['#FEF2F2', '#B91C1C', 'Overdue — was due ' + fmtInstant(st.due)]
+        : ['#FFFBEB', '#92400E', 'Due by ' + fmtInstant(st.due)];
+      var row = Dom.el('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:' + tone[0] + ';' });
+      var txt = Dom.el('div', { style: 'flex:1 1 240px;min-width:0;' });
+      txt.appendChild(Dom.el('div', { style: 'font-weight:700;font-size:13.5px;color:#0F172A;' }, st.label));
+      txt.appendChild(Dom.el('div', { style: 'font-size:12.5px;color:' + tone[1] + ';' }, tone[2] + (st.rule && st.state !== 'done' ? ' · ' + st.rule : '')
+        + (st.key === 'initial' && st.state === 'done' && st.method ? ' · ' + st.method + (st.reference ? ' (' + st.reference + ')' : '') : '')));
+      row.appendChild(txt);
+      if (dir && st.state !== 'done') {
+        var b = Dom.el('button', { class: 'btn btn-primary btn-sm' }, 'Record…');
+        b.addEventListener('click', function () { stepDialog(st); });
+        row.appendChild(b);
+      }
+      list.appendChild(row);
+    });
+
+    if (dir) {
+      var bar = Dom.el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;' });
+      var pdf = Dom.el('button', { class: 'btn btn-secondary' }, '📄 Alberta incident record');
+      pdf.addEventListener('click', function () { openAbPdf(inc, pdf); });
+      bar.appendChild(pdf);
+      var hasInv = (ab.steps || []).some(function (x) { return x.key === 'investigation_requested'; });
+      if (!hasInv) {
+        var inv = Dom.el('button', { class: 'btn btn-ghost' }, 'Ministry asked us to investigate…');
+        inv.addEventListener('click', function () {
+          stepDialog({ key: 'investigation_requested', label: 'Ministry asked the agency to investigate',
+            rule: 'Inspect the home within 2–5 working days; final report within 12 working days of the incident.' });
+        });
+        bar.appendChild(inv);
+      }
+      var ty = Dom.el('button', { class: 'btn btn-ghost' }, 'Change type…');
+      ty.addEventListener('click', typeDialog);
+      bar.appendChild(ty);
+      var un = Dom.el('button', { class: 'btn btn-ghost' }, 'Undo a step…');
+      un.addEventListener('click', undoDialog);
+      bar.appendChild(un);
+      card.appendChild(bar);
+      card.appendChild(Dom.el('div', { style: 'font-size:11.5px;color:#94A3B8;margin-top:8px;' },
+        'The record is KiddieTrac’s own printout of these facts, not the Government of Alberta Incident Report form.'));
+    }
   }
 
   /* ===== NOTES (staff-internal audit trail) ===== */
@@ -1337,6 +1518,15 @@
               '<option value="high">High</option>' +
             '</select>' +
           '</div>' +
+          (isAlbertaAgency() ?
+          '<div class="form-row" style="grid-column:1/-1;">' +
+            '<label>Alberta reportable incident?</label>' +
+            '<select name="ab_reportable_type" style="padding:10px; border:1.5px solid var(--kt-border); border-radius:8px; width:100%;">' +
+              '<option value="">No — not on Alberta\'s reportable list</option>' +
+              Object.keys(abTypes()).map(function (k) { return '<option value="' + esc(k) + '">' + esc(abTypes()[k]) + '</option>'; }).join('') +
+            '</select>' +
+            '<div style="font-size:12px;color:var(--kt-text-muted);margin-top:4px;">A reportable incident goes to your director at once — the agency must tell Child Care Connect immediately.</div>' +
+          '</div>' : '') +
           '<div class="form-row" style="grid-column:1/-1;">' +
             '<label>Location</label>' +
             '<input type="text" name="location" placeholder="e.g. Acorn Room, outdoor playground" style="padding:10px; border:1.5px solid var(--kt-border); border-radius:8px; width:100%;">' +
