@@ -126,6 +126,37 @@ class AlbertaIncidentDeadlinesCommand extends Command
                 }
             }
         }
+        // LICENSING NOTICES NOT SENT ON (2026-12-04; FDH Standards 6D / 7D): a notice recorded but not yet sent to its
+        // educators (due within 2 days) or parents (3 days). On its due day, and once more when it is overdue, the
+        // location's directors and the agency admins get a bell. *_alerted_at keeps it to one per stage.
+        foreach ($agencyIds as $agencyId) {
+            $tz = \App\Support\AgencyTime::tz($agencyId) ?: 'America/Edmonton';
+            if (Carbon::now($tz)->hour < 8) continue;
+            $today = Carbon::now($tz)->toDateString();
+            foreach (['educators', 'parents'] as $who) {
+                $due = DB::table('licensing_notices')->where('agency_id', $agencyId)->where('to_' . $who, 1)->whereNull($who . '_sent_at')
+                    ->whereNotNull($who . '_due_on')->where($who . '_due_on', '<=', $today)
+                    ->where(fn ($q) => $q->whereNull($who . '_alerted_at')->orWhere(fn ($w) => $w->where($who . '_due_on', '<', $today)
+                        ->whereRaw('DATE(' . $who . '_alerted_at) <= ' . $who . '_due_on')))
+                    ->get();
+                foreach ($due as $n) {
+                    $over = $n->{$who . '_due_on'} < $today;
+                    $to = \App\Support\AlbertaIncidents::recipients($agencyId, $n->centre_id ? (int) $n->centre_id : null);
+                    $this->line(($dry ? '[dry] ' : '') . "licensing notice {$n->id} {$who} " . ($over ? 'overdue' : 'due today') . ' -> ' . count($to) . ' people');
+                    if ($dry) continue;
+                    DB::table('licensing_notices')->where('id', $n->id)->update([$who . '_alerted_at' => now()]);
+                    $title = ($over ? '📋 Overdue: send the licensing notice to ' : '📋 Due today: send the licensing notice to ') . $who;
+                    $body = mb_substr($n->title, 0, 120) . ' — due by ' . Carbon::parse($n->{$who . '_due_on'}, $tz)->format('D j M')
+                        . '. Open Licensing notices and choose Send.';
+                    $rows = [];
+                    foreach ($to as $uid) {
+                        $rows[] = ['agency_id' => $agencyId, 'user_id' => $uid, 'type' => 'general', 'title' => mb_substr($title, 0, 190), 'body' => mb_substr($body, 0, 250),
+                            'data' => json_encode(['link' => '#licensing-notices?id=' . $n->id, 'agency_id' => $agencyId]), 'created_at' => now()];
+                    }
+                    if ($rows) { Notify::write($rows); $sent += count($rows); }
+                }
+            }
+        }
         if ($sent) $this->info("Sent {$sent} bell(s).");
 
         return self::SUCCESS;

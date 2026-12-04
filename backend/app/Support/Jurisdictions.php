@@ -402,6 +402,12 @@ final class Jurisdictions
                         'ab_contact' => ['log' => true, 'label' => 'Contact record',
                             'rule' => 'Every contact with a home is documented — agency Standard 5'],
                     ]],
+                /* LICENSING NOTICES (FDH Standards 6D, 7D; ELCC Act s.18.921 / 18.922, Reg. s.6.4): a Statutory Director's
+                   report, a variation / condition / provision, an order to remedy, a probationary licence, a cancellation or
+                   an administrative penalty goes to the affected educators within 2 days and the parents within 3 days of the
+                   agency receiving it; parents by email or text when a portal is used; the agency keeps proof it was sent. */
+                'licensing_notices' => ['educators_days' => 2, 'parents_days' => 3,
+                    'rule' => 'Educators within 2 days and parents within 3 days of receiving it, with a copy of any report; keep proof it was sent - FDH Standards 6D and 7D'],
                 'privacy_note' => 'Alberta PIPA s.13.1: tell families about service providers outside Canada.',
                 'terms' => ['registry' => null, 'subsidy' => 'Affordability grant', 'quality_rating' => null],
             ],

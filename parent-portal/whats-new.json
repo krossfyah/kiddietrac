@@ -4,6 +4,17 @@
         {
             "type": "new",
             "date": "2026-12-04",
+            "icon": "📋",
+            "title": "Licensing notices with proof",
+            "body": "Record a report, condition or order from licensing and send it to the educators and families it concerns in one step. See who received and read it, and print proof of delivery for licensing.",
+            "roles": [
+                "agency_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-04",
             "icon": "🏡",
             "title": "Alberta day home monitoring",
             "body": "Alberta family day home agencies can file home visits, safety inspections, screenings of new educators, yearly assessments with a training plan, and contact records. Inspection forms shows what each home is due for, and you get a reminder before anything is late.",

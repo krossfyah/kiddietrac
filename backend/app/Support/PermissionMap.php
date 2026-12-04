@@ -135,6 +135,8 @@ final class PermissionMap
         'privacy.report' => 'Report a privacy breach',
         // 2026-12-04: the complaints log (any agency; Alberta day homes send the monthly Complaint Record).
         'complaints.manage' => 'Complaints log: record, follow up and report complaints',
+        // 2026-12-04: licensing notices sent on to educators and parents, with proof of delivery (Alberta 6D / 7D).
+        'licensing.notices' => 'Licensing notices: send them on to educators and parents, with proof of delivery',
         'policies.manage' => 'Write policies and see who has read them',
     ];
 
@@ -1080,8 +1082,8 @@ final class PermissionMap
         whose routes or menu screens the role reaches today. DEFAULTS stay byte-for-byte (they drive the watch-only
         check and Ask KiddieTrac for built-in roles); a custom role may turn off DEFAULTS[base] + CUSTOM_OFFER[base]. */
     public const CUSTOM_OFFER = [
-        'agency_admin' => ['complaints.manage', 'credentials.own', 'drills.manage', 'files.share', 'funding.manage', 'hr.manage', 'hr.self', 'kudos.use', 'parent_issues.manage', 'phone.use', 'policies.manage', 'privacy.manage', 'privacy.report', 'safety.record', 'supplies.manage', 'walkie.use'],
-        'centre_director' => ['complaints.manage', 'credentials.own', 'drills.manage', 'files.share', 'funding.manage', 'hr.manage', 'hr.self', 'integrations.manage', 'kudos.use', 'parent_issues.manage', 'phone.use', 'policies.manage', 'privacy.manage', 'privacy.report', 'safety.record', 'supplies.manage', 'walkie.use'],
+        'agency_admin' => ['complaints.manage', 'credentials.own', 'licensing.notices', 'drills.manage', 'files.share', 'funding.manage', 'hr.manage', 'hr.self', 'kudos.use', 'parent_issues.manage', 'phone.use', 'policies.manage', 'privacy.manage', 'privacy.report', 'safety.record', 'supplies.manage', 'walkie.use'],
+        'centre_director' => ['complaints.manage', 'credentials.own', 'drills.manage', 'files.share', 'funding.manage', 'hr.manage', 'hr.self', 'integrations.manage', 'licensing.notices', 'kudos.use', 'parent_issues.manage', 'phone.use', 'policies.manage', 'privacy.manage', 'privacy.report', 'safety.record', 'supplies.manage', 'walkie.use'],
         'educator' => ['credentials.own', 'drills.manage', 'families.view', 'files.share', 'hr.manage', 'hr.self', 'kudos.use', 'late_pickups.decide', 'parent_issues.manage', 'phone.use', 'safety.record', 'supplies.manage', 'tasks.assign', 'walkie.use'],
         'home_visitor' => ['credentials.own', 'files.share', 'hr.manage', 'hr.self', 'kudos.use', 'safety.record', 'supplies.manage', 'tasks.assign', 'walkie.use'],
         'auditor' => ['audit.view', 'children.view', 'reports.compliance'],
@@ -1099,7 +1101,7 @@ final class PermissionMap
         'Money' => ['expenses.manage', 'expenses.view', 'funding.manage', 'fundraising.manage', 'invoices.generate', 'invoices.refund', 'invoices.view', 'payroll.manage', 'payroll.view'],
         'Forms & documents' => ['edocuments.send', 'edocuments.sign', 'edocuments.view', 'forms.manage', 'forms.view'],
         'Marketing & events' => ['email_templates.manage', 'marketing.manage', 'rsvp.manage', 'rsvp.senders'],
-        'Reports & records' => ['audit.view', 'complaints.manage', 'privacy.manage', 'privacy.report', 'reports.attendance', 'reports.compliance'],
+        'Reports & records' => ['audit.view', 'complaints.manage', 'licensing.notices', 'privacy.manage', 'privacy.report', 'reports.attendance', 'reports.compliance'],
         'Agency set-up' => ['centres.create', 'centres.delete', 'centres.edit', 'centres.view', 'integrations.manage', 'mfa.enforce', 'roles.manage', 'rooms.edit', 'rooms.view', 'settings.edit'],
         'Their own family (parents)' => ['incidents.acknowledge', 'own_children.view', 'own_invoices.pay', 'own_invoices.view'],
     ];

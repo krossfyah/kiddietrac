@@ -140,6 +140,8 @@ director/incidents/{id}/close#id | incidents
 director/incidents/{id}/alberta#id | incidents
 director/complaints/{id}#id | complaints
 director/complaints/{id}/notes#id | complaints
+director/licensing-notices/{id}/send#id | licensing_notices
+director/licensing-notices/{id}/delivery#id | licensing_notices
 director/incidents/{id}/email#id | incidents
 director/incidents/{id}/notes#id | incidents
 director/incidents/{id}/notify-parent#id | incidents

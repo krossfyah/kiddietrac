@@ -1836,6 +1836,13 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::get('/complaints/{id}',                       [\App\Http\Controllers\Api\ComplaintController::class, 'show'])->whereNumber('id');
             Route::patch('/complaints/{id}',                     [\App\Http\Controllers\Api\ComplaintController::class, 'update'])->whereNumber('id');
             Route::post('/complaints/{id}/notes',                [\App\Http\Controllers\Api\ComplaintController::class, 'addNote'])->whereNumber('id');
+            // Licensing notices sent on to educators and parents, with proof of delivery (2026-12-04; Alberta FDH 6D / 7D).
+            Route::get('/licensing-notices',                     [\App\Http\Controllers\Api\LicensingNoticeController::class, 'index']);
+            Route::post('/licensing-notices',                    [\App\Http\Controllers\Api\LicensingNoticeController::class, 'store'])->middleware('throttle:20,1,r-licnotice');
+            Route::get('/licensing-notices/{id}',                [\App\Http\Controllers\Api\LicensingNoticeController::class, 'show'])->whereNumber('id');
+            Route::post('/licensing-notices/{id}/send',          [\App\Http\Controllers\Api\LicensingNoticeController::class, 'send'])->whereNumber('id')->middleware('throttle:20,1,r-licnotice');
+            Route::post('/licensing-notices/{id}/delivery',      [\App\Http\Controllers\Api\LicensingNoticeController::class, 'delivery'])->whereNumber('id');
+            Route::get('/licensing-notices/{id}/proof',          [\App\Http\Controllers\Api\LicensingNoticeController::class, 'proof'])->whereNumber('id');
 
             // v21: AI Lesson Plan Generator
             Route::get('/lesson-plans-ai',                       [AiLessonPlanController::class, 'index']);

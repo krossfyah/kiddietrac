@@ -160,6 +160,12 @@ final class PermissionRoutes
         'PATCH api/v1/director/complaints/{id}' => 'complaints.manage',
         'POST api/v1/director/complaints' => 'complaints.manage',
         'POST api/v1/director/complaints/{id}/notes' => 'complaints.manage',
+        'GET api/v1/director/licensing-notices' => 'licensing.notices',
+        'GET api/v1/director/licensing-notices/{id}' => 'licensing.notices',
+        'GET api/v1/director/licensing-notices/{id}/proof' => 'licensing.notices',
+        'POST api/v1/director/licensing-notices' => 'licensing.notices',
+        'POST api/v1/director/licensing-notices/{id}/send' => 'licensing.notices',
+        'POST api/v1/director/licensing-notices/{id}/delivery' => 'licensing.notices',
         'GET api/v1/director/incidents/{id}/alberta' => 'incidents.view',
         'GET api/v1/director/incidents/{id}/alberta-report.pdf' => 'incidents.view',
         'GET api/v1/director/incidents/{id}/alberta-notice.pdf' => 'incidents.view',
@@ -1818,6 +1824,7 @@ final class PermissionRoutes
         'grants' => 'fundraising.manage',
         'hazards' => 'safety.record',
         'complaints' => 'complaints.manage',   // complaints log (2026-12-04)
+        'licensing-notices' => 'licensing.notices',   // licensing notices + proof of delivery (2026-12-04)
         'hcc-forms' => 'home_visits.file',
         'hdlh-gaps' => 'observations.view',
         'headcounts' => 'safety.record',
