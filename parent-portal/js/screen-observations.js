@@ -588,6 +588,11 @@
     }
 
     const wrap = document.createElement('div');
+    /* NOT REBUILT UNDER YOU (2026-12-04, #dupobs). "Structure with AI" is a POST, so the live-refresh bus (kt-live.js)
+       rebuilt this screen ~600 ms later whenever nothing looked busy - on Android and desktop a tapped button takes the
+       focus - and the AI review vanished before it could be read, back to an empty form. The form is somebody's
+       unsaved words from start to finish: KT.uiBusy reads this mark and leaves the screen alone. Saving leaves it. */
+    wrap.setAttribute('data-kt-no-autorefresh', '');
     main.appendChild(wrap);
     wrap.insertAdjacentHTML('beforeend',
       (opts.popup ? '' : '<div class="page-header-v17">' +
@@ -703,6 +708,9 @@
     // Opened from Daily log → Log a moment (?from=care, 2026-11-09): Cancel and Save go back there, not to the list.
     var backTo = /[?&]from=care(?:&|$)/.test(location.hash || '') ? '#care-log' : '#observations';
     var done = function (saved) { if (opts.onDone) opts.onDone(!!saved); else window.location.hash = backTo; };
+    /* One key per form: however often this note is saved (a lost reply, a second tap), the server keeps ONE observation. */
+    var formCtx = { opts: opts, done: done,
+      clientRef: 'obs-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) };
     wrap.querySelector('#kt-cancel').addEventListener('click', function () { done(false); });
 
     /* v22p72: manual fallback — save a moment without the AI structure step
@@ -716,7 +724,7 @@
       renderStep2(wrap, {
         structured: { domain: 'social_emotional', hdlh_milestones: [], parent_summary: rawText },
         meta: { model: 'manual (no AI)' }
-      }, childId, rawText);
+      }, childId, rawText, formCtx);
     });
 
     wrap.querySelector('#kt-structure').addEventListener('click', async function () {
@@ -736,7 +744,7 @@
           child_id: parseInt(childId, 10),
           raw_text: rawText,
         });
-        renderStep2(wrap, res, childId, rawText);
+        renderStep2(wrap, res, childId, rawText, formCtx);
       } catch (e) {
         let detail = (e && e.message) || 'Server error';
         if (e && e.body) {
@@ -751,8 +759,9 @@
     });
   }
 
-  function renderStep2(wrap, res, childId, rawText) {
-    if (!FW) { loadFramework().then(function () { if (FW) { renderStep2(wrap, res, childId, rawText); } }); }
+  function renderStep2(wrap, res, childId, rawText, ctx) {
+    ctx = ctx || { opts: {}, done: function () { window.location.hash = '#observations'; }, clientRef: null };
+    if (!FW) { loadFramework().then(function () { if (FW) { renderStep2(wrap, res, childId, rawText, ctx); } }); }
     const step1 = wrap.querySelector('#kt-step-1');
     const step2 = wrap.querySelector('#kt-step-2');
     if (!step1 || !step2) { return; }
@@ -858,8 +867,17 @@
       const share = step2.querySelector('#kt-share').checked;
 
       if (!summary) { status.innerHTML = '<span style="color:#DC2626;">Summary cannot be empty.</span>'; return; }
+      if (btn.dataset.ktSaved) { return; }
       btn.disabled = true; btn.textContent = 'Saving...';
 
+      /* SAVED ONCE, AND ONLY ONCE (2026-12-04, Anthony: "for mareena educator why is the observations logging repeated
+       obversations that are the same - full sweep"). renderStep2 used `opts` and `done`, which only exist inside
+       renderObservationNew (opts.popup arrived with the popup on 2026-11-09). So every save threw "opts is not defined"
+       AFTER the server had stored it: the catch below re-enabled Save, left the words in the box and showed an error,
+       and the educator pressed Save again - Mareena, 04 Dec 14:56-14:59 UTC: six copies of one note, each one also a
+       "New learning observation" alert to the family; 12 Nov: three. Now the form's own context is handed in, the
+       request is the only thing inside the try, and once the server has answered nothing can offer Save again. The
+       form's client_ref makes the server treat a repeat as the same observation (AiObservationController::save). */
       try {
         await Api.post('/provider/observations/save', {
           child_id: parseInt(childId, 10),
@@ -873,14 +891,22 @@
           ai_generated: (meta.model || '').indexOf('manual') === -1,
           ai_model_used: meta.model,
           ai_tokens_used: meta.tokens_used,
+          client_ref: ctx.clientRef || undefined,
         });
-        clearDraft();   // it is a record now, not an unfinished note
-        Dom.toast('Observation saved', 'success');
-        setTimeout(function () { done(true); }, opts.popup ? 0 : 500);
       } catch (e) {
         status.innerHTML = '<span style="color:#DC2626;">' + esc((e && e.message) || 'Could not save') + '</span>';
         btn.disabled = false; btn.textContent = 'Save observation';
+        return;
       }
+      // Saved. From here on nothing may put the Save button back.
+      btn.dataset.ktSaved = '1'; btn.disabled = true; btn.textContent = 'Saved \u2713';
+      var redo = step2.querySelector('#kt-redo'); if (redo) { redo.disabled = true; }
+      status.innerHTML = '<span style="color:#15803D;">Saved.</span>';
+      try { clearDraft(); } catch (e) {}   // it is a record now, not an unfinished note
+      try { Dom.toast('Observation saved', 'success'); } catch (e) {}
+      setTimeout(function () {
+        try { ctx.done(true); } catch (e) { window.location.hash = '#observations'; }
+      }, ctx.opts && ctx.opts.popup ? 0 : 500);
     });
   }
 

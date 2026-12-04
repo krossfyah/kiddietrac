@@ -262,6 +262,16 @@
        request passes through — means no screen has to announce anything. */
     async request(path, opts) {
       try { window.__ktInflight = (window.__ktInflight || 0) + 1; } catch (e) {}
+      /* WRITES IN FLIGHT, NUMBERED (2026-12-04, #dupobs). kt-polish-v2's button spinner gave a Save button back after
+         2.5 s whether or not its request had finished, so a slow save could be sent twice. Every write gets a number
+         as it starts (synchronously, inside the click that sent it) and leaves the set when it is answered. */
+      let _ktWid = 0;
+      try {
+        if (opts && opts.method && !/^(GET|HEAD|OPTIONS)$/i.test(String(opts.method))) {
+          _ktWid = window.__ktWriteSeq = (window.__ktWriteSeq || 0) + 1;
+          (window.__ktPendingWrites || (window.__ktPendingWrites = new Set())).add(_ktWid);
+        }
+      } catch (e) {}
       /* ...AND HOW MANY OF THEM A SCREEN ASKED FOR (2026-11-02). The phone's boot cover waits
          for the first screen's data, but __ktInflight also counts the page's own background
          modules - markers, pulse, the notification/agreement/MFA gates, currency, jurisdiction -
@@ -296,6 +306,7 @@
       }
       finally {
         try { window.__ktInflight = Math.max(0, (window.__ktInflight || 1) - 1); } catch (e) {}
+        if (_ktWid) { try { window.__ktPendingWrites.delete(_ktWid); } catch (e) {} }
         if (_ktScreenReq) { try { window.__ktScreenInflight = Math.max(0, (window.__ktScreenInflight || 1) - 1); } catch (e) {} }
       }
     },

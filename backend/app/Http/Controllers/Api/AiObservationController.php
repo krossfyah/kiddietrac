@@ -131,13 +131,22 @@ class AiObservationController extends Controller
         ]);
         abort_unless($this->canAccessChildId($request->user(), (int) $data['child_id']), 403); // v22p94
 
-        $observation = Observation::create([
-            'child_id'             => $data['child_id'],
-            'recorded_by_id'       => $request->user()->id,
-            'observed_at'          => now(),
+        /* ONE SAVE, ONE OBSERVATION (2026-12-04, Anthony: "for mareena educator why is the observations logging repeated
+           obversations that are the same - full sweep"). The New observation screen threw after every successful save
+           (screen-observations.js renderStep2 used another function's `opts`), put the Save button back, and the
+           educator pressed it again: Mareena, 04 Dec 14:56-14:59 UTC, six rows of one note, each also a "New learning
+           observation" alert to the family. The screen is fixed, but phones keep a running page for hours (the apps
+           never reload it for an update), so the server makes a repeat harmless too:
+             - client_ref (one per form) names the save: the same key again is the same observation;
+             - with no key (the old screen), the same educator, child and exact words within 15 minutes are the same
+               note saved again.
+           A repeat UPDATES that observation with what was sent last (the educator's latest choice - say, the AI wording
+           after a plain save) and answers 200 with `repeat: true`; the family is told only if it is newly shared. */
+        $uid = (int) $request->user()->id;
+        $ref = isset($data['client_ref']) && $data['client_ref'] !== '' ? (string) $data['client_ref'] : null;
+        $fields = [
             'domain'               => $data['structured']['domain'],
             'body'                 => $data['structured']['parent_summary'],
-            'raw_text'             => $data['raw_text'],
             'hdlh_milestones'      => $data['structured']['hdlh_milestones'] ?? [],
             'family_summary'       => $data['structured']['parent_summary'],
             'ai_generated'         => $data['ai_generated'] ?? true,
@@ -146,20 +155,63 @@ class AiObservationController extends Controller
             'ai_processed_at'      => now(),
             'educator_reviewed_at' => now(),
             'shared_with_family'   => $data['shared_with_family'] ?? false,
-            'framework'            => \App\Support\LearningFrameworks::forAgency($this->agencyOfChild((int) $data['child_id']))['key'],
-        ]);
+        ];
+        $repeatOf = function () use ($uid, $ref, $data) {
+            $q = Observation::query()->where('recorded_by_id', $uid);
+            if ($ref !== null) {
+                return $q->where('client_ref', $ref)->first();
+            }
+
+            return $q->where('child_id', (int) $data['child_id'])->where('raw_text', $data['raw_text'])
+                ->where('created_at', '>=', now()->subMinutes(15))->orderByDesc('id')->first();
+        };
+
+        $existing = $repeatOf();
+        if (! $existing) {
+            try {
+                $observation = Observation::create($fields + [
+                    'child_id'       => $data['child_id'],
+                    'recorded_by_id' => $uid,
+                    'client_ref'     => $ref,
+                    'observed_at'    => now(),
+                    'raw_text'       => $data['raw_text'],
+                    'framework'      => \App\Support\LearningFrameworks::forAgency($this->agencyOfChild((int) $data['child_id']))['key'],
+                ]);
+            } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+                $existing = $repeatOf();   // two copies of one save arrived together: the first one won
+                if (! $existing) {
+                    throw $e;
+                }
+            }
+        }
+
+        if ($existing) {
+            $wasShared = (bool) $existing->shared_with_family;
+            $existing->fill($fields)->save();
+            if (! $wasShared && ! empty($data['shared_with_family'])) {
+                $this->tellFamily($data);
+            }
+
+            return response()->json(['data' => $existing->fresh(), 'repeat' => true], 200);
+        }
 
         if (! empty($data['shared_with_family'])) {
-            try {
-                \App\Support\ChildMomentNotify::after([[
-                    'child_id' => (int) $data['child_id'], 'kind' => 'observations', 'emoji' => '🌱',
-                    'label' => 'New learning observation',
-                    'text' => mb_substr((string) $data['structured']['parent_summary'], 0, 120), 'link' => '#today',
-                ]]);
-            } catch (\Throwable $e) {}
+            $this->tellFamily($data);
         }
 
         return response()->json(['data' => $observation], 201);
+    }
+
+    /** The family's "New learning observation" alert for a newly shared observation. */
+    private function tellFamily(array $data): void
+    {
+        try {
+            \App\Support\ChildMomentNotify::after([[
+                'child_id' => (int) $data['child_id'], 'kind' => 'observations', 'emoji' => '🌱',
+                'label' => 'New learning observation',
+                'text' => mb_substr((string) $data['structured']['parent_summary'], 0, 120), 'link' => '#today',
+            ]]);
+        } catch (\Throwable $e) {}
     }
 
     /**

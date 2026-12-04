@@ -362,6 +362,8 @@
 
       const original = btn.innerHTML;
       const wasDisabled = btn.disabled;
+      const writesBefore = window.__ktWriteSeq || 0;   // writes this click starts are numbered above this
+      const spunAt = Date.now();
       btn.dataset.ktSpinning = '1';
       btn.dataset.ktOriginal = original;
       btn.disabled = true;
@@ -369,16 +371,46 @@
       btn.style.cursor = 'wait';
       btn.innerHTML = '<span style="display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:kt-spin .7s linear infinite;vertical-align:-2px;margin-right:8px;"></span>' + original;
 
+      const spunHtml = btn.innerHTML;
+
+      /* GIVE THE BUTTON BACK ONLY WHEN IT IS SAFE (2026-12-04, Anthony: "for mareena educator why is the observations
+         logging repeated obversations that are the same - full sweep"). This put the label and the enabled state
+         back after 2.5 s, as they were BEFORE the click - over the screen's own "Saving..." - while the save was
+         still on its way. A slow save could then be pressed, and sent, again. Now:
+           - a screen that has taken the button over (its label is no longer ours) keeps it: we never touch its
+             label or its disabled state;
+           - a write this click started (app.js numbers them in __ktPendingWrites) holds the spinner until it
+             is answered (at most a minute). */
       let _restored = false;
       const restore = () => {
         if (_restored) return;
         _restored = true;
-        btn.disabled = wasDisabled;
+        const tookOver = btn.innerHTML !== spunHtml;
+        if (!tookOver) {
+          btn.disabled = wasDisabled;
+          if (btn.dataset.ktOriginal) btn.innerHTML = btn.dataset.ktOriginal;
+        }
         btn.style.opacity = '';
         btn.style.cursor = '';
-        if (btn.dataset.ktOriginal) btn.innerHTML = btn.dataset.ktOriginal;
         delete btn.dataset.ktSpinning;
         delete btn.dataset.ktOriginal;
+      };
+      // The click's own writes: numbered after it and started within its first 400 ms (a heartbeat or another
+      // button's save that starts later is not this button's business).
+      let writesUpTo = Infinity;
+      setTimeout(() => { writesUpTo = window.__ktWriteSeq || 0; }, 400);
+      const writePending = () => {
+        try {
+          const p = window.__ktPendingWrites;
+          if (!p || !p.size) return false;
+          for (const id of p) { if (id > writesBefore && id <= writesUpTo) return true; }
+        } catch (e) {}
+        return false;
+      };
+      const settle = () => {
+        if (_restored) return;
+        if (document.body.contains(btn) && writePending() && Date.now() - spunAt < 60000) { setTimeout(settle, 250); return; }
+        restore(); observer.disconnect();
       };
       // Restore when: the button is removed (re-render), a modal/overlay opens
       // (the click's job was to open it), or a 2.5s safety timeout.
@@ -397,7 +429,7 @@
         }
       });
       observer.observe(document.body, { childList: true, subtree: true });
-      setTimeout(() => { restore(); observer.disconnect(); }, 2500);
+      setTimeout(settle, 2500);
     }, true);
     if (!document.getElementById('kt-spin-css')) {
       const s = document.createElement('style');
