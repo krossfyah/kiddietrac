@@ -195,7 +195,7 @@
     if (!t) {
       t = d.createElement('a');
       t.className = 'kt-tile kt-wtq-tile'; t.href = '#walkie'; t.setAttribute('role', 'button'); t.setAttribute('data-kt-pinned', '1'); t.setAttribute('aria-haspopup', 'menu');
-      t.innerHTML = '<span class="kt-tile-icon" aria-hidden="true">📻</span><span class="kt-tile-label">' + esc(T('Walkie-talkie')) + '</span>'
+      t.innerHTML = '<span class="kt-tile-icon" aria-hidden="true"><img src="/img/walkie-talkie-sm.svg" alt="" style="width:1em;height:1em;display:block;border-radius:24%;"></span><span class="kt-tile-label">' + esc(T('Walkie-talkie')) + '</span>'
         + '<span class="wtq-badge" hidden></span><span class="wtq-pin" aria-hidden="true" data-kttip="' + esc(T('Always first')) + '">📌</span>';
       t.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); open(t); });
       grid.insertBefore(t, grid.firstChild);
@@ -305,7 +305,7 @@
   function buildCard() {
     var W = wk();
     var el = d.createElement('div'); el.className = 'wtq'; el.setAttribute('data-i18n-ctx', 'walkie'); el.setAttribute('data-kt-iconized', '1');
-    el.innerHTML = '<div class="wtq-hd"><div class="wtq-title"><span aria-hidden="true">📻</span>' + esc(T('Walkie-talkie')) + '</div>'
+    el.innerHTML = '<div class="wtq-hd"><div class="wtq-title"><img src="/img/walkie-talkie-sm.svg" alt="" aria-hidden="true" style="width:20px;height:20px;border-radius:5px;flex:none;display:block">' + esc(T('Walkie-talkie')) + '</div>'
       + '<button type="button" class="wtq-ib" data-wtq="set" data-kttip="' + esc(T('Walkie settings')) + '" aria-label="' + esc(T('Walkie settings')) + '" data-kt-iconized="1">⚙️</button>'
       + '<button type="button" class="wtq-ib" data-wtq="max" data-kttip="' + esc(T('Open full walkie-talkie')) + '" aria-label="' + esc(T('Open full walkie-talkie')) + '" data-kt-iconized="1">⤢</button>'
       + '<button type="button" class="wtq-ib wtq-x" data-wtq="x" data-kttip="' + esc(T('Close')) + '" aria-label="' + esc(T('Close')) + '" data-kt-iconized="1">✕</button></div>'

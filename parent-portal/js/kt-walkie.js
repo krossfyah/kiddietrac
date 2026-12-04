@@ -20,6 +20,11 @@
 (function (w, d) {
   'use strict';
   var KT = w.KT = w.KT || {};
+  /* THE WALKIE MARK (2026-12-04, Anthony: the deck's walkie-talkie icon "throughout all marketing and platform"): the
+     feature's own mark wherever 📻 stood for the walkie-talkie itself. A channel's own icon (📻 is the default a channel
+     picks), toasts and phone notification text stay emoji - they are text, not the feature's badge. */
+  var WT_MARK = '<img src="/img/walkie-talkie-sm.svg" alt="" aria-hidden="true" class="kt-wt-mark" style="width:1.1em;height:1.1em;vertical-align:-.2em;border-radius:24%;display:inline-block;margin-right:.32em">';
+  KT.walkieMark = function () { return WT_MARK; };
   var STAFF_CLASSES = ['role-agency-admin', 'role-centre-director', 'role-educator', 'role-home-visitor'];
   var RATE = 16000, PIECE = 6400;            // 400 ms of 16 kHz samples
   /* FASTER TO THE EAR (2026-11-28, Anthony: "long delay receiving walkie-talkie messages, can you check to see why it's
@@ -562,12 +567,12 @@
     c.className = (t.emergency ? 'em' : '') + (reply ? ' wt-rc' : '');
     var who = '<div class="wt-who"><i class="wt-livedot" aria-hidden="true"></i><span><b data-no-i18n>' + esc(t.from) + '</b> <span data-wt-state>' + esc(T('is talking')) + '</span></span></div>';
     if (!reply) {
-      c.innerHTML = '<div class="wt-ch">' + (t.emergency ? '🚨 ' : '📻 ') + esc(T(t.label)) + '</div>' + who
+      c.innerHTML = '<div class="wt-ch">' + (t.emergency ? '🚨 ' : WT_MARK) + esc(T(t.label)) + '</div>' + who
         + '<div class="wt-act">' + (needTap ? '<button type="button" class="btn btn-primary" data-wt="listen">▶ ' + esc(T('Listen')) + '</button>' : '')
         + '<button type="button" class="btn" data-wt="busy">' + esc(T('Busy, can\'t talk')) + '</button>'
         + '<button type="button" class="btn" data-wt="reply">🎙 ' + esc(T('Reply')) + '</button></div>';
     } else {
-      c.innerHTML = '<div class="wt-ch"><span>📻 ' + esc(T(t.label)) + '</span><button type="button" class="wt-rx" data-wt="x" aria-label="' + esc(T('Close')) + '" data-kttip="' + esc(T('Close')) + '">✕</button></div>'
+      c.innerHTML = '<div class="wt-ch"><span>' + WT_MARK + esc(T(t.label)) + '</span><button type="button" class="wt-rx" data-wt="x" aria-label="' + esc(T('Close')) + '" data-kttip="' + esc(T('Close')) + '">✕</button></div>'
         + '<div class="wt-rbody"><button type="button" class="wt-rmic kt-ptt-o busy" data-wt-rmic aria-label="' + esc(T('Hold to reply')) + '">' + MIC + '</button><div class="wt-rside">' + who
         + '<div class="wt-rst" aria-live="polite">' + esc(T('Hold the mic to reply')) + '</div>'
         + '<div class="wt-act">' + (needTap ? '<button type="button" class="btn btn-primary" data-wt="listen">▶ ' + esc(T('Listen')) + '</button>' : '')
@@ -1214,7 +1219,7 @@
        not being talked into goes when it opens (and the card is never made while this screen is open: showCard). */
     if (S.card && S.card.reply && !S.card.talking) hideCard();
     seen('read');   // the walkie-talkie is open: the rainbow edge (and the app's notification) has done its job
-    main.innerHTML = '<div class="kt-section"><div class="kt-hero"><div class="kt-hero-greet">📻 ' + esc(T('WALKIE-TALKIE')) + '</div><h1>' + esc(T('Walkie-talkie')) + '</h1>'
+    main.innerHTML = '<div class="kt-section"><div class="kt-hero"><div class="kt-hero-greet">' + WT_MARK + esc(T('WALKIE-TALKIE')) + '</div><h1>' + esc(T('Walkie-talkie')) + '</h1>'
       + '<div class="kt-hero-sub">' + esc(T('Hold the button to talk. Everyone on the channel hears you live.')) + '</div></div><div id="wt-body"><div class="hr-sub" style="padding:12px 2px;">' + esc(T('Loading…')) + '</div></div></div>';
     var body = main.querySelector('#wt-body');
     if (!S.booted) boot();
@@ -1690,9 +1695,9 @@
   function myCard() {
     css();
     var box = d.createElement('div'); box.className = 'kt-card wt-card'; box.setAttribute('data-wt-my', '1');
-    box.innerHTML = cardHead('📻 ' + esc(T('Walkie-talkie')), 'Do not disturb and the radio sounds. Only for you.') + '<div class="wt-sub">' + esc(T('Loading…')) + '</div>';
+    box.innerHTML = cardHead(WT_MARK + esc(T('Walkie-talkie')), 'Do not disturb and the radio sounds. Only for you.') + '<div class="wt-sub">' + esc(T('Loading…')) + '</div>';
     load().then(function (r) { paintMy(box, r); }, function (e) {
-      box.innerHTML = cardHead('📻 ' + esc(T('Walkie-talkie'))) + '<div class="wt-note">' + esc(T(errMsg(e))) + '</div>';
+      box.innerHTML = cardHead(WT_MARK + esc(T('Walkie-talkie'))) + '<div class="wt-note">' + esc(T(errMsg(e))) + '</div>';
     });
     return box;
   }
@@ -1701,7 +1706,7 @@
     function opt(v, l) { return '<option value="' + v + '">' + esc(T(l)) + '</option>'; }
     var nativeNote = native() ? T('This phone listens all the time, even with the screen off, unless you turn on Do not disturb.')
       : (/iPhone|iPad/.test(navigator.userAgent) ? T('On iPhone, talks arrive as a notification: tap it to listen.') : T('In a browser you hear talks only while a KiddieTrac tab is open. The Android app listens all the time.'));
-    box.innerHTML = cardHead('📻 ' + esc(T('Walkie-talkie')), 'Do not disturb, sounds, volume, alert tone and vibration. Only for you.')
+    box.innerHTML = cardHead(WT_MARK + esc(T('Walkie-talkie')), 'Do not disturb, sounds, volume, alert tone and vibration. Only for you.')
       + '<div class="wt-set">'
       + '<div><label>' + esc(T('Do not disturb')) + '</label><select data-wt-dnd>' + opt('off', 'Off') + opt('60', 'For 1 hour') + opt('240', 'For 4 hours') + opt('0', 'Until I turn it off') + '</select>'
       + '<div class="wt-sub" data-wt-dndnote style="font-size:12px;color:#64748B;margin-top:3px;"></div></div>'
@@ -1718,7 +1723,7 @@
       + (KT.edgeGlow ? '<div data-wt-edge></div>' : '')
       + '</div><div class="wt-note">' + esc(T('A talk-permit beep and a short vibration the moment you press to talk, a roger beep when you let go. When someone talks to you: your alert tone, a start chirp, their voice, then their roger beep. 🔔 Alert rings a person who is not answering. The emergency channel always beeps and always plays.'))
       + ' ' + esc(nativeNote) + '</div>'
-      + (r.enabled ? '<div class="wt-links"><a href="#walkie">📻 ' + esc(T('Open the Walkie-talkie')) + '</a></div>' : '<div class="wt-note">' + esc(T('The walkie-talkie is switched off for your agency.')) + '</div>');
+      + (r.enabled ? '<div class="wt-links"><a href="#walkie">' + WT_MARK + esc(T('Open the Walkie-talkie')) + '</a></div>' : '<div class="wt-note">' + esc(T('The walkie-talkie is switched off for your agency.')) + '</div>');
     alertsRow(false).then(function (el) { var at = box.querySelector('.wt-note'); if (el && at && box.isConnected && !box.querySelector('[data-wt-alertrow]')) at.parentNode.insertBefore(el, at.nextSibling); });
     var dnd = box.querySelector('[data-wt-dnd]'), dndNote = box.querySelector('[data-wt-dndnote]'), snd = box.querySelector('[data-wt-snd]');
     function showDnd(x) {
@@ -1820,15 +1825,15 @@
   }
   function agencyPane(pane) {
     css();
-    pane.innerHTML = '<div class="kt-card wt-card" style="max-width:860px;">' + cardHead('📻 ' + esc(T('Walkie-talkie'))) + '<div class="wt-sub">' + esc(T('Loading…')) + '</div></div>';
+    pane.innerHTML = '<div class="kt-card wt-card" style="max-width:860px;">' + cardHead(WT_MARK + esc(T('Walkie-talkie'))) + '<div class="wt-sub">' + esc(T('Loading…')) + '</div></div>';
     return load().then(function (r) {
       var card = pane.firstChild;
-      if (!r.can_admin) { card.innerHTML = cardHead('📻 ' + esc(T('Walkie-talkie'))) + '<div class="wt-note">' + esc(T('Only agency administrators can change this.')) + '</div>'; return; }
-      card.innerHTML = cardHead('📻 ' + esc(T('Walkie-talkie')), 'For the whole agency: on or off, when phones listen, how long talks are kept, the emergency channel and who educators can call.')
-        + settingsHtml(r) + '<div class="wt-links"><a href="#walkie">📻 ' + esc(T('Open the Walkie-talkie')) + '</a><a href="' + MY_LINK + '">⚙️ ' + esc(T('My walkie settings')) + '</a></div>';
+      if (!r.can_admin) { card.innerHTML = cardHead(WT_MARK + esc(T('Walkie-talkie'))) + '<div class="wt-note">' + esc(T('Only agency administrators can change this.')) + '</div>'; return; }
+      card.innerHTML = cardHead(WT_MARK + esc(T('Walkie-talkie')), 'For the whole agency: on or off, when phones listen, how long talks are kept, the emergency channel and who educators can call.')
+        + settingsHtml(r) + '<div class="wt-links"><a href="#walkie">' + WT_MARK + esc(T('Open the Walkie-talkie')) + '</a><a href="' + MY_LINK + '">⚙️ ' + esc(T('My walkie settings')) + '</a></div>';
       wireSettings(card, r, function () { agencyPane(pane); });
     }, function (e) {
-      pane.firstChild.innerHTML = cardHead('📻 ' + esc(T('Walkie-talkie'))) + '<div class="wt-note">' + esc(T(errMsg(e))) + '</div>';
+      pane.firstChild.innerHTML = cardHead(WT_MARK + esc(T('Walkie-talkie'))) + '<div class="wt-note">' + esc(T(errMsg(e))) + '</div>';
     });
   }
 

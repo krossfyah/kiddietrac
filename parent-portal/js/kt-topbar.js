@@ -828,6 +828,10 @@
        in this agency, opens its quick popover (hold to talk, who to, play the latest, Do not disturb) and keeps the
        unplayed count and the "someone is talking" glow on it. */
     var wtBtn = iconBtn('📻', 'Walkie-talkie', function () { if (window.KT && window.KT.walkieQuick) window.KT.walkieQuick.open(wtBtn); else location.hash = '#walkie'; }, 'kt-tb-walkie-badge');
+    /* The walkie mark, not 📻 (2026-12-04): same button, same badge, same tooltip and label. */
+    (function () { var im = document.createElement('img'); im.src = '/img/walkie-talkie-sm.svg'; im.alt = ''; im.setAttribute('aria-hidden', 'true');
+      im.style.cssText = 'width:18px;height:18px;display:block;border-radius:5px;pointer-events:none;';
+      if (wtBtn.firstChild && wtBtn.firstChild.nodeType === 3) wtBtn.replaceChild(im, wtBtn.firstChild); else wtBtn.insertBefore(im, wtBtn.firstChild); })();
     wtBtn.id = 'kt-tb-walkie'; wtBtn.style.display = 'none'; wtBtn.setAttribute('aria-haspopup', 'menu');
     right.appendChild(wtBtn);
     try { if (window.KT && window.KT.walkieQuick) window.KT.walkieQuick.paint(); } catch (e) {}
