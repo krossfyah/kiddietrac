@@ -1104,6 +1104,7 @@ final class PermissionRoutes
         'GET api/v1/me/payout-method' => true,
         'GET api/v1/me/payslips' => true,
         'GET api/v1/me/payslips/{start}/pdf' => true,
+        'GET api/v1/me/ai-choice' => true,      // the family's own AI choice (AiChoiceController guards: guardian, primary decides)
         'GET api/v1/me/photo-consent' => true,
         'GET api/v1/me/privacy-notice' => true,
         'GET api/v1/me/reminders' => true,
@@ -1198,6 +1199,7 @@ final class PermissionRoutes
         'POST api/v1/me/device-permissions' => true,
         'POST api/v1/me/devices/sign-out' => true,
         'POST api/v1/me/payroll-documents/{id}/email' => true,
+        'POST api/v1/me/ai-choice' => true,
         'POST api/v1/me/photo-consent' => true,
         'POST api/v1/me/privacy-notice' => true,
         'POST api/v1/me/reminders/state' => true,
