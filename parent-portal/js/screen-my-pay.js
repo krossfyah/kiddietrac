@@ -176,6 +176,23 @@
     finally { btn.textContent = old; btn.disabled = false; }
   }
 
+  /* One week's statement in the popup viewer (2026-12-04). Same file as "⬇ Payslip PDF" (password-protected; the viewer
+     shows the browser's own PDF view, which asks for it), fetched with the token because the route is authenticated. */
+  function viewWeek(start, end, btn) {
+    var title = 'Weekly statement · ' + fmt(start) + (end && end !== start ? ' – ' + fmt(end) : '');
+    var src = fetch(apiBase() + '/me/payslips/' + start + '/pdf', { headers: { Authorization: 'Bearer ' + tok() } })
+      .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.blob(); })
+      .then(function (b) { return new Blob([b], { type: 'application/pdf' }); });
+    if (window.KT && KT.openFile) {
+      if (btn) { btn.disabled = true; }
+      Promise.resolve(KT.openFile(src, { title: title, label: 'Pay', filename: 'payslip-' + start + '.pdf', mime: 'application/pdf' }))
+        .then(function () { if (btn) { btn.disabled = false; } }, function () { if (btn) { btn.disabled = false; } });
+      return;
+    }
+    src.then(function (b) { var url = URL.createObjectURL(b); window.open(url, '_blank'); setTimeout(function () { URL.revokeObjectURL(url); }, 20000); })
+      .catch(function (e) { if (KT.toast) KT.toast('⚠️', 'Could not open', e.message || '', '#DC2626'); });
+  }
+
   async function openDoc(id, btn) {
     var label = btn.textContent;
     btn.disabled = true; btn.textContent = 'Opening…';
@@ -562,7 +579,11 @@
         payTable(['Week', esc(unit.charAt(0).toUpperCase() + unit.slice(1)), 'Rate', 'Gross', ''], slips.map(function (s) {
           return ['<strong style="color:#0D1B2A;">' + esc(fmt(s.period_start)) + ' – ' + esc(fmt(s.period_end)) + '</strong>', esc(String(s.units)),
             money(s.rate) + '<span style="color:#94A3B8;">/' + perLabel + '</span>', '<strong style="color:#0D1B2A;">' + money(s.gross) + '</strong>',
-            '<button data-start="' + esc(s.period_start) + '" class="kt-pay-dl">⬇ Payslip PDF</button>'];
+            /* VIEW IN THE POPUP (2026-12-04, Anthony: "payroll for educators should be also a view where it pops open in a pop
+               up viewer"): the week's statement opens in the portal's document viewer, like the Payslips tab's View. */
+            '<span style="display:inline-flex;gap:6px;flex-wrap:nowrap;">'
+              + '<button type="button" data-view-start="' + esc(s.period_start) + '" data-view-end="' + esc(s.period_end) + '" data-kt-iconized="1" class="kt-pay-dl" style="background:#fff;color:#1F6080;border:1px solid #93C5D8;">👁 View payslip</button>'
+              + '<button data-start="' + esc(s.period_start) + '" class="kt-pay-dl">⬇ Payslip PDF</button></span>'];
         }), [1, 2, 3, 4])) + '</div>' });
     }
     var saved = 'issued'; try { saved = sessionStorage.getItem('kt_pay_tab') || 'issued'; } catch (e) {}
@@ -599,6 +620,9 @@
     });
     container.querySelectorAll('.kt-pay-dl[data-start]').forEach(function (b) {
       b.addEventListener('click', function () { downloadPdf(b.getAttribute('data-start'), b); });
+    });
+    container.querySelectorAll('[data-view-start]').forEach(function (b) {
+      b.addEventListener('click', function (e) { e.stopPropagation(); viewWeek(b.getAttribute('data-view-start'), b.getAttribute('data-view-end'), b); });
     });
   }
 

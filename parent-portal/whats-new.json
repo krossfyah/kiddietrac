@@ -4,6 +4,18 @@
         {
             "type": "improved",
             "date": "2026-12-04",
+            "icon": "👁",
+            "title": "View your weekly pay statements",
+            "body": "In Payroll, each weekly statement now has View payslip: it opens right in a pop-up viewer, no download needed. The PDF is still password-protected, and Payslip PDF still saves a copy.",
+            "roles": [
+                "educator",
+                "centre_director",
+                "home_visitor"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-04",
             "icon": "🕒",
             "title": "See when each pay period was issued",
             "body": "Payroll > Pay periods has a new Issued column: the date and time each period's payslips went out, in your agency's time zone. If they went out at different times, it shows the first one too. It is in the export as well.",
