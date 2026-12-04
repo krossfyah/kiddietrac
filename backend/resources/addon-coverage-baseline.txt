@@ -831,3 +831,11 @@ route me/biometric-key
 route me/app-return
 route exports/log
 job kt:audit-vague
+# 2026-12-04: complaints log (every agency), family AI opt-out (me/ai-choice), Alberta day home own-children ages (beside the core household routes) + Alberta incident deadline job, AI privacy guard, Teams transcript pull for sales meetings. Core.
+route director/complaints
+route household-own-children
+route me/ai-choice
+screen complaints
+job kt:ab-incident-deadlines
+job kt:ai-privacy-check
+job kt:teams-transcripts
