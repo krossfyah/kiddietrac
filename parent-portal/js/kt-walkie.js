@@ -330,6 +330,7 @@
   function enqueue(t) {
     if (!t || S.played[t.id]) return;
     S.played[t.id] = 1;
+    api().post('/walkie/tx/' + t.id + '/heard', { got: true }, { quiet: true }).catch(function () {});   // received (2026-12-04)
     nativePlay(t);
     webNote(t);
     S.queue.push(t); next();
@@ -591,7 +592,7 @@
     function touch() { card.touched = true; clearTimeout(card.hideT); }
     c.addEventListener('pointerdown', touch, true);
     c.addEventListener('keydown', touch, true);
-    var ui = { state: function (s, x) {
+    var ui = { stEl: function () { return st; }, btnEl: function () { return mic; }, state: function (s, x) {
       card.talking = s === 'live' || s === 'opening';
       mic.classList.toggle('on', card.talking);
       if (s === 'opening') st.textContent = T('Starting…');
@@ -923,7 +924,9 @@
     if (!md || !md.getUserMedia) { toast('⚠️', 'This browser cannot use the microphone', '', '#DC2626'); return; }
     var c = ctx(); if (!c) return;
     if (S.me && channel && channel.indexOf('emergency') !== 0) { S.me.last = channel; emit('kt:walkie-last', { key: channel }); }
-    var tk = S.talk = { channel: channel, id: null, seq: 0, pend: [], buf: new Float32Array(PIECE), fill: 0, ups: [], released: false, t0: Date.now(), ui: ui, sent: false, duck: 0 };
+    var tk = S.talk = { channel: channel, id: null, seq: 0, all: [], buf: new Float32Array(PIECE), fill: 0, released: false, t0: Date.now(), ui: ui, duck: 0,
+      ref: newRef(), lref: newRef(), fails: 0, out: 'recording', label: chanLabel(channel) };
+    if (ui) { ui._outTk = null; try { var ob = ui.btnEl && ui.btnEl(); if (ob) ob.removeAttribute('data-wt-out'); var oe = ui.stEl && ui.stEl(); if (oe) oe.classList.remove('wt-out-fail'); } catch (e) {} }
     var pressAt = S.pressAt || performance.now(); S.pressAt = 0;
     ui && ui.state('opening');
     var gotMic = function (stream) {
@@ -947,7 +950,8 @@
       clearTimeout(tk.micT); clearTimeout(tk.goT);
       if (tk.failed || tk.forced) return;
       tk.failed = true; teardown(tk); if (S.talk === tk) S.talk = null; ui && ui.state('idle');
-      if (tk.id) api().post('/walkie/talk/' + tk.id + '/end', { chunks: 0 }, { quiet: true }).catch(function () {});
+      if (tk.id) api().post('/walkie/talk/' + tk.id + '/end', { chunks: 0, discard: true }, { quiet: true }).catch(function () {});
+      else if (tk.wantStart) tk.discardOnStart = true;
       toast('🎙', 'Microphone blocked', 'Allow the microphone for KiddieTrac to talk.', '#DC2626');
     };
     if (liveStream(S.warm)) gotMic(S.warm);   // warm: recording starts now, no wait at all
@@ -956,28 +960,9 @@
       tk.micT = setTimeout(function () { if (!tk.stream && !tk.failed) { noMic(); } }, 6000);   // a permission bridge that never answers
     }
     /* The start goes with the first 0.2 s piece (one round trip, and the piece is there when the doorbells ring); when
-       the microphone is not running yet it goes on its own after START_WAIT_MS, and the pieces follow. */
-    tk.go = function (first) {
-      if (tk.sent || tk.failed || tk.forced) return;
-      tk.sent = true; clearTimeout(tk.goT);
-      var body = { channel: channel }; if (first) body.first = first;
-      api().post('/walkie/talk', body, { quiet: true }).then(started, refused);
-    };
-    tk.goT = setTimeout(function () { tk.go(null); }, START_WAIT_MS);
-    function started(r) {
-      tk.id = r.id;
-      if (tk.discardOnStart) { api().post('/walkie/talk/' + tk.id + '/end', { chunks: 0, discard: true }, { quiet: true }).catch(function () {}); return; }
-      if (tk.failed || tk.forced) { api().post('/walkie/talk/' + tk.id + '/end', { chunks: 0 }, { quiet: true }).catch(function () {}); return; }   // no microphone / let go of
-      tk.ack = r;
-      if (tk.liveUi && !tk.released) ui && ui.state('live', r);   // now with how many are hearing
-      tk.pend.splice(0).forEach(function (p) { send(tk, p); });
-      if (tk.released) talkEnd();
-    }
-    function refused(e) {
-      tk.failed = true; teardown(tk); if (S.talk === tk) S.talk = null; ui && ui.state('idle');
-      if (e && e.status === 409) toast('📻', (e.data && e.data.talking ? e.data.talking + ' is talking' : 'Someone is talking'), 'Try again in a moment.', '#B45309');
-      else toast('⚠️', 'Could not start talking', errMsg(e), '#DC2626');
-    }
+       the microphone is not running yet it goes on its own after START_WAIT_MS, and the pieces follow (pump). */
+    tk.go = function () { if (tk.wantStart || tk.failed || tk.forced) return; tk.wantStart = true; clearTimeout(tk.goT); pump(tk); };
+    tk.goT = setTimeout(function () { tk.go(); }, START_WAIT_MS);
     // The server's safety stop (Walkie::MAX_SECS, 15 minutes since 2026-11-29 - it was 60 s).
     tk.cap = setTimeout(function () { if (S.talk === tk) { S.endWhy = 'cap'; talkEnd(); } }, ((S.me && S.me.max_secs) || 900) * 1000);
   }
@@ -1052,14 +1037,268 @@
     level(tk, n);
     for (var i = 0; i < n; i++) out[i] = mulaw(tk.buf[i]);
     tk.fill = 0;
-    var p = { seq: tk.seq++, data: b64(out) };
-    if (p.seq === 0 && !tk.sent) { tk.go(p.data); return; }   // the first piece rides with the start
-    if (tk.id) send(tk, p); else tk.pend.push(p);
+    var p = { seq: tk.seq++, data: b64(out), ok: false };
+    tk.all.push(p);
+    if (p.seq === 0 && !tk.wantStart) { tk.go(); return; }   // the first piece rides with the start
+    pump(tk);
   }
-  function send(tk, p) {
-    var pr = api().post('/walkie/talk/' + tk.id + '/chunk', p, { quiet: true }).then(function (r) { if (r && r.stop && S.talk === tk) { S.endWhy = 'server-stop'; talkEnd(); } }, function () {});
-    tk.ups.push(pr);
+  /* ==== SENT AND RECEIVED (2026-12-04, Anthony: "add an indicator the walkie-talkie to show that the message was sent or
+     waiting to be sent or error - etc - full sweep", then "sent and received").
+     WHERE TALKS WERE LOST BEFORE (found in this sweep): every failed piece upload was swallowed (`function () {}`) and
+     the talk was finished without it (holes, no sign); a start that failed (no connection, server busy) threw the talk
+     away with "Could not start talking"; letting go before the start answered gave up after 8 s (forceEnd) and the
+     talk was gone; a failed end left "Sent" unknown; a connection gone for longer than the server's 20 s sweep left a
+     broken half-talk delivered; a sign-in that ran out mid-send lost it with the page.
+     NOW every talk lives in an OUTBOX until the server has all of it: each piece is kept and retried (0.5 s .. 30 s
+     apart; at once when the browser says it is back online), the start carries the page's own id (`ref`) so asking
+     twice never makes two talks, a talk the server closed early is sent again whole (`replaces` drops the broken
+     half), and a talk not yet sent is kept on this device (IndexedDB, this person and agency only) so a reload or
+     signing in again sends it. What the speaker sees, on the talk button's status line and the button's ring:
+       Sending… (with % on a long talk) · ⏳ Waiting to send (no connection / server busy / someone is talking - it sends
+       by itself; Cancel) · ✓ Sent · ✓✓ Received by N of M · heard by H (who: tap) · ⚠️ Not sent: <reason> (Retry/Discard).
+     Received = it reached the person's device (an open tab's doorbell, the Android app, the inbox hand-over, or it
+     played) - walkie_recipients.received_at; GET walkie/tx/{id}/receipts is for the speaker only. */
+  var BACK = [500, 1000, 2000, 4000, 8000, 15000, 30000], GIVE_UP_MS = 5 * 60000, OUTBOX = [], RESUME_MS = 10 * 60000;
+  function newRef() { try { if (w.crypto && w.crypto.randomUUID) return w.crypto.randomUUID(); } catch (e) {} return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12); }
+  function chanLabel(k) { try { var v = S.lastAll && S.lastAll[k]; return v ? v.label : ''; } catch (e) { return ''; } }
+  function isDm(k) { return /^dm:/.test(k || ''); }
+  function retryable(e) { var s = e && e.status; return !s || s === 408 || s === 409 || s === 425 || s === 429 || s >= 500; }
+  function waitWhy(e) {
+    if (navigator.onLine === false) return 'No connection';
+    if (e && e.status === 409) return e.data && e.data.talking ? e.data.talking + ' is talking' : 'Someone is talking';
+    return 'The server is busy';
   }
+  function pump(tk) {
+    if (tk.cancelled || tk.out === 'sent' || tk.out === 'failed' || tk.pumpT || tk.forced || tk.failed) return;
+    if (!tk.id) { if (tk.wantStart && !tk.starting) startReq(tk); return; }
+    var fly = 0, i;
+    for (i = 0; i < tk.all.length; i++) if (tk.all[i].fly) fly++;
+    for (i = 0; i < tk.all.length && fly < 4; i++) { var p = tk.all[i]; if (!p.ok && !p.fly) { fly++; chunkReq(tk, p); } }
+    if (tk.released && !tk.ending && !fly && tk.all.every(function (x) { return x.ok; })) endReq(tk);
+    else if (tk.released && tk.out === 'sending') paintOut(tk);
+  }
+  function again(tk) {   // try again after a pause that grows; at once when the connection comes back
+    if (tk.pumpT) return;
+    var ms = BACK[Math.min(tk.fails, BACK.length - 1)]; tk.fails++;
+    tk.pumpT = setTimeout(function () { tk.pumpT = 0; pump(tk); }, ms);
+  }
+  w.addEventListener('online', function () { OUTBOX.concat(S.talk ? [S.talk] : []).forEach(function (tk) { if (tk.pumpT) { clearTimeout(tk.pumpT); tk.pumpT = 0; tk.fails = 0; pump(tk); } }); });
+  function waiting(tk, e) {
+    if (!tk.waitSince) tk.waitSince = Date.now();
+    if (tk.released && Date.now() - tk.waitSince > GIVE_UP_MS) return failOut(tk, navigator.onLine === false ? 'No connection for 5 minutes' : 'The server did not take it for 5 minutes');
+    var why = waitWhy(e);
+    if ((tk.fails >= 1 || navigator.onLine === false || (e && e.status === 409)) && (tk.out !== 'waiting' || tk.outWhy !== why)) {
+      setOut(tk, 'waiting', why);
+      if (!tk.released && !tk.toldWait) { tk.toldWait = true; toast('⏳', 'Keep talking - it will send when it can', T(why) + '.', '#B45309'); }
+      if (tk.released) idbPut(tk);
+    }
+    again(tk);
+  }
+  function settled(tk) { tk.fails = 0; tk.waitSince = 0; if (tk.out === 'waiting') setOut(tk, tk.released ? 'sending' : 'recording'); }
+  function startReq(tk) {
+    tk.starting = true;
+    var body = { channel: tk.channel, ref: tk.ref }, p0 = tk.all[0];
+    if (p0 && p0.seq === 0 && !p0.ok) body.first = p0.data;
+    if (tk.replaces) body.replaces = tk.replaces;
+    api().post('/walkie/talk', body, { quiet: true }).then(function (r) {
+      tk.starting = false;
+      if (tk.cancelled || tk.discardOnStart || tk.forced || tk.failed) { api().post('/walkie/talk/' + r.id + '/end', { chunks: 0, discard: true }, { quiet: true }).catch(function () {}); return; }
+      tk.id = r.id; tk.ack = r; tk.replaces = 0;
+      if (body.first && r.first !== false) p0.ok = true;
+      settled(tk);
+      if (tk.liveUi && !tk.released) tk.ui && tk.ui.state('live', r);   // now with how many are hearing
+      pump(tk);
+    }, function (e) {
+      tk.starting = false;
+      if (tk.cancelled) return;
+      if (e && e.status === 409 && !tk.released && !tk.resumed) return refuse(tk, e);   // live radio: someone else has the channel right now
+      if (e && e.status === 401) return failOut(tk, 'You were signed out. Sign in again and it will send.');
+      if (retryable(e)) return waiting(tk, e);
+      if (!tk.released) return refuse(tk, e);
+      failOut(tk, errMsg(e));
+    });
+  }
+  function refuse(tk, e) {
+    tk.failed = true; teardown(tk); if (S.talk === tk) S.talk = null; tk.ui && tk.ui.state('idle');
+    if (e && e.status === 409) toast('📻', (e.data && e.data.talking ? e.data.talking + ' is talking' : 'Someone is talking'), 'Try again in a moment.', '#B45309');
+    else toast('⚠️', 'Could not start talking', errMsg(e), '#DC2626');
+  }
+  function chunkReq(tk, p) {
+    p.fly = true; var id = tk.id;
+    api().post('/walkie/talk/' + id + '/chunk', { seq: p.seq, data: p.data }, { quiet: true }).then(function (r) {
+      p.fly = false; if (id !== tk.id || tk.cancelled) return;
+      if (r && r.ended) return resend(tk);   // the server closed this talk before all of it came: send it again, whole
+      p.ok = true; settled(tk);
+      if (r && r.stop && S.talk === tk) { S.endWhy = 'server-stop'; talkEnd(); }
+      pump(tk);
+    }, function (e) {
+      p.fly = false; if (id !== tk.id || tk.cancelled) return;
+      if (e && e.status === 404) return resend(tk);
+      if (e && e.status === 422) { p.ok = true; return pump(tk); }   // a piece the server cannot read: never hold the talk for it
+      if (e && e.status === 401) return failOut(tk, 'You were signed out. Sign in again and it will send.');
+      waiting(tk, e);
+    });
+  }
+  function resend(tk) {
+    if (tk.cancelled || tk.resending) return;
+    tk.resending = true;
+    tk.replaces = tk.id; tk.id = null; tk.ref = newRef(); tk.ending = false;
+    tk.all.forEach(function (x) { x.ok = false; x.fly = false; });
+    tk.wantStart = true; tk.resending = false;
+    pump(tk);
+  }
+  function endReq(tk) {
+    tk.ending = true; var id = tk.id;
+    api().post('/walkie/talk/' + id + '/end?why=' + (tk.why || 'other'), { chunks: tk.all.length, diag: tk.diag || null }, { quiet: true }).then(function (r) {
+      if (id !== tk.id || tk.cancelled) return;
+      if (r && r.kept === false) return failOut(tk, 'Nothing was recorded');
+      tk.ms = r && r.duration_ms; idbDel(tk);
+      setOut(tk, 'sent'); receipts(tk);
+      if (S.view) S.view.history();
+    }, function (e) {
+      tk.ending = false; if (id !== tk.id || tk.cancelled) return;
+      if (e && e.status === 404) return resend(tk);
+      if (e && e.status === 401) return failOut(tk, 'You were signed out. Sign in again and it will send.');
+      waiting(tk, e);
+    });
+  }
+  function failOut(tk, why) { clearTimeout(tk.pumpT); tk.pumpT = 0; setOut(tk, 'failed', why); idbPut(tk); }
+  function retryOut(tk) { if (!tk || tk.cancelled) return; tk.fails = 0; tk.waitSince = 0; tk.ending = false; if (!tk.id) tk.wantStart = true; setOut(tk, 'sending'); pump(tk); }
+  function cancelOut(tk) {
+    if (!tk || tk.cancelled) return;
+    tk.cancelled = true; clearTimeout(tk.pumpT); tk.pumpT = 0;
+    if (tk.id) api().post('/walkie/talk/' + tk.id + '/end', { chunks: 0, discard: true }, { quiet: true }).catch(function () {});
+    idbDel(tk); setOut(tk, 'cancelled');
+    OUTBOX = OUTBOX.filter(function (x) { return x !== tk; });
+    if (S.view && S.view.outbox) S.view.outbox();
+  }
+  /* Received: the speaker's own receipts, every 1.5 s for 20 s, then every 5 s, until everyone heard it (2 minutes at most). */
+  function receipts(tk) {
+    var t0 = Date.now();
+    (function poll() {
+      if (tk.cancelled || !tk.id || tk.out !== 'sent') return;
+      api().request('/walkie/tx/' + tk.id + '/receipts', { quiet: true }).then(function (rc) {
+        tk.rc = rc; paintOut(tk);
+        var done = !rc.recipients || rc.heard >= rc.recipients, age = Date.now() - t0;
+        if (!done && age < 120000) setTimeout(poll, age < 20000 ? 1500 : 5000);
+      }, function () { if (Date.now() - t0 < 60000) setTimeout(poll, 5000); });
+    })();
+  }
+  function setOut(tk, st, why) {
+    tk.out = st; tk.outWhy = why || '';
+    paintOut(tk);
+    emit('kt:walkie-out', { ref: tk.lref, state: st, why: tk.outWhy, id: tk.id || null });
+    if (S.view && S.view.outbox) S.view.outbox();
+  }
+  function outView(tk) {   // {cls, text, acts}
+    var secs = tk.ms ? ' · ' + (Math.round(tk.ms / 100) / 10) + 's' : '', rc = tk.rc, dm = isDm(tk.channel);
+    if (tk.out === 'sending') {
+      var ok = tk.all.filter(function (p) { return p.ok; }).length, n = tk.all.length;
+      return { cls: 'send', icon: '⏫', text: T('Sending…') + (n >= 5 ? ' ' + Math.round(100 * ok / n) + '%' : '') };
+    }
+    if (tk.out === 'waiting') return { cls: 'wait', icon: '⏳', text: T('Waiting to send') + ' · ' + T(tk.outWhy) + ' · ' + T('it sends by itself'), acts: [['cancel', T('Cancel')]] };
+    if (tk.out === 'failed') return { cls: 'fail', icon: '⚠️', text: T('Not sent') + ': ' + T(tk.outWhy), acts: [['retry', T('Retry')], ['cancel', T('Discard')]] };
+    if (tk.out === 'cancelled') return { cls: 'send', icon: '✕', text: T('Cancelled - not sent') };
+    if (tk.out !== 'sent') return null;
+    if (!rc) return { cls: 'ok', icon: '✓', text: T('Sent') + secs };
+    if (!rc.recipients) return { cls: 'ok', icon: '✓', text: T('Sent') + secs + ' · ' + T('nobody can hear it right now') + (rc.dnd ? ' (' + rc.dnd + ' ' + T('on Do not disturb') + ')' : '') + (rc.off_shift ? ' (' + rc.off_shift + ' ' + T('not on shift') + ')' : '') };
+    if (dm) return { cls: 'ok', icon: rc.received ? '✓✓' : '✓', text: (rc.busy ? T('Busy, can\'t talk') : rc.heard ? T('Heard') : rc.received ? T('Received') : T('Sent') + ' · ' + T('not received yet')) + secs };
+    return { cls: 'ok', icon: rc.received ? '✓✓' : '✓', text: T('Received by {n} of {m}').replace('{n}', rc.received).replace('{m}', rc.recipients) + (rc.heard ? ' · ' + T('heard by {n}').replace('{n}', rc.heard) : '') + secs, acts: [['who', T('Who')]] };
+  }
+  function outHtml(tk) {
+    var v = outView(tk); if (!v) return '';
+    return '<span class="wt-out wt-out-' + v.cls + '">' + v.icon + ' ' + esc(v.text) + '</span>'
+      + (v.acts || []).map(function (a) { return '<button type="button" class="wt-out-b" data-wt-o="' + a[0] + '">' + esc(a[1]) + '</button>'; }).join('');
+  }
+  function outCss() {
+    if (d.getElementById('kt-wt-out-css')) return;
+    var s = d.createElement('style'); s.id = 'kt-wt-out-css';
+    s.textContent = '.wt-out{font-weight:600}.wt-out-ok{color:#15803D}.wt-out-wait{color:#B45309}.wt-out-fail,.wt-out-fail .wt-out{color:#DC2626}.wt-out-send{color:#475569}'
+      + '.wt-out-b{margin-left:8px;border:1px solid currentColor;background:transparent;border-radius:999px;padding:1px 10px;font:600 12px/1.6 inherit;cursor:pointer;color:inherit;vertical-align:baseline}'
+      + '.wt-out-b:focus-visible{outline:2px solid currentColor;outline-offset:2px}'
+      + 'html.kt-dark .wt-out-ok,html[data-theme="dark"] .wt-out-ok{color:#4ADE80}html.kt-dark .wt-out-wait,html[data-theme="dark"] .wt-out-wait{color:#FBBF24}'
+      + 'html.kt-dark .wt-out-fail,html[data-theme="dark"] .wt-out-fail{color:#F87171}html.kt-dark .wt-out-send,html[data-theme="dark"] .wt-out-send{color:#CBD5E1}'
+      + '[data-wt-out="sending"]{outline:3px solid rgba(59,130,246,.6)!important;outline-offset:3px}[data-wt-out="waiting"]{outline:3px solid #F59E0B!important;outline-offset:3px}'
+      + '[data-wt-out="failed"]{outline:3px solid #DC2626!important;outline-offset:3px}[data-wt-out="sent"]{outline:3px solid #16A34A!important;outline-offset:3px}'
+      + '.wt-pend .wt-m2{white-space:normal}.wt-pend{border-left:3px solid #F59E0B}.wt-pend.fail{border-left-color:#DC2626}';
+    d.head.appendChild(s);
+  }
+  /* The status line under the talk button (and the button's ring) for the talk just given there. */
+  function paintOut(tk) {
+    var ui = tk.ui; if (!ui || ui._outTk !== tk) return;
+    outCss();
+    try {
+      var b = ui.btnEl && ui.btnEl();
+      if (b) {
+        if (tk.out === 'sent' || tk.out === 'cancelled') { if (!tk.flashed && tk.out === 'sent') { tk.flashed = true; b.setAttribute('data-wt-out', 'sent'); setTimeout(function () { if (b.getAttribute('data-wt-out') === 'sent') b.removeAttribute('data-wt-out'); }, 3000); } else if (tk.out === 'cancelled') b.removeAttribute('data-wt-out'); }
+        else b.setAttribute('data-wt-out', tk.out);
+      }
+      var el = ui.stEl && ui.stEl(); if (!el) return;
+      el.setAttribute('aria-live', 'polite'); el._wtTk = tk; el.classList.remove('wt-out-fail');
+      if (!el._wtO) { el._wtO = true; el.addEventListener('click', function (e) { var a = e.target.closest('[data-wt-o]'); if (a) { e.preventDefault(); outAct(el._wtTk, a.getAttribute('data-wt-o')); } }); }
+      el.innerHTML = outHtml(tk);
+    } catch (e) {}
+  }
+  function outAct(tk, a) {
+    if (!tk) return;
+    if (a === 'retry') retryOut(tk);
+    else if (a === 'cancel') cancelOut(tk);
+    else if (a === 'who') whoGot(tk.id, tk.label);
+  }
+  /* Who it reached: the speaker's own talk only (GET walkie/tx/{id}/receipts). */
+  function whoGot(id, label) {
+    if (!id) return;
+    api().request('/walkie/tx/' + id + '/receipts', { quiet: true }).then(function (rc) {
+      var box = d.createElement('div'), word = { heard: T('Heard'), busy: T('Busy, can\'t talk'), received: T('Received'), sent: T('Not received yet') }, icon = { heard: '✓✓', busy: '✓✓', received: '✓✓', sent: '✓' };
+      box.innerHTML = '<div class="wt-sub" style="margin:0 0 8px">' + esc(T('Received by {n} of {m}').replace('{n}', rc.received).replace('{m}', rc.recipients)) + (rc.heard ? ' · ' + esc(T('heard by {n}').replace('{n}', rc.heard)) : '')
+        + (rc.dnd ? ' · ' + rc.dnd + ' ' + esc(T('on Do not disturb')) : '') + (rc.off_shift ? ' · ' + rc.off_shift + ' ' + esc(T('not on shift')) : '') + '</div>'
+        + (rc.people || []).map(function (p) { return '<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid rgba(148,163,184,.25)"><span data-no-i18n>' + esc(p.name) + '</span><span class="wt-out wt-out-' + (p.state === 'sent' ? 'send' : 'ok') + '">' + icon[p.state] + ' ' + esc(word[p.state]) + '</span></div>'; }).join('');
+      outCss();
+      modal({ title: T('Who it reached') + (label ? ' · ' + label : ''), body: box, actions: [{ label: T('Close') }] });
+    }, function (e) { toast('⚠️', 'Could not load who it reached', errMsg(e), '#DC2626'); });
+  }
+
+  /* KEPT ON THIS DEVICE UNTIL SENT (IndexedDB 'kt-walkie-out', this person + agency): a reload, the app being closed or
+     signing in again does not lose a talk that had not gone yet. Under 10 minutes old it sends by itself on the next
+     load; older ones wait in Recent talks with Send / Discard. Deleted once sent or discarded; anything a day old goes. */
+  var IDBP = null;
+  function idb() {
+    if (IDBP) return IDBP;
+    IDBP = new Promise(function (res, rej) {
+      try { var r = w.indexedDB.open('kt-walkie-out', 1); r.onupgradeneeded = function () { r.result.createObjectStore('out', { keyPath: 'lref' }); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }
+      catch (e) { rej(e); }
+    });
+    IDBP.catch(function () { IDBP = null; });
+    return IDBP;
+  }
+  function myAid() { try { return String(sessionStorage.getItem('kt_active_agency_id') || localStorage.getItem('kt_active_agency_id') || ''); } catch (e) { return ''; } }
+  function myUid() { return S.me && S.me.me ? String(S.me.me.id) : ''; }
+  function idbPut(tk) {
+    if (tk.cancelled || !tk.all.length || !myUid()) return;
+    var rec = { lref: tk.lref, uid: myUid(), aid: myAid(), channel: tk.channel, label: tk.label || '', t0: tk.t0, pieces: tk.all.map(function (p) { return p.data; }), replaces: tk.id || tk.replaces || 0, diag: tk.diag || null, why: tk.why || '' };
+    idb().then(function (db) { db.transaction('out', 'readwrite').objectStore('out').put(rec); }).catch(function () {});
+  }
+  function idbDel(tk) { idb().then(function (db) { db.transaction('out', 'readwrite').objectStore('out').delete(tk.lref); }).catch(function () {}); }
+  function idbResume() {
+    if (!w.indexedDB || S.resumed) return; S.resumed = true;
+    idb().then(function (db) {
+      var q = db.transaction('out', 'readonly').objectStore('out').getAll();
+      q.onsuccess = function () {
+        (q.result || []).forEach(function (o) {
+          var age = Date.now() - (o.t0 || 0);
+          if (age > 86400000) { db.transaction('out', 'readwrite').objectStore('out').delete(o.lref); return; }
+          if (o.uid !== myUid() || o.aid !== myAid() || OUTBOX.some(function (x) { return x.lref === o.lref; })) return;
+          var tk = { channel: o.channel, label: o.label, id: null, all: (o.pieces || []).map(function (p, i) { return { seq: i, data: p, ok: false }; }), released: true, resumed: true,
+            t0: o.t0, ref: newRef(), lref: o.lref, replaces: o.replaces || 0, fails: 0, diag: o.diag, why: (o.why || 'other') + '&resumed=1', out: 'sending', ui: null, wantStart: true };
+          tk.seq = tk.all.length;
+          OUTBOX.unshift(tk);
+          if (age < RESUME_MS) { setOut(tk, 'sending'); pump(tk); } else setOut(tk, 'failed', 'Not sent earlier');
+        });
+      };
+    }).catch(function () {});
+  }
+  w.addEventListener('pagehide', function () { OUTBOX.forEach(function (tk) { if (tk.out === 'sending' || tk.out === 'waiting') idbPut(tk); }); });
+
   function teardown(tk) {
     tk.stopped = true;
     if (S.eng && S.eng.tk === tk) S.eng.tk = null;   // the engine keeps running (warm) for the next press
@@ -1068,11 +1307,12 @@
     keepWarm();
     clearTimeout(tk.cap); clearTimeout(tk.micT); clearTimeout(tk.relT); clearTimeout(tk.goT);
   }
-  /* Let go of a talk that cannot finish normally (no server answer after the release): the button is free again. */
+  /* Let go of a talk whose microphone never answered after the release: the button is free again. */
   function forceEnd(tk) {
     if (!tk || tk.forced) return;
     tk.forced = true; teardown(tk); if (S.talk === tk) S.talk = null;
-    if (tk.id) api().post('/walkie/talk/' + tk.id + '/end?why=forced-' + (tk.why || 'other'), { chunks: tk.seq }, { quiet: true }).catch(function () {});
+    if (tk.id) api().post('/walkie/talk/' + tk.id + '/end', { chunks: 0, discard: true }, { quiet: true }).catch(function () {});
+    else if (tk.wantStart) tk.discardOnStart = true;
     tk.ui && tk.ui.state('idle');
   }
   function talkEnd() {
@@ -1083,16 +1323,16 @@
     if (micDead) {
       tk.forced = true; teardown(tk); if (S.talk === tk) S.talk = null; tk.ui && tk.ui.state('idle');
       if (tk.id) api().post('/walkie/talk/' + tk.id + '/end', { chunks: 0, discard: true }, { quiet: true }).catch(function () {});
-      else if (tk.sent) tk.discardOnStart = true;
+      else if (tk.wantStart) tk.discardOnStart = true;
       micFail(tk.ui);
       return;
     }
-    if (!tk.sent && !(tk.stream && (tk.fill > 0 || tk.seq > 0))) {   // let go before anything was recorded: no talk at all
+    if (!tk.wantStart && !(tk.stream && (tk.fill > 0 || tk.seq > 0))) {   // let go before anything was recorded: no talk at all
       tk.forced = true; teardown(tk); if (S.talk === tk) S.talk = null; tk.ui && tk.ui.state('idle'); return;
     }
-    if (!tk.id || !tk.stream) {   // finishes when the start / mic answers - but never waits forever
+    if (!tk.stream) {   // the microphone has not answered yet: finish when it does (gotMic), but never wait forever
       if (tk.failed) S.talk = null;
-      else { if (tk.stream && tk.fill > 0) piece(tk); clearTimeout(tk.relT); tk.relT = setTimeout(function () { forceEnd(tk); }, 8000); }
+      else { clearTimeout(tk.relT); tk.relT = setTimeout(function () { forceEnd(tk); }, 8000); }
       return;
     }
     if (tk.fill > 0) piece(tk);
@@ -1100,18 +1340,22 @@
     cue('release');   // roger: the mic is already off
     S.talk = null;
     var ui = tk.ui;
-    ui && ui.state('idle');   // the button lets go at once; "Sent · 2.1s" follows when the server has it all
-    var dg = micDiag(tk);
+    ui && ui.state('idle');   // the button lets go at once; the status line follows the talk from here
+    tk.diag = micDiag(tk);
     // Real sound at first, then the microphone went (almost) entirely to digital zero: another app took it. Not sent.
-    if (dg.zero_pct >= 90 && (tk.rawN || 0) > RATE) {
-      Promise.all(tk.ups).then(function () { return api().post('/walkie/talk/' + tk.id + '/end', { chunks: tk.seq, discard: true, diag: dg }, { quiet: true }); }).catch(function () {});
+    if (tk.diag.zero_pct >= 90 && (tk.rawN || 0) > RATE) {
+      tk.cancelled = true; clearTimeout(tk.pumpT);
+      if (tk.id) api().post('/walkie/talk/' + tk.id + '/end', { chunks: 0, discard: true, diag: tk.diag }, { quiet: true }).catch(function () {});
+      else tk.discardOnStart = true;
       micFail(ui); return;
     }
-    Promise.all(tk.ups).then(function () { return api().post('/walkie/talk/' + tk.id + '/end?why=' + tk.why, { chunks: tk.seq, diag: dg }, { quiet: true }); }).then(function (r) {
-      ui && ui.state('idle', r); if (S.view) S.view.history();
-    }, function () { ui && ui.state('idle'); });
+    if (ui) ui._outTk = tk;
+    tk.wantStart = true;
+    OUTBOX.unshift(tk); if (OUTBOX.length > 20) OUTBOX.length = 20;
+    setOut(tk, tk.out === 'waiting' ? 'waiting' : 'sending', tk.outWhy);
+    setTimeout(function () { if (!tk.cancelled && tk.out !== 'sent') idbPut(tk); }, 800);
+    pump(tk);
   }
-
   /* The talk's microphone, for the record (walkie_transmissions.mic_diag): what was really applied, how long it gave
      nothing at the start, how much raw near-zero, its level, a short hash of its name, the app build. */
   function micDiag(tk) {
@@ -1133,12 +1377,21 @@
     toast('🎙', 'Not sent: your microphone didn\'t pick anything up', 'Another app may be using it - close it and try again.', '#DC2626');
   }
 
+  /* A talk of mine in Recent talks: how far it got (2026-12-04). */
+  function rcvLabel(it) {
+    var m = it.sent || 0, r = it.received || 0, h = it.heard || 0;
+    if (!m) return '✓ ' + T('Sent') + ' · ' + T('nobody could hear it');
+    if (/^dm:/.test(it.channel || '')) return it.busy ? '✓✓ ' + T('Busy, can\'t talk') : h ? '✓✓ ' + T('Heard') : r ? '✓✓ ' + T('Received') : '✓ ' + T('Sent');
+    return (r ? '✓✓ ' : '✓ ') + T('Received') + ' ' + r + '/' + m + (h ? ' · ' + T('heard') + ' ' + h : '') + (it.busy ? ' · ' + it.busy + ' ' + T('busy') : '');
+  }
+
   /* ---- boot ---- */
   function load() {
     return api().get('/walkie/me').then(function (r) {
       emit('kt:walkie-me', r || null);
       if (!r || !r.enabled) { S.me = r && r.me ? r : null; S.bell = null; return r; }
       S.me = r; S.bell = r.bell; S.bellKey = null;
+      setTimeout(idbResume, 1500);   // talks kept on this device from before (sent/received, 2026-12-04)
       var n = native();
       if (n && n.status) {
         n.status().then(function (st) {
@@ -1366,7 +1619,7 @@
       return;
     }
     var q = (location.hash.split('?')[1] || '').split('&').reduce(function (a, kv) { var p = kv.split('='); if (p[0]) a[p[0]] = decodeURIComponent(p[1] || ''); return a; }, {});
-    var all = {}; r.channels.forEach(function (c) { all[c.key] = { key: c.key, label: c.label, icon: c.icon, can_talk: c.can_talk, emergency: c.emergency, talking: c.talking,
+    var all = S.lastAll = {}; r.channels.forEach(function (c) { all[c.key] = { key: c.key, label: c.label, icon: c.icon, can_talk: c.can_talk, emergency: c.emergency, talking: c.talking,
       custom: c.kind === 'custom', id: c.id, members: c.members, member_names: c.member_names, can_manage: !!c.can_manage }; });
     S.redraw = function (sel) { if (sel) S.sel = sel; load().then(function (r2) { if (d.body.contains(body)) draw(main, body, r2); }, function () {}); };
     r.people.forEach(function (p) { all[p.key] = { key: p.key, label: p.name, person: p, can_talk: true, talking: p.talking }; });
@@ -1437,6 +1690,7 @@
       var nb1 = body.querySelector('[data-wt-nudge]'); if (nb1) nb1.hidden = !c || !c.can_talk || !!c.emergency;
       btn.classList.toggle('busy', !!(c && c.talking)); btn.classList.toggle('em', !!(c && c.emergency));
       state.textContent = c && !c.can_talk ? T('Listen only') : (c && c.talking ? c.talking + ' ' + T('is talking') : '');
+      if (ui && ui._outTk && ui._outTk.channel === k && !(c && c.talking) && !btn.classList.contains('on')) paintOut(ui._outTk);   // a refresh keeps the last talk's sent/received line
       var chc = body.querySelector('[data-scope="channel"]'); if (chc) chc.title = c ? c.label : '';
       var cm = body.querySelector('[data-wt-chmore]'); if (cm) cm.hidden = !(c && c.custom);
       if (HSCOPE === 'channel') history();
@@ -1458,7 +1712,7 @@
       }
       if (KT.openActionMenu) KT.openActionMenu(cmb, acts);
     });
-    var ui = { state: function (s, x) {
+    var ui = { stEl: function () { return state; }, btnEl: function () { return btn; }, state: function (s, x) {
       clearInterval(ui._iv);
       btn.classList.toggle('on', s === 'live' || s === 'opening');
       if (s === 'opening') state.textContent = T('Starting…');
@@ -1466,6 +1720,9 @@
       else { clearInterval(ui._iv); state.textContent = x && x.duration_ms ? T('Sent') + ' · ' + (Math.round(x.duration_ms / 100) / 10) + 's' : ''; }
     } };
     var ptt = bindPtt(btn, function () { return S.sel; }, ui);
+    /* The screen is redrawn by live refreshes: the newest talk given from here keeps its sent/received line on the new one. */
+    (function () { var last = OUTBOX.filter(function (x) { return x.ui && x.ui.stEl === undefined ? false : true; })[0] || OUTBOX[0];
+      if (last && last.channel === S.sel && last.out !== 'cancelled' && (last.out !== 'sent' || Date.now() - last.t0 < 180000)) { last.ui = ui; ui._outTk = last; paintOut(last); } })();
     var nbtn = body.querySelector('[data-wt-nudge]');
     if (nbtn) nbtn.addEventListener('click', function () { sendNudge(S.sel, nbtn); });
     function down(e) { if (btn.disabled || !S.sel || S.talk) return; if (e) e.preventDefault(); talkStart(S.sel, ui); }
@@ -1528,7 +1785,7 @@
           if (dd !== day) { day = dd; out += '<div class="wt-day">' + esc(dayLabel(dd, h.today)) + '</div>'; }
           var fresh1 = !it.mine && !it.played, a = ago(it.ago_s);
           var meta = [a, hm(it.at), it.seconds + 's'];
-          if (it.mine) meta.push(T('Heard') + ' ' + it.heard + '/' + it.sent + (it.busy ? ' · ' + it.busy + ' ' + T('busy') : ''));
+          if (it.mine) meta.push(rcvLabel(it));
           else if (it.my_status && it.my_status !== 'heard' && it.my_status !== 'sent') meta.push({ busy: T('Busy'), dnd: T('Do not disturb'), off_shift: T('Not on shift') }[it.my_status] || '');
           out += '<div class="wt-msg' + (fresh1 ? ' new' : '') + (it.emergency ? ' em' : '') + '" data-id="' + it.id + '">'
             + '<span class="wt-av">' + avatar({ name: it.from_name, photo_url: it.from_photo, sex: it.from_sex, id: it.from_id }) + '</span>'
@@ -1554,7 +1811,7 @@
         if (!it.mine && !it.played) acts.push(mk('✓ ' + T('Mark as heard'), function () {
           api().post('/walkie/tx/' + it.id + '/heard', { busy: false }, { quiet: true }).then(function () { it.played = true; row.classList.remove('new'); var n = row.querySelector('.wt-new'); if (n) n.remove(); });
         }));
-        if (it.mine) acts.push(mk('👂 ' + T('Heard by') + ' ' + it.heard + ' / ' + it.sent + (it.busy ? ' · ' + it.busy + ' ' + T('busy') : ''), function () {}));
+        if (it.mine) acts.push(mk('✓✓ ' + T('Who it reached') + ' · ' + rcvLabel(it), function () { whoGot(it.id, it.to_label); }));
         if (KT.openActionMenu) KT.openActionMenu(e.target.closest('[data-more]'), acts);
       }
     });
@@ -1598,7 +1855,20 @@
       m.row.classList.remove('playing'); var b = m.row.querySelector('[data-play]'); if (b) b.textContent = '▶';
       var bar = m.row.querySelector('.wt-prog i'); if (bar) bar.style.width = '0';
     }
-    S.view = { history: history };
+    /* Talks not sent yet (sending / waiting / not sent), above the list, each with its status and Retry / Cancel. */
+    var pend = d.createElement('div'); pend.setAttribute('data-wt-pend', ''); hist.parentNode.insertBefore(pend, hist);
+    function drawPend() {
+      if (!pend.isConnected) return;
+      var list = OUTBOX.filter(function (x) { return x.out === 'sending' || x.out === 'waiting' || x.out === 'failed'; });
+      outCss();
+      pend.innerHTML = list.map(function (x) {
+        return '<div class="wt-msg wt-pend' + (x.out === 'failed' ? ' fail' : '') + '" data-lref="' + esc(x.lref) + '"><div class="wt-mb"><div class="wt-m1"><b>' + esc(T('You')) + '</b> <span class="wt-to">→</span> <span data-no-i18n>' + esc(x.label || T('Walkie-talkie')) + '</span></div>'
+          + '<div class="wt-m2">' + esc(ago(Math.max(0, Math.round((Date.now() - x.t0) / 1000)))) + ' · ' + (Math.round(x.all.length * 4) / 10) + 's · ' + outHtml(x) + '</div></div></div>';
+      }).join('');
+    }
+    pend.addEventListener('click', function (e) { var a = e.target.closest('[data-wt-o]'); if (!a) return; var row = a.closest('[data-lref]'); var tk = OUTBOX.filter(function (x) { return x.lref === row.getAttribute('data-lref'); })[0]; outAct(tk, a.getAttribute('data-wt-o')); });
+    S.view = { history: history, outbox: drawPend };
+    drawPend();
     select(S.sel);
     history();
     if (q.play) setTimeout(function () { var row = hist.querySelector('.wt-msg[data-id="' + (+q.play) + '"]'); var it = items.filter(function (x) { return x.id === +q.play; })[0]; if (row && it) playRow(row, it); else playClip(+q.play); }, 1200);
@@ -1922,7 +2192,7 @@
     ['agency_admin', 'centre_director', 'educator', 'home_visitor'].forEach(function (role) { KT.Shell.registerScreen(role + ':walkie', render); });
   }
   reg();
-  KT.walkie = { talkStart: talkStart, talkEnd: talkEnd, bindPtt: bindPtt, warm: warm, myCard: myCard, agencyPane: agencyPane, creditsCard: creditsCard,
+  KT.walkie = { outbox: function () { return OUTBOX.slice(); }, retry: retryOut, cancel: cancelOut, whoGot: whoGot, talkStart: talkStart, talkEnd: talkEnd, bindPtt: bindPtt, warm: warm, myCard: myCard, agencyPane: agencyPane, creditsCard: creditsCard,
     me: function () { return S.me; }, load: load, remember: remember, playClip: playClip, refresh: function () { if (S.me && S.bell) inbox(); }, talking: function () { return !!S.talk; },
     live: function () { return S.card ? { from: S.card.t.from, label: S.card.t.label, emergency: !!S.card.t.emergency } : null; }, myLink: MY_LINK, nudge: sendNudge, sound: function (n) { var c = ctx(); return c ? sound(c, n, c.currentTime + 0.02) : 0; }, state: function () { return { me: !!S.me, native: S.nativeOn, leader: isLeader(), unlocked: unlocked(), queue: S.queue.length, warm: liveStream(S.warm), engine: !!S.eng, lat: S.lat }; } };
 })(window, document);

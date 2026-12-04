@@ -355,7 +355,7 @@
       var n = e.key === 'ArrowDown' ? i + 1 : i - 1; if (n < 0) { C.q.focus(); return; } if (rows[n]) rows[n].focus();
     });
     // Hold to talk: pointer (mouse / finger) or Space / Enter held on the button.
-    var ui = { state: function (s, x) {
+    var ui = { stEl: function () { return C.st; }, btnEl: function () { return C.btn; }, state: function (s, x) {
       Q.talking = s === 'live' || s === 'opening';
       C.btn.classList.toggle('on', Q.talking);
       clearInterval(ui._iv);
