@@ -17,19 +17,19 @@
             "type": "new",
             "date": "2026-12-04",
             "icon": "📤",
-            "title": "Export hours to ADP",
-            "body": "Paying staff through ADP? Payroll now has an ADP export tab. Lock a pay period's timesheets, fix anything on the check list (missing employee numbers, unmapped leave codes), and download a paydata file for Workforce Now or RUN. Every file is kept, so you can download the same one again. Directors can see each person's ADP employee number on their HR profile.",
+            "title": "Works with ADP®: export hours",
+            "body": "Paying staff through ADP®? Payroll now has an ADP export tab. Lock a pay period's timesheets, fix anything on the check list (missing employee numbers, unmapped leave codes), and download a pay data file for ADP Workforce Now® or RUN Powered by ADP®. Every file is kept, so you can download the same one again. Directors can see each person's ADP employee number on their HR profile. ADP, ADP Workforce Now and RUN Powered by ADP are registered trademarks of ADP, Inc.",
             "roles": [
                 "agency_admin",
                 "centre_director",
                 "platform_admin"
             ],
-            "title_fr": "Exporter les heures vers ADP",
-            "body_fr": "Vous payez le personnel avec ADP? La paie a maintenant un onglet Exportation ADP. Verrouillez les feuilles de temps d’une période de paie, réglez ce qui figure sur la liste de vérification (numéros d’employé manquants, codes de congé non associés), puis téléchargez un fichier de données de paie pour Workforce Now ou RUN. Chaque fichier est conservé, vous pouvez donc retélécharger le même. Les directeurs voient le numéro d’employé ADP de chaque personne dans son profil RH.",
-            "title_es": "Exportar horas a ADP",
-            "body_es": "¿Paga al personal con ADP? Nómina ahora tiene una pestaña de exportación a ADP. Bloquee las hojas de horas de un periodo de pago, resuelva lo que aparezca en la lista de revisión (números de empleado que faltan, códigos de permiso sin asignar) y descargue un archivo de datos de pago para Workforce Now o RUN. Cada archivo se guarda, así que puede descargar el mismo otra vez. Los directores ven el número de empleado de ADP de cada persona en su perfil de RR. HH.",
-            "title_hi": "घंटे ADP में निर्यात करें",
-            "body_hi": "कर्मचारियों को ADP से भुगतान करते हैं? पेरोल में अब ADP निर्यात टैब है। किसी वेतन अवधि की टाइमशीट लॉक करें, जाँच सूची की चीज़ें ठीक करें (छूटे कर्मचारी नंबर, बिना कोड वाली छुट्टियाँ), और Workforce Now या RUN के लिए पेडेटा फ़ाइल डाउनलोड करें। हर फ़ाइल रखी जाती है, इसलिए वही फ़ाइल फिर से डाउनलोड कर सकते हैं। निदेशक हर व्यक्ति का ADP कर्मचारी नंबर उसकी HR प्रोफ़ाइल में देख सकते हैं।"
+            "title_fr": "Compatible avec ADP® : exportez les heures",
+            "body_fr": "Vous payez le personnel avec ADP®? La paie a maintenant un onglet Exportation ADP. Verrouillez les feuilles de temps d’une période de paie, réglez ce qui figure sur la liste de vérification (numéros d’employé manquants, codes de congé non associés), puis téléchargez un fichier de données de paie pour ADP Workforce Now® ou RUN Powered by ADP®. Chaque fichier est conservé, vous pouvez donc retélécharger le même. Les directeurs voient le numéro d’employé ADP de chaque personne dans son profil RH. ADP, ADP Workforce Now et RUN Powered by ADP sont des marques déposées d’ADP, Inc.",
+            "title_es": "Funciona con ADP®: exporte las horas",
+            "body_es": "¿Paga al personal con ADP®? Nómina ahora tiene una pestaña de exportación a ADP. Bloquee las hojas de horas de un periodo de pago, resuelva lo que aparezca en la lista de revisión (números de empleado que faltan, códigos de permiso sin asignar) y descargue un archivo de datos de nómina para ADP Workforce Now® o RUN Powered by ADP®. Cada archivo se guarda, así que puede descargar el mismo otra vez. Los directores ven el número de empleado de ADP de cada persona en su perfil de RR. HH. ADP, ADP Workforce Now y RUN Powered by ADP son marcas registradas de ADP, Inc.",
+            "title_hi": "ADP® के साथ काम करता है: घंटे निर्यात करें",
+            "body_hi": "कर्मचारियों को ADP® से भुगतान करते हैं? पेरोल में अब ADP निर्यात टैब है। किसी वेतन अवधि की टाइमशीट लॉक करें, जाँच सूची की चीज़ें ठीक करें (छूटे कर्मचारी नंबर, बिना कोड वाली छुट्टियाँ), और ADP Workforce Now® या RUN Powered by ADP® के लिए पे डेटा फ़ाइल डाउनलोड करें। हर फ़ाइल रखी जाती है, इसलिए वही फ़ाइल फिर से डाउनलोड कर सकते हैं। निदेशक हर व्यक्ति का ADP कर्मचारी नंबर उसकी HR प्रोफ़ाइल में देख सकते हैं। ADP, ADP Workforce Now और RUN Powered by ADP, ADP, Inc. के पंजीकृत ट्रेडमार्क हैं।"
         },
         {
             "type": "improved",
