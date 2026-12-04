@@ -1,0 +1,65 @@
+# AI DATA REGISTER - every PHP file that talks to an AI service, and what it sends (kt:ai-privacy-check).
+#
+# 2026-12-04, Anthony: "with the AI being used for kiddietrac how do we keep all this data that is being used private to
+# kiddietrac and not fed back into the AI world - full sweep". Approved guard: a NEW AI call must be listed here with the
+# data it sends, or the daily check fails (a high-priority ticket + platform-admin bell and email).
+#
+# THE RULE
+#  - A file under app/ that names an AI host (api.anthropic.com, telnyx.com/v2/ai, openai, gemini, deepgram, ...) or
+#    sends the anthropic-version header must have ONE line here. Read what actually goes into the request; do not guess.
+#  - AI calls go through Laravel's Http client only (never curl / Guzzle / file_get_contents): the agency off-switch,
+#    test-agency block and name masking live in its global middleware (AiConfig::registerHttp). A bypass sends unmasked.
+#  - No AI host is ever called from the browser (portal JS or the marketing site): keys and data stay on the server.
+#  - A line whose file no longer calls AI is stale and fails too: remove it.
+#
+# FORMAT: path | feature | data sent (comma-separated, from the list below) | provider (Anthropic or Telnyx)
+# Data categories: names, birth date, health/incident, child photos, documents/ID, emails/messages, observations,
+#   call audio, billing, staff records, business contacts, aggregate only, public text, nothing (infrastructure)
+#   - "nothing (infrastructure)": middleware / config / metering that never builds a request of its own.
+#   - "public text": no personal data (help articles, dish names, lesson themes, marketing copy).
+#
+# Both providers are business (API) services: Anthropic does not train on API data without express permission; Telnyx
+# runs the Deepgram model on its own servers, with training governed by its DPA.
+
+# --- Infrastructure (sends nothing of its own) ---
+app/Support/AiConfig.php | Claude connection: agency off-switch, thinking settings, connection test | nothing (infrastructure) | Anthropic
+app/Support/AiFresh.php | Fresh-writing note added to the system prompt (middleware) | nothing (infrastructure) | Anthropic
+app/Support/UsageMeter.php | Token metering of every Claude call (counts only, no text kept) | nothing (infrastructure) | Anthropic
+app/Support/Outbound.php | Staging outbound allow-list (hosts a staging copy may call) | nothing (infrastructure) | Anthropic
+app/Support/AiNameMask.php | Name masking: swaps people's names for placeholders in every Claude request and restores them in the answer (middleware) | nothing (infrastructure) | Anthropic
+
+# --- Children's photos, ID documents ---
+app/Http/Controllers/Api/PhotoTagController.php | Photo tagging: which enrolled children are in a photo (photo + centre's enrolled names) | child photos, names | Anthropic
+app/Http/Controllers/Api/AiController.php | Document scan of ID / enrolment forms (docExtract); weekly recap for a parent (weeklyRecap) | documents/ID, names, birth date, observations | Anthropic
+app/Http/Controllers/Api/ContactController.php | Business-card scan for Contacts (scanCard) | business contacts | Anthropic
+
+# --- Children's records (names, observations, care events) ---
+app/Services/AiObservationService.php | Observation write-up from staff notes (child's full name + age) | names, observations | Anthropic
+app/Services/AiDigestService.php | Child daily digest for families (other children's names scrubbed) | names, observations, health/incident | Anthropic
+app/Services/AnthropicService.php | Daily digest / parent summary / weekly summary stories (scrubbed by StoryPrivacy) | names, observations, health/incident | Anthropic
+app/Http/Controllers/Api/ReportCardController.php | Report card narratives from a child's observations | names, observations | Anthropic
+app/Http/Controllers/Api/AiV2Controller.php | Observation area tagging; chat message translation | observations, emails/messages | Anthropic
+app/Support/AiSummaries.php | AI lines in educator / director / parent emails (educator first name, children's moments, item counts, weather) | names, observations, aggregate only | Anthropic
+app/Http/Controllers/Api/AiAssistController.php | AI writing help: announcements, messages, emails, incident report descriptions (staff's own draft) | names, health/incident, emails/messages | Anthropic
+app/Support/AskKiddieTrac.php | Ask KiddieTrac admin assistant (read-only tool results: attendance, balances, incidents, staff on shift, waitlist) | names, billing, health/incident, staff records | Anthropic
+app/Support/MessageTranslator.php | Translating emails and notices into a family's language | emails/messages, names | Anthropic
+
+# --- Staff, email, sales ---
+app/Http/Controllers/Api/HrPerformanceController.php | HR performance review / goal drafts from the employee's HR records | names, staff records | Anthropic
+app/Support/ThankYouAward.php | Monthly educator thank-you note (first name + activity counts) | names, aggregate only | Anthropic
+app/Http/Controllers/Api/EmailAiController.php | Email reply suggestions / rewrite (the email replied to + the draft) | emails/messages | Anthropic
+app/Support/ProspectExtractor.php | Sales: tidy pasted / imported lead lists into prospect rows | business contacts, emails/messages | Anthropic
+app/Http/Controllers/Api/MarketingAiChatController.php | Website visitor chat (the visitor's own messages) | emails/messages, business contacts | Anthropic
+app/Http/Controllers/Api/ChatbotController.php | In-portal help chatbot (the user's own questions) | emails/messages | Anthropic
+app/Http/Controllers/Api/HelpController.php | Help "Ask AI" (the question + help articles) | emails/messages, public text | Anthropic
+
+# --- No personal data ---
+app/Support/PlaySpark.php | Play Spark activity ideas (age bands and head counts only) | aggregate only | Anthropic
+app/Support/PlaySparkPicture.php | Play Spark drawings (activity text; checks its own AI-drawn picture, never a photo) | public text | Anthropic
+app/Services/AiLessonPlanService.php | Weekly lesson plans (age group, theme, room name) | public text | Anthropic
+app/Support/LessonImages.php | Lesson picture search terms | public text | Anthropic
+app/Http/Controllers/Api/FoodPhotoController.php | Matching menu dishes to food pictures (dish names) | public text | Anthropic
+app/Http/Controllers/Api/MarketingTranslationController.php | Marketing site translation | public text | Anthropic
+
+# --- Phone line ---
+app/Support/CallRecords.php | Phone-line call transcription (Deepgram nova-3 run by Telnyx) | call audio | Telnyx

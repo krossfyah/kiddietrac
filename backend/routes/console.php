@@ -618,6 +618,11 @@ Schedule::command('kt:search-coverage')->dailyAt('05:45')->timezone('America/Tor
    or scheduled job is not tied to a feature or recorded as core, when a job mapped to a feature stops asking
    App\Support\Features, or when an add-on product switches on a key that is no feature. See AddonCoverageCommand. */
 Schedule::command('kt:addon-coverage --quiet-ok')->dailyAt('05:55')->timezone('America/Toronto')->withoutOverlapping(15)->onOneServer();
+/* AI privacy (2026-12-04, Anthony: keep KiddieTrac's data private and out of the AI world): fails - a high-priority
+   ticket + platform-admin bell and email - when code calls an AI service without a line in
+   resources/ai-data-register.txt saying what it sends, goes around the Http middleware (off-switch, name masking),
+   calls AI from the browser, or AiConfig::registerHttp stops calling AiNameMask::register(). See KtAiPrivacyCheck. */
+Schedule::command('kt:ai-privacy-check --quiet-ok')->dailyAt('05:57')->timezone('America/Toronto')->withoutOverlapping(15)->onOneServer();
 /* The global search words learned from use: retire stale ones, mail only when learning stops (SearchKeysCommand). */
 Schedule::command('search-keys:health')->dailyAt('05:50')->timezone('America/Toronto')->withoutOverlapping(15)->onOneServer();
 // Photo permissions (2026-11-06): hide photos of a child whose family said no; fail on code reading photos without the rule.
