@@ -2934,6 +2934,16 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
         Route::get   ('/hr/timesheets/person',              [\App\Http\Controllers\Api\HrTimeController::class, 'person']);
         Route::post  ('/hr/timesheets/approve',             [\App\Http\Controllers\Api\HrTimeController::class, 'approve'])->middleware('throttle:30,1,hrtsapprove');
         Route::post  ('/hr/timesheets/locks/{id}/unlock',   [\App\Http\Controllers\Api\HrTimeController::class, 'unlock'])->whereNumber('id');
+        // ADP export, phase A (2026-12-04, App\Support\HrAdp): ADP numbers, settings, the locked-period paydata file.
+        Route::get   ('/hr/adp/settings',                   [\App\Http\Controllers\Api\HrAdpController::class, 'settings']);
+        Route::put   ('/hr/adp/settings',                   [\App\Http\Controllers\Api\HrAdpController::class, 'saveSettings']);
+        Route::get   ('/hr/adp/people',                     [\App\Http\Controllers\Api\HrAdpController::class, 'people']);
+        Route::get   ('/hr/adp/people/{id}',                [\App\Http\Controllers\Api\HrAdpController::class, 'person'])->whereNumber('id');
+        Route::put   ('/hr/adp/people/{id}',                [\App\Http\Controllers\Api\HrAdpController::class, 'savePerson'])->whereNumber('id');
+        Route::get   ('/hr/adp/preview',                    [\App\Http\Controllers\Api\HrAdpController::class, 'preview'])->middleware('throttle:60,1,hradppreview');
+        Route::get   ('/hr/adp/exports',                    [\App\Http\Controllers\Api\HrAdpController::class, 'index']);
+        Route::post  ('/hr/adp/exports',                    [\App\Http\Controllers\Api\HrAdpController::class, 'create'])->middleware('throttle:10,1,hradpexport');
+        Route::get   ('/hr/adp/exports/{id}/download',      [\App\Http\Controllers\Api\HrAdpController::class, 'download'])->whereNumber('id');
         Route::get   ('/exports/hr-absence',                [\App\Http\Controllers\Api\HrController::class, 'exportAbsence']);
         // KiddieTrac HR Phase 3, item 9 (2026-11-26): claims, the director / admin side (own centres / the agency; nobody decides their own).
         Route::get   ('/hr/claims',                         [\App\Http\Controllers\Api\HrClaimController::class, 'index']);

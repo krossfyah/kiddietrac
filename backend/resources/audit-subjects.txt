@@ -342,6 +342,8 @@ hr/swaps/{id}/decide#id | hr_shift_swaps
 hr/time-off/{id}/clash#id | time_off_requests
 hr/time-off/{id}/note#id | time_off_requests
 hr/timesheets/locks/{id}/unlock#id | hr_timesheet_locks
+hr/adp/people/{id}#id | users
+hr/adp/exports/{id}/download#id | hr_adp_exports.file_name
 immunization/schedule/{id}#id | immunization_schedule
 inspection-forms/{id}#id | hcc_inspection_forms
 inspection-forms/{id}/pdf#id | hcc_inspection_forms

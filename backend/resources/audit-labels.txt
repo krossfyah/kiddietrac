@@ -1413,6 +1413,9 @@ post hr/overtime/{id}/decide | Approved overtime as pay or time in lieu, or decl
 put hr/time/settings | Changed the overtime and timesheet rules
 post hr/timesheets/approve | Approved and locked a centre's timesheet for a period
 post hr/timesheets/locks/{id}/unlock | Unlocked an approved timesheet
+put hr/adp/settings | Changed the ADP export settings
+put hr/adp/people/{id} | Changed a person's ADP employee number
+post hr/adp/exports | Made an ADP paydata file for a pay period
 post hr/open-shifts | Posted open shifts for staff to ask for
 post hr/open-shifts/{id}/cancel | Took an open shift off the board
 post hr/open-shifts/{id}/confirm | Confirmed who takes an open shift (it went on the rota)

@@ -140,6 +140,7 @@
     if (window.KTHrRota && window.KTHrRota.has(S.tab)) return window.KTHrRota.draw(S.tab, b);         // HR Phase 4 batch 8 (screen-hr-rota.js)
     if (window.KTHrLeave && window.KTHrLeave.has(S.tab)) return window.KTHrLeave.draw(S.tab, b);       // HR4B9 closures & checks (screen-hr-leave.js)
     if (window.KTHrTax && window.KTHrTax.has && window.KTHrTax.has(S.tab)) return window.KTHrTax.draw(S.tab, b);   // Payroll P2: pay runs, remittances, opening balances (screen-hr-tax.js)
+    if (window.KTHrAdp && window.KTHrAdp.has(S.tab)) return window.KTHrAdp.draw(S.tab, b);   // ADP export, phase A (screen-hr-adp.js, 2026-12-04)
     if (window.KTHrTalent) return window.KTHrTalent.draw(S.tab, b);
   }
 
@@ -225,7 +226,8 @@
           + '<div class="hr-sub" style="margin-top:6px;">Stored encrypted. Only agency admins can see or change it, and every reveal is recorded in the audit log.</div></div>' : '')
       + '</div>' + (window.KTHrFile ? '<div data-hrfile style="margin-top:10px;"></div>' : '')
       + (window.KTHrTalent ? '<div data-hrtalent style="margin-top:10px;"></div>' : '')
-      + (window.KTHrTax ? '<div data-hrtax style="margin-top:10px;"></div>' : '');   // Payroll P1: tax setup card (screen-hr-tax.js; nothing until payroll is on)
+      + (window.KTHrTax ? '<div data-hrtax style="margin-top:10px;"></div>' : '')
+      + (window.KTHrAdp ? '<div data-hradp style="margin-top:10px;"></div>' : '');   // ADP employee number (screen-hr-adp.js)   // Payroll P1: tax setup card (screen-hr-tax.js; nothing until payroll is on)
     var close = null;
     var M = KT.Shell.Modal;
     M.open({ title: 'HR profile', body: box, large: true, actions: [
@@ -236,7 +238,8 @@
     box.querySelectorAll('[data-go]').forEach(function (g) { g.addEventListener('click', function () { closeModal(); location.hash = '#' + g.getAttribute('data-go'); }); });
     var tl = box.querySelector('[data-hrtalent]'); if (tl && window.KTHrTalent) window.KTHrTalent.profile(tl, id);
     var hf = box.querySelector('[data-hrfile]'); if (hf && window.KTHrFile) window.KTHrFile.profile(hf, id, p);   // documents, pay + role history, leaving
-    var hx = box.querySelector('[data-hrtax]'); if (hx && window.KTHrTax) window.KTHrTax.profile(hx, id);   // Payroll P1: tax setup + TD1s
+    var hx = box.querySelector('[data-hrtax]'); if (hx && window.KTHrTax) window.KTHrTax.profile(hx, id);
+    var ha = box.querySelector('[data-hradp]'); if (ha && window.KTHrAdp) window.KTHrAdp.profile(ha, id);   // ADP File # (directors see, admins edit)   // Payroll P1: tax setup + TD1s
     var ub = box.querySelector('[data-user]'); if (ub) ub.addEventListener('click', function () { closeModal(); try { KT.openUserRecord(id); } catch (e) {} });
     var lb = box.querySelector('[data-led]');
     if (lb) lb.addEventListener('click', function () {
