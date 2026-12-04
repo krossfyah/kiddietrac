@@ -731,6 +731,8 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::get('/schemas', [\App\Http\Controllers\Api\HccFormController::class, 'schemas']);
             Route::get('/schema/{key}', [\App\Http\Controllers\Api\HccFormController::class, 'schema']);
             Route::get('/centres', [\App\Http\Controllers\Api\HccFormController::class, 'centres']);
+            // Alberta day homes: each home's monitoring cycle - visits, safety inspections, yearly assessment (2026-12-04).
+            Route::get('/ab-cycle', [\App\Http\Controllers\Api\HccFormController::class, 'abCycle']);
             Route::get('/', [\App\Http\Controllers\Api\HccFormController::class, 'index']);
             Route::post('/', [\App\Http\Controllers\Api\HccFormController::class, 'store']);
             Route::patch('/{id}', [\App\Http\Controllers\Api\HccFormController::class, 'update'])->where('id','[0-9]+');
@@ -4582,6 +4584,7 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'role:educator,home_visitor,cen
     Route::post('walkie/talk/{id}/end',      [App\Http\Controllers\Api\WalkieController::class, 'end'])->whereNumber('id');
     Route::get ('walkie/inbox',              [App\Http\Controllers\Api\WalkieController::class, 'inbox'])->middleware('throttle:240,1,walkieinbox');
     Route::post('walkie/tx/{id}/heard',      [App\Http\Controllers\Api\WalkieController::class, 'heard'])->whereNumber('id');
+    Route::get ('walkie/tx/{id}/receipts',   [App\Http\Controllers\Api\WalkieController::class, 'receipts'])->whereNumber('id')->middleware('throttle:240,1,walkiercpt');   // sent/received (2026-12-04)
     Route::get ('walkie/history',            [App\Http\Controllers\Api\WalkieController::class, 'history']);
     Route::get ('walkie/tx/{id}/audio',      [App\Http\Controllers\Api\WalkieController::class, 'audio'])->whereNumber('id')->middleware('throttle:60,1,walkieaudio');
     Route::put ('walkie/prefs',              [App\Http\Controllers\Api\WalkieController::class, 'prefs']);

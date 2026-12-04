@@ -56,6 +56,73 @@
     return Api.get('/inspection-forms/schema/' + key).then(function (d) { schemaCache[key] = d.schema; return d.schema; });
   }
 
+  /* ALBERTA DAY HOMES (2026-12-04): the agency's own monitoring checklists sit beside the Ontario forms, and each
+     home's monitoring cycle - six visits a year, two safety inspections, a yearly assessment, the screening on file -
+     shows above the forms with what is due. */
+  var FORM_META = {
+    monthly_monitoring: { icon: '📋', c: '#0FA3B1', sub: 'Monthly monitoring & inspection of a provider', short: 'Monthly' },
+    quarterly_checklist: { icon: '✅', c: '#7C3AED', sub: 'Quarterly Ministry checklist (O. Reg. 137/15)', short: 'Quarterly' },
+    ab_home_visit: { icon: '🏡', c: '#1F6080', short: 'Home visit' },
+    ab_safety_inspection: { icon: '🧯', c: '#B45309', short: 'Safety inspection' },
+    ab_initial_screening: { icon: '🪪', c: '#7C3AED', short: 'Initial screening' },
+    ab_annual_assessment: { icon: '🎯', c: '#047857', short: 'Yearly assessment' },
+    ab_contact: { icon: '📞', c: '#0891A6', short: 'Contact' },
+  };
+  function shortOf(r) { var m = FORM_META[r.form_type]; return r.form_short || (m && m.short) || 'Form'; }
+  function tintOf(type) { return (FORM_META[type] && FORM_META[type].c) || '#1F6080'; }
+
+  var STATE = {
+    overdue: ['Overdue', '#BE4038', '#FDECEA'], due_soon: ['Due soon', '#92600A', '#FEF3C7'], ok: ['Up to date', '#047857', '#D1FAE5'],
+    missing: ['Not on file', '#92600A', '#FEF3C7'], log: ['', '#475569', '#F1F5F9'],
+  };
+  function cyclePanel(d) {
+    var homes = (d && d.homes) || [];
+    var box = el('div', { 'data-ab-cycle': '1', style: 'background:#fff;border:1px solid #E7EDF3;border-radius:14px;padding:14px 16px;margin:0 0 18px;' });
+    box.appendChild(el('div', { style: 'font-size:15px;font-weight:800;color:#0f172a;' }, ['Day home monitoring cycle']));
+    box.appendChild(el('div', { style: 'font-size:12.5px;color:#64748B;margin:2px 0 10px;' }, [d.note || '']));
+    if (!homes.length) {
+      box.appendChild(el('div', { style: 'padding:14px;text-align:center;color:#64748B;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:10px;font-size:13px;' },
+        ['No day homes to show. A home visitor sees the homes they are assigned to.']));
+      return box;
+    }
+    var cols = ['ab_home_visit', 'ab_safety_inspection', 'ab_annual_assessment', 'ab_initial_screening', 'ab_contact'];
+    var first = homes[0].items || {};
+    var t = el('table', { class: 'kt-table', 'data-kt-no-kebab': '1', 'data-kt-no-controls': '1', 'data-kt-no-filter': '1', style: 'width:100%;border-collapse:collapse;font-size:12.5px;' });
+    var hr = el('tr', { style: 'background:#F1F5F9;' });
+    hr.appendChild(el('th', { style: 'text-align:left;padding:9px 10px;font-size:11px;color:#64748B;text-transform:uppercase;letter-spacing:.4px;' }, ['Day home']));
+    cols.forEach(function (k) {
+      var it = first[k] || {};
+      hr.appendChild(el('th', { title: it.rule || '', style: 'text-align:left;padding:9px 10px;font-size:11px;color:#64748B;text-transform:uppercase;letter-spacing:.4px;' }, [(FORM_META[k] || {}).short || k]));
+    });
+    t.appendChild(el('thead', {}, [hr]));
+    var tb = el('tbody');
+    homes.forEach(function (h) {
+      var tr = el('tr', { style: 'border-top:1px solid #EEF2F6;' });
+      tr.appendChild(el('td', { style: 'padding:9px 10px;font-weight:700;color:#0f172a;' }, [h.name]));
+      cols.forEach(function (k) {
+        var it = (h.items || {})[k]; var td = el('td', { style: 'padding:9px 10px;vertical-align:top;' });
+        if (!it) { td.appendChild(document.createTextNode('—')); tr.appendChild(td); return; }
+        var st = STATE[it.state] || STATE.ok;
+        if (st[0]) td.appendChild(el('span', { style: 'display:inline-block;font-size:10.5px;font-weight:700;color:' + st[1] + ';background:' + st[2] + ';border-radius:20px;padding:2px 8px;' }, [st[0]]));
+        var lines = [];
+        if (it.per_year) lines.push(el('div', { style: 'color:#334155;margin-top:3px;' }, [String(it.count_12m), ' ', el('span', {}, ['of']), ' ' + it.per_year + ' ', el('span', {}, ['in the last 12 months'])]));
+        if (k === 'ab_home_visit' && it.count_12m) lines.push(el('div', { style: 'color:#64748B;' }, [String(it.unscheduled_12m || 0) + ' ', el('span', {}, ['unscheduled'])]));
+        lines.push(el('div', { style: 'color:#64748B;' }, [el('span', {}, ['Last']), ': ' + (it.last ? fmtDate(it.last) : '—')]));
+        if (it.next_due) lines.push(el('div', { style: 'color:' + (it.state === 'overdue' ? '#BE4038' : '#64748B') + ';font-weight:' + (it.state === 'ok' ? '400' : '700') + ';' }, [el('span', {}, [it.state === 'overdue' ? 'Was due' : 'Next due']), ': ' + fmtDate(it.next_due)]));
+        lines.forEach(function (n) { td.appendChild(n); });
+        td.appendChild(el('a', { href: '#inspection-form?type=' + k + '&centre=' + h.centre_id, style: 'display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:#1F6080;text-decoration:none;' }, [k === 'ab_contact' ? '+ Record a contact' : '+ File one']));
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    box.appendChild(scrollWrap(t));
+    return box;
+  }
+  function loadCycle(host) {
+    Api.get('/inspection-forms/ab-cycle').then(function (d) { if (d && d.enabled) { clear(host); host.appendChild(cyclePanel(d)); } }).catch(function () {});
+  }
+
   async function blobDownload(path, filename, btn) {
     var old = btn ? btn.textContent : null; if (btn) { btn.textContent = '…'; btn.disabled = true; }
     try {
@@ -369,7 +436,7 @@
     var wrap = el('div', { 'data-kt-guard-unsaved': '1', style: 'max-width:900px;margin:0 auto;padding:16px 14px 120px;' });
     wrap.appendChild(el('div', { class: 'kt-hero', style: 'background:linear-gradient(135deg,#1F6080,#159FB4);color:#fff;border-radius:16px;padding:18px 22px;margin-bottom:8px;' }, [
       el('div', { style: 'font-size:12px;opacity:.85;letter-spacing:.5px;' }, [isEditSubmitted ? 'EDIT SUBMITTED FORM' : (isDraft ? 'CONTINUE DRAFT' : 'INSPECTION FORM')]),
-      el('div', { style: 'font-size:19px;font-weight:800;' }, [schema.title + (schema.title2 ? ' ' + schema.title2 : '')]),
+      el('div', { style: 'font-size:19px;font-weight:800;' }, [schema.title + (schema.title2 ? (schema.brand === 'agency' ? ' — ' : ' ') + schema.title2 : '')]),
       el('div', { style: 'font-size:13px;opacity:.9;margin-top:3px;' }, [schema.confidential || '']),
     ]));
     wrap.appendChild(el('a', { href: '#inspection-forms', style: 'display:inline-block;font-size:13px;color:#1F6080;text-decoration:none;margin:0 0 12px;' }, ['← Back to forms']));
@@ -382,10 +449,10 @@
     var card = el('div', { style: 'background:#fff;border:1px solid #E7EDF3;border-radius:16px;padding:18px 18px 22px;' });
     var hdr = el('div', { style: 'display:flex;flex-wrap:wrap;gap:12px;padding:12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;margin-bottom:14px;' });
     var centreSel = el('select', { id: 'kt-hcc-centre', style: IN }, []);
-    centreSel.appendChild(el('option', { value: '' }, ['— Select centre (optional) —']));
+    centreSel.appendChild(el('option', { value: '' }, [schema.needs_centre ? '— Select the day home —' : '— Select centre (optional) —']));
     centres.forEach(function (c) { centreSel.appendChild(el('option', { value: String(c.id) }, [c.name + (c.city ? ' · ' + c.city : '')])); });
     hdr.appendChild(el('div', { style: 'flex:1 1 calc(50% - 6px);min-width:180px;' }, [
-      el('label', { style: 'display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:3px;' }, ['Centre']), centreSel,
+      el('label', { style: 'display:block;font-size:12px;font-weight:700;color:#334155;margin-bottom:3px;' }, [schema.needs_centre ? 'Day home *' : 'Centre']), centreSel,
     ]));
     var dateInp = el('input', { id: 'kt-hcc-visitdate', type: 'date', style: IN });
     dateInp.value = existing ? (String(existing.form.visit_date || '').slice(0, 10) || today()) : today();
@@ -427,7 +494,17 @@
     if (existing) {
       if (existing.form.centre_id) centreSel.value = String(existing.form.centre_id);
       applyAnswers(schema, existing.answers || {});
+    } else if (qp('centre')) {
+      centreSel.value = qp('centre');   // from the monitoring cycle's "+ File one"
     }
+    /* The home picked fills an empty "Educator / home" (2026-12-04). */
+    function fillProvider() {
+      var pn = document.getElementById('provider_name');
+      var opt = centreSel.options[centreSel.selectedIndex];
+      if (pn && !pn.value && centreSel.value && opt) pn.value = (opt.textContent || '').split(' · ')[0];
+    }
+    centreSel.addEventListener('change', fillProvider);
+    if (!existing) fillProvider();
 
     /* AND KEEP A COPY ON THE DEVICE.
 
@@ -506,6 +583,7 @@
       if (status === 'submitted') {
         if (!p.provider) { msg.style.color = '#DC2626'; msg.textContent = 'Please enter the provider name in the form before submitting.'; return; }
         if (!p.visitDate) { msg.style.color = '#DC2626'; msg.textContent = 'Please set the date of visit.'; return; }
+        if (schema.needs_centre && !centreSel.value) { msg.style.color = '#DC2626'; msg.textContent = 'Choose the day home this form is for.'; return; }
       }
       var body = Object.assign({}, p.base, {
         provider_name: p.provider || 'Draft',
@@ -551,7 +629,9 @@
     var wrap = el('div', { style: 'max-width:840px;margin:0 auto;padding:16px 14px 100px;' });
     wrap.appendChild(el('div', { class: 'kt-hero', style: 'background:linear-gradient(135deg,#1F6080,#159FB4);color:#fff;border-radius:16px;padding:18px 22px;margin-bottom:16px;' }, [
       el('div', { style: 'font-size:19px;font-weight:800;' }, ['Inspection forms']),
-      el('div', { style: 'font-size:13px;opacity:.9;margin-top:3px;' }, ['Complete a monitoring or quarterly inspection form. Save a draft to finish later; submitted forms go to your director/admin.']),
+      el('div', { style: 'font-size:13px;opacity:.9;margin-top:3px;' }, [forms.some(function (f) { return /^ab_/.test(f.key); })
+        ? 'File a home visit, a safety inspection, a screening, a yearly assessment or a contact record. Save a draft to finish later; submitted forms go to your director/admin.'
+        : 'Complete a monitoring or quarterly inspection form. Save a draft to finish later; submitted forms go to your director/admin.']),
     ]));
 
     if (!enabled || !forms.length) {
@@ -561,10 +641,14 @@
       return;
     }
 
-    var meta = { monthly_monitoring: { icon: '📋', c: '#0FA3B1', sub: 'Monthly monitoring & inspection of a provider' }, quarterly_checklist: { icon: '✅', c: '#7C3AED', sub: 'Quarterly Ministry checklist (O. Reg. 137/15)' } };
+    var meta = FORM_META;
+    if (forms.some(function (f) { return /^ab_/.test(f.key); })) {
+      var cyc = el('div', {}); wrap.appendChild(cyc); loadCycle(cyc);
+    }
     var grid = el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:22px;' });
     forms.forEach(function (f) {
       var mm = meta[f.key] || { icon: '📝', c: '#1F6080', sub: '' };
+      if (!mm.sub && f.rule) mm = Object.assign({}, mm, { sub: f.rule });
       grid.appendChild(el('a', { href: '#inspection-form?type=' + f.key, style: 'display:block;text-decoration:none;background:#fff;border:1px solid #E7EDF3;border-radius:16px;padding:18px;box-shadow:0 1px 3px rgba(15,23,42,.05);' }, [
         el('div', { style: 'width:46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;background:' + mm.c + '1a;margin-bottom:10px;' }, [mm.icon]),
         el('div', { style: 'font-size:15px;font-weight:800;color:#0f172a;line-height:1.25;' }, [f.label]),
@@ -619,6 +703,9 @@
     newBar.appendChild(newBtn);
     wrap.appendChild(newBar);
 
+    var cycHost = el('div', {}); wrap.appendChild(cycHost); loadCycle(cycHost);
+    var types = [];
+    all.forEach(function (r) { if (types.indexOf(r.form_type) === -1) types.push(r.form_type); });
     var isDesktop = window.matchMedia && window.matchMedia('(min-width:701px)').matches;
     var state = { q: '', type: '', status: '', sortKey: 'visit_date', sortDir: 'desc' };
 
@@ -627,8 +714,8 @@
       var bar = el('div', { style: 'display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;' });
       var search = el('input', { type: 'search', placeholder: '🔍 Filter by provider, centre or home visitor…', style: 'flex:1 1 260px;min-width:200px;padding:8px 11px;border:1px solid #CBD5E1;border-radius:9px;font-size:13px;' });
       var typeSel = el('select', { style: 'padding:8px 11px;border:1px solid #CBD5E1;border-radius:9px;font-size:13px;background:#fff;' }, [
-        el('option', { value: '' }, ['All forms']), el('option', { value: 'monthly_monitoring' }, ['Monthly']), el('option', { value: 'quarterly_checklist' }, ['Quarterly']),
-      ]);
+        el('option', { value: '' }, ['All forms']),
+      ].concat(types.map(function (k) { return el('option', { value: k }, [shortOf({ form_type: k })]); })));
       var statusSel = el('select', { style: 'padding:8px 11px;border:1px solid #CBD5E1;border-radius:9px;font-size:13px;background:#fff;' }, [
         el('option', { value: '' }, ['All statuses']), el('option', { value: 'draft' }, ['Draft']), el('option', { value: 'submitted' }, ['Submitted']), el('option', { value: 'edited' }, ['Edited']),
       ]);
@@ -703,11 +790,11 @@
     });
     t.appendChild(hr);
     rows.forEach(function (r) {
-      var tint = r.form_type === 'quarterly_checklist' ? '#7C3AED' : '#0FA3B1';
+      var tint = tintOf(r.form_type);
       var isDraft = r.status === 'draft';
       var tr = el('tr', { style: 'border-top:1px solid #EEF2F6;' });
       tr.appendChild(el('td', { style: 'padding:10px 12px;' }, [
-        el('span', { style: 'display:inline-block;font-size:11px;font-weight:700;color:#fff;background:' + tint + ';border-radius:20px;padding:3px 9px;' }, [r.form_type === 'quarterly_checklist' ? 'Quarterly' : 'Monthly']),
+        el('span', { style: 'display:inline-block;font-size:11px;font-weight:700;color:#fff;background:' + tint + ';border-radius:20px;padding:3px 9px;' }, [shortOf(r)]),
         el('div', { style: 'font-size:12px;color:#334155;margin-top:4px;max-width:210px;' }, [r.form_label]),
       ]));
       tr.appendChild(el('td', { style: 'padding:10px 12px;' }, [statusBadge(r)]));

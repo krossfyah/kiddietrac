@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 class AlbertaIncidentDeadlinesCommand extends Command
 {
     protected $signature = 'kt:ab-incident-deadlines {--dry : list, send nothing} {--agency= : one agency only}';
-    protected $description = 'Bells for Alberta: reportable-incident deadlines (Child Care Connect) and the monthly Complaint Record';
+    protected $description = 'Bells for Alberta: reportable-incident deadlines (Child Care Connect), the monthly Complaint Record and the day home monitoring cycle';
 
     public function handle(): int
     {
@@ -94,6 +94,37 @@ class AlbertaIncidentDeadlinesCommand extends Command
             }
             Notify::write($rows);
             $sent += count($rows);
+        }
+
+        // THE DAY HOME MONITORING CYCLE (2026-12-04; agency Standards 2, 4, 5A): a home visit every 2 months, a home and
+        // safety inspection every 6, the yearly assessment and training plan. When one is due within the profile's
+        // due_soon_days, and again when it is overdue, the home's home visitors, its directors and the agency admins get
+        // one bell - ab_monitoring_alerts keeps each (home, checklist, due date, stage) to one. After 8 a.m. local.
+        foreach ($agencyIds as $agencyId) {
+            if (! \App\Support\AlbertaFdhForms::applies($agencyId)) continue;
+            $tz = \App\Support\AgencyTime::tz($agencyId) ?: 'America/Edmonton';
+            if (Carbon::now($tz)->hour < 8) continue;
+            foreach (\App\Support\AlbertaFdhForms::cycle($agencyId) as $home) {
+                foreach ($home['items'] as $it) {
+                    if (empty($it['next_due']) || ! in_array($it['state'], ['due_soon', 'overdue'], true)) continue;
+                    $key = ['centre_id' => $home['centre_id'], 'form_type' => $it['key'], 'due_on' => $it['next_due'], 'stage' => $it['state']];
+                    if (DB::table('ab_monitoring_alerts')->where($key)->exists()) continue;
+                    $to = \App\Support\AlbertaFdhForms::recipients($agencyId, (int) $home['centre_id']);
+                    $this->line(($dry ? '[dry] ' : '') . "monitoring {$home['centre_id']} {$it['key']} {$it['state']} due {$it['next_due']} -> " . count($to) . ' people');
+                    if ($dry) continue;
+                    DB::table('ab_monitoring_alerts')->insertOrIgnore($key + ['agency_id' => $agencyId, 'sent_at' => now()]);
+                    $due = Carbon::parse($it['next_due'], $tz)->format('D j M');
+                    $title = ($it['state'] === 'overdue' ? '🏡 Overdue: ' : '🏡 Due soon: ') . $it['label'] . ' — ' . $home['name'];
+                    $body = ($it['state'] === 'overdue' ? 'Was due ' : 'Due by ') . $due . '. Last one: '
+                        . ($it['last'] ? Carbon::parse($it['last'], $tz)->format('j M Y') : 'none on file') . '. ' . $it['rule'];
+                    $rows = [];
+                    foreach ($to as $uid) {
+                        $rows[] = ['agency_id' => $agencyId, 'user_id' => $uid, 'type' => 'general', 'title' => mb_substr($title, 0, 190), 'body' => mb_substr($body, 0, 250),
+                            'data' => json_encode(['link' => '#inspection-forms', 'centre_id' => $home['centre_id'], 'agency_id' => $agencyId]), 'created_at' => now()];
+                    }
+                    if ($rows) { Notify::write($rows); $sent += count($rows); }
+                }
+            }
         }
         if ($sent) $this->info("Sent {$sent} bell(s).");
 

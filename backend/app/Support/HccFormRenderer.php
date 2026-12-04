@@ -106,7 +106,18 @@ final class HccFormRenderer
 
         // ── Page-1 masthead (once, in the flow) ──
         $masthead = '';
-        if (!$ministry) {
+        if (($schema['brand'] ?? '') === 'agency') {
+            /* The Alberta day home checklists (2026-12-04): the agency's own record, so its name, not iLearn's logo,
+               and the line that says it is not a government form. */
+            $masthead = '<table style="width:100%;border-collapse:collapse;border-bottom:3px solid ' . $accent . ';margin:0 0 12px;"><tr>'
+                . '<td style="padding:0 0 10px;vertical-align:bottom;">'
+                . (! empty($meta['agency_name']) ? '<div style="font-size:11px;font-weight:700;color:#475569;letter-spacing:.3px;">' . $this->e($meta['agency_name']) . '</div>' : '')
+                . '<div style="font-size:19px;font-weight:800;color:#111;">' . $this->e($schema['title']) . '</div>'
+                . '<div style="font-size:13px;font-weight:700;color:#334155;">' . $this->e($schema['title2'] ?? '') . '</div></td>'
+                . '<td align="right" style="padding:0 0 10px;vertical-align:bottom;width:230px;font-size:9.5px;color:#64748b;">'
+                . 'Our own checklist, built from the Alberta Family Day Home Standards Manual.<br><b>Not a government form.</b></td>'
+                . '</tr></table>';
+        } elseif (!$ministry) {
             $il = \App\Support\HccFormAssets::ILEARN_LOGO;
             $masthead = '<table style="width:100%;border-collapse:collapse;border-bottom:3px solid ' . $accent . ';margin:0 0 12px;"><tr>'
                 . '<td style="width:210px;padding:0 14px 10px 0;vertical-align:middle;"><img src="' . $il . '" style="width:190px;"></td>'

@@ -27,6 +27,8 @@ final class HccFormPdf
 
     public static function available(string $formType): bool
     {
+        // Only the two Ontario forms have an original to fill; everything else (the Alberta checklists) is drawn.
+        if (! in_array($formType, ['monthly_monitoring', 'quarterly_checklist'], true)) return false;
         [$tpl, $map] = self::paths($formType);
         return is_file($tpl) && is_file($map);
     }

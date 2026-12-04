@@ -221,6 +221,8 @@ final class PermissionRoutes
         'GET api/v1/help/analytics' => 'help.assign',
         'GET api/v1/help/dashboard' => 'help.assign',
         'GET api/v1/household' => 'credentials.own',
+        // Alberta day homes: each home's monitoring cycle, beside the inspection forms (2026-12-04).
+        'GET api/v1/inspection-forms/ab-cycle' => 'home_visits.file',
         'GET api/v1/hr/absence' => 'hr.manage',
         'GET api/v1/hr/applications/{id}' => 'hr.manage',
         'GET api/v1/hr/applications/{id}/file/{kind}' => 'hr.manage',
@@ -474,6 +476,7 @@ final class PermissionRoutes
         'GET api/v1/walkie/inbox' => 'walkie.use',
         'GET api/v1/walkie/me' => 'walkie.use',
         'GET api/v1/walkie/tx/{id}/audio' => 'walkie.use',
+        'GET api/v1/walkie/tx/{id}/receipts' => 'walkie.use',
         'GET api/v1/wellness/today/{childId}' => 'wellness.manage',
         'GET api/v1/workforce-funding/period' => 'funding.manage',
         'GET api/v1/workforce-funding/receipts' => 'funding.manage',

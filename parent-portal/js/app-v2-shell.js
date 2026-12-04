@@ -416,7 +416,24 @@
       // Home-visitor inspection forms are limited to iLearn (2) + Test Agency (6).
       // Fail-open when the active agency is unknown; the screen itself re-checks server-side.
       var _hccAg_v = parseInt(sessionStorage.getItem('kt_active_agency_id') || localStorage.getItem('kt_active_agency_id') || '0', 10);
-      var hccEnabled_v = (!_hccAg_v) || _hccAg_v === 2 || _hccAg_v === 6 || isPlatformAdmin_v22p34;
+      /* 2026-12-04: always listed, shown by body.kt-hcc-on: at once for 2 and 6 as before, and where the server
+         says the agency has forms (/inspection-forms/schemas - Alberta day homes). */
+      var hccEnabled_v = true;
+      var hccOn_v = (!_hccAg_v) || _hccAg_v === 2 || _hccAg_v === 6 || isPlatformAdmin_v22p34;
+      if (window.__ktHccGate !== _hccAg_v) {
+        window.__ktHccGate = _hccAg_v;
+        try {
+          if (!document.getElementById('kt-hcc-gate')) {
+            var _hccSt = document.createElement('style'); _hccSt.id = 'kt-hcc-gate';
+            _hccSt.textContent = 'body:not(.kt-hcc-on) [data-hash="hcc-forms"], body:not(.kt-hcc-on) [href="#hcc-forms"] { display:none !important; }';
+            document.head.appendChild(_hccSt);
+          }
+          document.body.classList.toggle('kt-hcc-on', !!hccOn_v);
+          if (!hccOn_v && window.KT && KT.Api && KT.Api.get) {
+            KT.Api.get('/inspection-forms/schemas').then(function (d) { if (d && d.enabled && window.__ktHccGate === _hccAg_v) document.body.classList.add('kt-hcc-on'); }).catch(function () {});
+          }
+        } catch (e) {}
+      }
       var overviewItems = [{ hash: 'dashboard', label: 'Agency overview', icon: '🏠' }, { hash: 'admin-centres', label: 'Centres', icon: '🏫' }, { hash: 'provider-day', label: 'Daily Overview', icon: '🗓️' }, { hash: 'provider-map', label: 'Provider map', icon: '🗺️' }];
       if (!isPlatformAdmin_v22p34) overviewItems.push({ hash: 'agencies', label: 'My agency', icon: '🏢' });   // an agency admin sees only their own (2026-10-05)
       // A Reseller works as agency admin inside the agencies it owns; its own section leads (2026-10-21).

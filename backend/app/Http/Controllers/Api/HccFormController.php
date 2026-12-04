@@ -70,10 +70,12 @@ class HccFormController extends Controller
         return $this->directorScope($request, $agencyId);
     }
 
-    /** Is the inspection-forms feature available to this account's active agency? */
+    /** Is the inspection-forms feature available to this account's active agency? The Ontario forms for iLearn and
+        the Test Agency; the Alberta day home checklists for an Alberta agency with day homes (2026-12-04). */
     private function enabled(Request $request): bool
     {
-        return in_array((int) $this->agencyId($request), self::ALLOWED_AGENCIES, true);
+        $a = (int) $this->agencyId($request);
+        return in_array($a, self::ALLOWED_AGENCIES, true) || \App\Support\AlbertaFdhForms::applies($a);
     }
 
     private function isReviewer(Request $request): bool
@@ -107,10 +109,11 @@ class HccFormController extends Controller
             return response()->json(['enabled' => false, 'forms' => []]);
         }
         $out = [];
-        foreach (HccFormSchemas::keys() as $k) {
-            $out[] = ['key' => $k, 'label' => HccFormSchemas::label($k)];
+        $rules = (array) (\App\Support\AlbertaFdhForms::rules()['forms'] ?? []);
+        foreach (HccFormSchemas::keysFor($this->agencyId($request)) as $k) {
+            $out[] = ['key' => $k, 'label' => HccFormSchemas::label($k), 'short' => \App\Support\AlbertaFdhForms::short($k), 'rule' => $rules[$k]['rule'] ?? null];
         }
-        return response()->json(['enabled' => true, 'forms' => $out]);
+        return response()->json(['enabled' => true, 'forms' => $out, 'alberta' => \App\Support\AlbertaFdhForms::applies($this->agencyId($request))]);
     }
 
     /** GET /inspection-forms/schema/{key} — the full, id-annotated schema for one form. */
@@ -166,6 +169,7 @@ class HccFormController extends Controller
                 'id'             => (int) $r->id,
                 'form_type'      => $r->form_type,
                 'form_label'     => HccFormSchemas::label($r->form_type),
+                'form_short'     => \App\Support\AlbertaFdhForms::short($r->form_type),
                 'provider_name'  => $r->provider_name,
                 'centre_name'    => $r->centre_name,
                 'visit_date'     => $r->visit_date,
@@ -192,7 +196,8 @@ class HccFormController extends Controller
         abort_unless($this->enabled($request), 403, 'Inspection forms are not enabled for this agency.');
 
         $data = $request->validate([
-            'form_type'      => 'required|in:monthly_monitoring,quarterly_checklist',
+            // The forms this agency files (2026-12-04): Ontario for 2 and 6, the Alberta day home checklists in Alberta.
+            'form_type'      => ['required', \Illuminate\Validation\Rule::in(HccFormSchemas::keysFor((int) $agencyId))],
             'centre_id'      => 'nullable|integer',
             'provider_name'  => 'required|string|max:191',
             'visit_date'     => 'required|date',
@@ -203,6 +208,10 @@ class HccFormController extends Controller
             'answers'        => 'required|array',
         ]);
         $status = $data['status'] ?? 'submitted';
+        /* The Alberta checklists count toward a home's monitoring cycle, so they are filed against the home. */
+        if (! empty(HccFormSchemas::get($data['form_type'])['needs_centre']) && $status === 'submitted') {
+            abort_unless(! empty($data['centre_id']), 422, 'Choose the day home this form is for.');
+        }
 
         if (! empty($data['centre_id'])) {
             $ok = DB::table('centres')->where('id', $data['centre_id'])->where('agency_id', $agencyId)->exists();
@@ -280,6 +289,10 @@ class HccFormController extends Controller
 
         $wasSubmitted = $row->status === 'submitted';
         $newStatus = $data['status'] ?? $row->status;
+        if (! empty(HccFormSchemas::get($row->form_type)['needs_centre']) && $newStatus === 'submitted') {
+            $cid = array_key_exists('centre_id', $data) ? $data['centre_id'] : $row->centre_id;
+            abort_unless(! empty($cid), 422, 'Choose the day home this form is for.');
+        }
         $oldAnswers = json_decode($row->answers ?? '{}', true) ?: [];
         $newAnswers = $data['answers'];
 
@@ -329,6 +342,31 @@ class HccFormController extends Controller
         }
 
         return response()->json(['ok' => true, 'id' => $id, 'status' => $newStatus]);
+    }
+
+    /**
+     * GET /inspection-forms/ab-cycle — Alberta day homes: each home's monitoring cycle (2026-12-04). When each
+     * periodic checklist was last filed, how many in the last 12 months, when the next is due. An agency admin sees
+     * every home; a director the homes they direct; a home visitor the homes they look after (role or assigned room).
+     */
+    public function abCycle(Request $request): JsonResponse
+    {
+        $agencyId = (int) $this->agencyId($request);
+        if (! $agencyId || ! \App\Support\AlbertaFdhForms::applies($agencyId)) return response()->json(['enabled' => false, 'homes' => []]);
+        $names = \App\Support\AgencyRole::names($request);
+        if ($this->isReviewer($request)) {
+            $only = $this->directorScope($request, $agencyId);
+        } elseif (in_array('home_visitor', $names, true)) {
+            $only = \App\Support\AlbertaFdhForms::visitorHomes($agencyId, (int) $request->user()->id);
+        } else {
+            $only = [];
+        }
+        $rules = \App\Support\AlbertaFdhForms::rules();
+        $tz = \App\Support\AgencyTime::tz($agencyId) ?: 'America/Edmonton';
+
+        return response()->json(['enabled' => true, 'homes' => \App\Support\AlbertaFdhForms::cycle($agencyId, $only),
+            'due_soon_days' => (int) ($rules['due_soon_days'] ?? 14), 'today' => Carbon::now($tz)->toDateString(),
+            'note' => 'Our own checklists, built from the Alberta Family Day Home Standards Manual — not the ministry\'s forms.']);
     }
 
     /** GET /inspection-forms/{id} — metadata + answers (for re-fill) + audit history. */
@@ -432,6 +470,7 @@ class HccFormController extends Controller
         $hv = DB::table('users')->where('id', $row->home_visitor_id)->first(['first_name', 'last_name', 'email']);
         $hvName = $hv ? (trim(($hv->first_name ?? '') . ' ' . ($hv->last_name ?? '')) ?: ($hv->email ?? '')) : '';
         return [
+            'agency_name'  => DB::table('agencies')->where('id', $row->agency_id)->value('name'),
             'home_visitor' => $hvName,
             'centre_name'  => $centre,
             'submitted_at' => $row->created_at ? Carbon::parse($row->created_at)->format('M j, Y g:i A') : '',

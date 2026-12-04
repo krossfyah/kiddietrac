@@ -383,6 +383,25 @@ final class Jurisdictions
                 'retention_floor_months' => ['attendance' => 24, 'incidents' => 24, 'staff_records_after_leaving' => 24, 'grant_claims' => 72],
                 'complaints' => ['monthly_record' => true, 'record_label' => 'Family Day Home Program Complaint Record', 'submit_to' => 'the ministry, monthly',
                     'only' => ['ab_fdh_agency', 'ab_fdh_home']],
+                /* THE DAY HOME MONITORING CYCLE (Family Day Home Standards Manual, agency Standards 2, 4, 5 and 5A). Every
+                   active home: at least six home visits a year, scheduled and unscheduled, and a visit every two months; two
+                   home and safety inspections a year (may be done on one of the six visits); a yearly performance assessment
+                   with a written training plan; the initial screening checklist kept on file; every contact documented.
+                   Our own checklists, built from the manual's required items - not the ministry's forms. 'every_months' sets
+                   the next due date from the last one filed; a home with none counts from the day it was added. */
+                'monitoring' => ['only' => ['ab_fdh_home'], 'due_soon_days' => 14,
+                    'forms' => [
+                        'ab_home_visit' => ['every_months' => 2, 'per_year' => 6, 'label' => 'Home visit',
+                            'rule' => 'At least 6 visits a year (scheduled and unscheduled), one every 2 months — agency Standard 2'],
+                        'ab_safety_inspection' => ['every_months' => 6, 'per_year' => 2, 'label' => 'Home and safety inspection',
+                            'rule' => '2 a year; may be done on one of the 6 visits — agency Standard 2 and Program Standard 10B'],
+                        'ab_annual_assessment' => ['every_months' => 12, 'per_year' => 1, 'label' => 'Yearly assessment and training plan',
+                            'rule' => 'A performance assessment at least once a year, and a written training plan — agency Standards 4 and 5A'],
+                        'ab_initial_screening' => ['once' => true, 'label' => 'Initial screening checklist',
+                            'rule' => 'Kept on file for every approved educator — agency Standard 4'],
+                        'ab_contact' => ['log' => true, 'label' => 'Contact record',
+                            'rule' => 'Every contact with a home is documented — agency Standard 5'],
+                    ]],
                 'privacy_note' => 'Alberta PIPA s.13.1: tell families about service providers outside Canada.',
                 'terms' => ['registry' => null, 'subsidy' => 'Affordability grant', 'quality_rating' => null],
             ],

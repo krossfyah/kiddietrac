@@ -41,8 +41,19 @@ final class HccFormSchemas
         return ['monthly_monitoring', 'quarterly_checklist'];
     }
 
+    /* The forms this agency may file (2026-12-04): the two Ontario forms for iLearn (2) and the Test Agency (6); the
+       Alberta day home checklists (App\Support\AlbertaFdhForms) for an Alberta agency with day homes. */
+    public static function keysFor(?int $agencyId): array
+    {
+        $out = in_array((int) $agencyId, [2, 6], true) ? self::keys() : [];
+        if (AlbertaFdhForms::applies($agencyId)) $out = array_merge($out, AlbertaFdhForms::KEYS);
+
+        return $out;
+    }
+
     public static function label(string $key): string
     {
+        if ($ab = AlbertaFdhForms::label($key)) return $ab;
         return [
             'monthly_monitoring'  => 'Monthly Home Visitor Monitoring & Inspection Report',
             'quarterly_checklist' => 'Standard Home Visitor Checklist (Quarterly Inspection)',
@@ -54,7 +65,7 @@ final class HccFormSchemas
         return [
             'monthly_monitoring'  => self::monthly(),
             'quarterly_checklist' => self::quarterly(),
-        ];
+        ] + AlbertaFdhForms::schemas();
     }
 
     public static function get(string $key): ?array

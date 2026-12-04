@@ -4,6 +4,18 @@
         {
             "type": "new",
             "date": "2026-12-04",
+            "icon": "🏡",
+            "title": "Alberta day home monitoring",
+            "body": "Alberta family day home agencies can file home visits, safety inspections, screenings of new educators, yearly assessments with a training plan, and contact records. Inspection forms shows what each home is due for, and you get a reminder before anything is late.",
+            "roles": [
+                "home_visitor",
+                "agency_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-04",
             "icon": "📤",
             "title": "Export hours to ADP",
             "body": "Paying staff through ADP? Payroll now has an ADP export tab. Lock a pay period's timesheets, fix anything on the check list (missing employee numbers, unmapped leave codes), and download a paydata file for Workforce Now or RUN. Every file is kept, so you can download the same one again. Directors can see each person's ADP employee number on their HR profile.",
