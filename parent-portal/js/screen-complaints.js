@@ -262,7 +262,7 @@
         + '<td style="font-size:12.5px;">' + esc(x.centre_name || 'Agency-wide') + (x.child_name ? '<div style="font-size:12px;color:#64748B;">' + esc(x.child_name) + '</div>' : '') + '</td>'
         + '<td style="font-size:12.5px;">' + esc((o.who || {})[x.complainant_type] || x.complainant_type || '') + '</td>'
         + '<td>' + pill(x.status) + '</td>'
-        + '<td style="font-size:12px;color:' + (due.length ? '#AE7015' : '#1E8E60') + ';">' + (due.length ? due.map(esc).join('<br>') : 'Nothing outstanding') + '</td>'
+        + '<td style="font-size:12px;min-width:190px;max-width:260px;line-height:1.35;color:' + (due.length ? '#AE7015' : '#1E8E60') + ';">' + (due.length ? due.map(esc).join('<br>') : 'Nothing outstanding') + '</td>'
         + '<td style="text-align:center;white-space:nowrap;">'
         +   '<button type="button" data-cm-view="' + x.id + '" title="View">View</button>'
         +   '<button type="button" data-cm-edit="' + x.id + '" title="Edit">Edit</button>'
@@ -289,7 +289,8 @@
       + '</div>'
       + (o.monthly_record ? '<div style="font-size:12.5px;color:#475569;margin:0 0 10px;">Alberta family day homes: every complaint goes on the monthly Complaint Record sent to ' + esc(o.submit_to || 'the ministry') + '.</div>' : '')
       + warn
-      + '<div class="kt-card"><table><thead><tr><th>Ref</th><th>Received</th><th>Complaint</th><th>Location</th><th>From</th><th>Status</th><th>Still to do</th><th></th></tr></thead>'
+      /* The table scrolls inside its card on a narrow screen, so the ⋮ column never sits off the card (2026-12-04). */
+      + '<div class="kt-card" style="overflow-x:auto;"><table style="width:100%;min-width:860px;"><thead><tr><th>Ref</th><th>Received</th><th>Complaint</th><th>Location</th><th>From</th><th>Status</th><th>Still to do</th><th></th></tr></thead>'
       + '<tbody>' + rows + '</tbody></table></div></div>';
 
     main.querySelector('[data-cm-new]').onclick = function () { openRecord(main, data, null, 'edit'); };
