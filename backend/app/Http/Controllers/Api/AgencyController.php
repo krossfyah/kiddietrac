@@ -904,6 +904,70 @@ final class AgencyController extends Controller
             if ($r->event_type === "check_out") $push("checkin", "\u{1F44B}", $nm . " checked out" . $by, $r->occurred_at, "#dashboard", $r->photo_url);
         }
 
+        /* NOT IN TODAY IN THE BELL (2026-12-04, Anthony: "if a child is marked not in today it should also show up in the bell
+           notification for the agency"). Every way a child is marked away lands in child_absences: a parent or educator
+           (AbsenceController), a Safe Arrival call or text answer (SafeArrivalCall / SafeArrivalController), an attendance
+           email reply (AttendanceReply) and the Safe Arrival no-show (SafeArrivalAbsentMail). AbsenceController also wrote
+           an "is not in today" Notify row to the directors and admins, but their bell opens THIS feed, so they never saw
+           it. Read from the table, so every path is covered, and scoped like check-ins: the child's family centre or home
+           room centre must be in scope (a director sees their own centres). "Actually coming in" deletes the row, so a
+           cancelled absence drops out by itself. */
+        try {
+            $abQ = DB::table("child_absences as ab")
+                ->join("children as ch", "ch.id", "=", "ab.child_id")
+                ->join("families as f", "f.id", "=", "ch.family_id")
+                ->join("centres as fc", "fc.id", "=", "f.centre_id")
+                ->join("agencies as ag", "ag.id", "=", "fc.agency_id")
+                ->leftJoin("rooms as hr", "hr.id", "=", "ch.primary_room_id")
+                ->leftJoin("users as ru", "ru.id", "=", "ab.reported_by_id")
+                ->leftJoin("guardians as rg", function ($j) {
+                    $j->on("rg.family_id", "=", "ch.family_id")->on("rg.user_id", "=", "ab.reported_by_id");
+                })
+                ->whereNull("ch.deleted_at")
+                ->where("ab.created_at", ">=", now()->subDays(14))
+                ->orderByDesc("ab.created_at")->limit(20)
+                ->select("ch.first_name", "ch.preferred_name", "ch.photo_url", "ab.absent_on", "ab.reason", "ab.note", "ab.created_at",
+                         "ab.child_id", "ab.reported_by_id", "ru.first_name as by_first", "ru.last_name as by_last", DB::raw("rg.id as guardian_match"),
+                         "ag.timezone as tz");
+            if (! $unscoped) {
+                $abQ->where(fn ($w) => $w->whereIn("f.centre_id", $centreIds ?: [0])->orWhereIn("hr.centre_id", $centreIds ?: [0]))
+                    ->whereIn("fc.agency_id", $agencyIds ?: [0]);
+            }
+            /* COUNTED ONCE: AbsenceController also writes the viewer an "is not in today" Notify row, and the bell badge is
+               new feed events + their own unread rows, so one absence would count twice. A feed row whose child has such a
+               row for the viewer within 10 minutes of the report carries own=true and the badge skips it (kt-topbar.js). */
+            $mine = [];
+            foreach (DB::table("notifications")->where("user_id", $uid)->where("type", "absence")->where("created_at", ">=", now()->subDays(15))
+                         ->get(["data", "created_at"]) as $n) {
+                $cid = (int) ((json_decode((string) $n->data, true) ?: [])["child_id"] ?? 0);
+                if ($cid) $mine[$cid][] = strtotime((string) $n->created_at);
+            }
+            $why = ["sick" => "Sick", "appointment" => "Appointment", "holiday" => "Holiday", "vacation" => "Vacation", "family" => "Family day", "other" => null];
+            foreach ($abQ->get() as $r) {
+                $nm = $r->preferred_name ?: $r->first_name;
+                $tz = $r->tz ?: config("app.timezone");
+                $day = substr((string) $r->absent_on, 0, 10);
+                $today = \Illuminate\Support\Carbon::now($tz)->toDateString();
+                $reportDay = \Illuminate\Support\Carbon::parse((string) $r->created_at)->setTimezone($tz)->toDateString();
+                if ($day === $today) $whenTxt = "is not in today";
+                elseif ($day === $reportDay) $whenTxt = "was not in on " . date("D M j", strtotime($day));
+                elseif ($day > $today) $whenTxt = "won't be in on " . date("D M j", strtotime($day));
+                else $whenTxt = "was not in on " . date("D M j", strtotime($day));
+                $reason = array_key_exists((string) $r->reason, $why) ? $why[(string) $r->reason] : (($r->reason ?? "") !== "" ? ucfirst((string) $r->reason) : null);
+                $byName = trim(($r->by_first ?? "") . " " . ($r->by_last ?? ""));
+                $by = $byName !== "" ? ("reported by " . ($r->by_first ?: $byName) . ($r->guardian_match ? " (parent)" : " (staff)")) : "reported through Safe Arrival";
+                $at = strtotime((string) $r->created_at);
+                $own = false;   // one Notify row vouches for one absence: two absences for a child, one row -> one counted
+                foreach (($mine[(int) $r->child_id] ?? []) as $k => $t) {
+                    if (abs($t - $at) <= 600) { $own = true; unset($mine[(int) $r->child_id][$k]); break; }
+                }
+                $events->push(["type" => "absence", "icon" => "\u{1F6AB}", "text" => $nm . " " . $whenTxt . ($reason ? " \u{00B7} " . $reason : "") . " \u{00B7} " . $by,
+                    "when" => (string) $r->created_at, "link" => "#dashboard", "avatar" => $r->photo_url, "device" => null, "own" => $own]);
+            }
+        } catch (\Throwable $e) {
+            report($e);   // the feed still answers without them
+        }
+
         /* TIME OFF IN THE BELL (2026-11-04, Anthony: "time off requests should show up in the notifications bell").
            The approvers got a Notify row, but an admin's bell opens THIS feed, and opening it marks their own alerts
            seen - so a request was cleared without ever being shown. Scoped by the request's own agency_id. */
