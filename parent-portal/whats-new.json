@@ -2,6 +2,16 @@
     "updated": "2026-12-04",
     "entries": [
         {
+            "type": "improved",
+            "date": "2026-12-04",
+            "icon": "🗒️",
+            "title": "Meeting transcripts fold away in a lead's history",
+            "body": "A Teams transcript on a lead now shows as a short card: who spoke, how long, and a two-line preview. Show transcript opens it in place, laid out as a conversation with each speaker in colour, and Open full transcript shows it all in a large window. Your own notes on the entry still show in full.",
+            "roles": [
+                "platform_admin"
+            ]
+        },
+        {
             "type": "new",
             "date": "2026-12-04",
             "icon": "🗣️",

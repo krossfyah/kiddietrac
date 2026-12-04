@@ -784,10 +784,103 @@
     })();
   }
 
+  /* A transcript block -> { title, speakers, length, turns:[{who, text}] }. Lines are "Name: words"; back-to-back
+     lines from the same person become one turn, so it reads like a conversation, not a subtitle file. */
+  function parseTranscript(block) {
+    var parts = block.split(/\n\s*\n/);
+    var headLines = (parts.shift() || '').split('\n');
+    var out = { title: (headLines[0] || '').replace(/^🗒️\s*Meeting transcript\s*[—-]\s*/, '').trim(), speakers: '', length: '', turns: [] };
+    headLines.slice(1).forEach(function (h) {
+      if (/^Speakers:\s*/.test(h)) out.speakers = h.replace(/^Speakers:\s*/, '');
+      if (/^Length:\s*/.test(h)) out.length = h.replace(/^Length:\s*/, '');
+    });
+    parts.join('\n').split('\n').forEach(function (ln) {
+      ln = ln.trim();
+      if (!ln) return;
+      var m = /^([^:]{2,60}):\s+(.*)$/.exec(ln);
+      var last = out.turns[out.turns.length - 1];
+      if (m && !/^https?$/i.test(m[1])) {
+        if (last && last.who === m[1].trim()) last.text += ' ' + m[2];
+        else out.turns.push({ who: m[1].trim(), text: m[2] });
+      } else if (last) {
+        last.text += ' ' + ln;
+      } else {
+        out.turns.push({ who: '', text: ln });
+      }
+    });
+    return out;
+  }
+
+  var TX_COLORS = ['#1F6080', '#7C3AED', '#B45309', '#047857', '#BE185D', '#0E7490'];
+  function transcriptTurnsNode(t, big) {
+    var colorOf = {}, n = 0;
+    var box = el('div', { style: 'display:flex;flex-direction:column;gap:' + (big ? '12px' : '9px') }, []);
+    t.turns.forEach(function (turn) {
+      if (turn.who && !colorOf[turn.who]) colorOf[turn.who] = TX_COLORS[n++ % TX_COLORS.length];
+      box.appendChild(el('div', { style: 'font-size:' + (big ? '14.5px' : '13px') + ';line-height:1.6;color:#1E293B;overflow-wrap:anywhere' }, [
+        turn.who ? el('div', { style: 'font-weight:800;font-size:' + (big ? '12.5px' : '11.5px') + ';letter-spacing:.02em;color:' + colorOf[turn.who] + ';margin-bottom:1px' }, [turn.who]) : null,
+        el('div', {}, [turn.text]),
+      ]));
+    });
+    return box;
+  }
+
+  function transcriptCard(block) {
+    var t = parseTranscript(block);
+    var meta = [t.speakers ? '👥 ' + t.speakers : '', t.length ? '⏱ ' + t.length : '', t.turns.length ? t.turns.length + ' turns' : ''].filter(Boolean).join('  ·  ');
+    var preview = { turns: t.turns.slice(0, 2).map(function (x) { return { who: x.who, text: x.text.length > 220 ? x.text.slice(0, 220) + '…' : x.text }; }) };
+    var previewBox = el('div', { style: 'position:relative;max-height:96px;overflow:hidden' }, [
+      transcriptTurnsNode(preview, false),
+      el('div', { style: 'position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(rgba(248,250,252,0),#F8FAFC)' }, []),
+    ]);
+    var full = null, open = false;
+    var body = el('div', { style: 'margin-top:8px' }, [previewBox]);
+    var toggleBtn = chip('▸ Show transcript', function () {
+      open = !open;
+      clear(body);
+      if (open) {
+        full = full || el('div', { style: 'max-height:min(55vh,560px);overflow:auto;padding:4px 10px 4px 2px;resize:vertical' }, [transcriptTurnsNode(t, false)]);
+        body.appendChild(full);
+      } else {
+        body.appendChild(previewBox);
+      }
+      toggleBtn.textContent = open ? '▾ Hide transcript' : '▸ Show transcript';
+    });
+    var popBtn = chip('⤢ Open full transcript', function () {
+      openLarge('🗒️ ' + (t.title || 'Meeting transcript'), el('div', {}, [
+        meta ? el('div', { style: 'font-size:13px;color:#475569;margin-bottom:14px' }, [meta]) : null,
+        transcriptTurnsNode(t, true),
+      ]));
+    });
+    return el('div', { style: 'margin-top:8px;border:1px solid #E2E8F0;border-left:3px solid ' + ACCENT + ';background:#F8FAFC;border-radius:10px;padding:10px 12px' }, [
+      el('div', { style: 'display:flex;align-items:center;gap:8px;flex-wrap:wrap' }, [
+        el('span', { style: 'font-weight:800;font-size:13px;color:#0F172A' }, ['🗒️ Meeting transcript']),
+        t.title ? el('span', { style: 'font-size:12px;color:#64748B;overflow-wrap:anywhere' }, [t.title]) : null,
+      ]),
+      meta ? el('div', { style: 'font-size:12px;color:#475569;margin-top:3px' }, [meta]) : null,
+      body,
+      el('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:8px' }, [toggleBtn, popBtn]),
+    ]);
+  }
+
   // Render an activity's body — multi-line "Field: old → new" change logs (type 'edit'
   // or quote edits) become a small list with bold field names; everything else is plain.
   function activityBodyNode(a) {
     if (!a.body) return null;
+    /* MEETING TRANSCRIPT IN THE HISTORY (2026-12-04, Anthony: "when add vtt or transcript make sure its readable but
+       do not show all of the transcript in the history add a collapse and a clickable popout to view it all").
+       The server writes "🗒️ Meeting transcript — <file>" (+ Speakers / Length) and then the conversation into the
+       entry (SalesActivityFileController::writeDiscussion). The history shows the notes typed above it as usual,
+       then a folded card: who spoke, how long, a short preview, Show transcript (opens in place) and Open full
+       transcript (large popup). Works for entries saved before this too. */
+    var tMark = String(a.body).indexOf('🗒️ Meeting transcript');
+    if (tMark > -1 && a.type !== 'edit') {
+      var notesPart = String(a.body).slice(0, tMark).trim();
+      var wrapT = el('div', {}, []);
+      if (notesPart) { var nn = activityBodyNode({ body: notesPart, type: a.type }); if (nn) wrapT.appendChild(nn); }
+      wrapT.appendChild(transcriptCard(String(a.body).slice(tMark)));
+      return wrapT;
+    }
     var lines = String(a.body).split('\n');
     if (lines.length === 1 && a.type !== 'edit') {
       return el('div', { style: 'font-size:13px;color:#0D1B2A;margin-top:2px' }, [a.body]);
