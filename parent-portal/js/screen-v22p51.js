@@ -1641,13 +1641,13 @@
       + '</span></div>';
   }
 
-  var PP_COLS = ['Period', 'Frequency', 'Group', 'Staff', 'Payslips', 'People', 'Gross', 'Deductions', 'Vacation', 'Net', 'Status', 'Source'];
+  var PP_COLS = ['Period', 'Frequency', 'Group', 'Staff', 'Payslips', 'People', 'Gross', 'Deductions', 'Vacation', 'Net', 'Status', 'Issued', 'First issued', 'Source'];
   function ppExportRows(list) {
     return list.map(function (r) {
       return [r.period_start + ' to ' + r.period_end, r.pay_frequency || '', r.staff_group === 'educators' ? 'Educators' : 'Other staff',
         (r.staff || []).map(function (p) { return p.name; }).join('; '),
         r.docs, r.people, r.gross.toFixed(2), r.deductions.toFixed(2), r.vacation.toFixed(2), r.net.toFixed(2),
-        r.status === 'paid' ? 'Paid' : (r.status === 'part_paid' ? 'Part paid' : 'Issued'), r.source];
+        r.status === 'paid' ? 'Paid' : (r.status === 'part_paid' ? 'Part paid' : 'Issued'), r.issued_label || '', r.issued_first_label || '', r.source];
     });
   }
 
@@ -1763,7 +1763,10 @@
         + '<table id="pp-table" data-kt-no-filter="1" style="width:100%;border-collapse:collapse;font-size:13.5px;"><thead><tr>'
         + '<th style="' + th('left') + '">Period</th><th style="' + th('left') + '">Staff paid</th><th style="' + th('left') + '">Group</th>'
         + '<th style="' + th('right') + '">Gross</th><th style="' + th('right') + '">Deductions</th>'
-        + '<th style="' + th('right') + '">Net</th><th style="' + th('left') + '">Status</th><th style="' + th('left') + '"></th>'
+        + '<th style="' + th('right') + '">Net</th><th style="' + th('left') + '">Status</th>'
+        // When the payslips went out, in the agency's time zone (2026-12-04).
+        + '<th style="' + th('left') + '" title="When this period\'s payslips were issued' + (all[0] && all[0].issued_tz ? ' (' + escapeHtml(all[0].issued_tz) + ' time)' : '') + '">Issued</th>'
+        + '<th style="' + th('left') + '"></th>'
         + '</tr></thead><tbody>'
         + slice.map(function (r) {
             var i = all.indexOf(r);
@@ -1776,6 +1779,11 @@
               + '<td style="' + td('right') + '" data-kt-sort="' + r.deductions + '">' + ppMoney(r.deductions) + '</td>'
               + '<td style="' + td('right', 'font-weight:800;color:#0F172A;') + '" data-kt-sort="' + r.net + '">' + ppMoney(r.net) + '</td>'
               + '<td style="' + td('left') + '">' + ppStatus(r.status) + '</td>'
+              + '<td style="' + td('left', 'min-width:130px;') + '" data-kt-sort="' + escapeHtml(r.issued_last || '') + '">'
+              +   (r.issued_label ? '<div style="font-weight:600;color:#0F172A;white-space:nowrap;">' + escapeHtml(r.issued_label.split(' at ')[0]) + '</div>'
+              +     '<div style="font-size:11.5px;color:#64748B;white-space:nowrap;">' + escapeHtml(r.issued_label.split(' at ')[1] || '') + '</div>'
+              +     (r.issued_first_label ? '<div style="font-size:11.5px;color:#94A3B8;white-space:nowrap;" title="The first payslip in this period was issued ' + escapeHtml(r.issued_first_label) + '">first ' + escapeHtml(r.issued_first_label) + '</div>' : '')
+              :   '<span style="color:#94A3B8;">—</span>') + '</td>'
               + '<td style="' + td('right', 'white-space:nowrap;') + '"><button type="button" data-pp-open="' + i + '" data-kt-iconized="1" data-kt-btn-free="1" style="background:#EFF6FF;border:1px solid #BFDBFE;color:#1E40AF;border-radius:8px;height:30px;padding:0 11px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;">Open ›</button>'
               + ' <button type="button" data-pp-resend="' + i + '" data-kt-iconized="1" style="background:#fff;border:1px solid #CBD5E1;color:#0F172A;border-radius:8px;height:30px;padding:0 11px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;">✉️ Resend all payslips</button></td>'
               + '</tr>';

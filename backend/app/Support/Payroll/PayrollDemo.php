@@ -195,16 +195,19 @@ final class PayrollDemo
                 foreach (DB::table('payroll_run_lines')->where('run_id', $id)->where('included', 1)->where('state', 'error')->pluck('id') as $bad) {
                     DB::table('payroll_run_lines')->where('id', $bad)->update(['included' => 0]);
                 }
-                $at = $pEnd->copy()->addDays(2)->setTime(10, 0)->toDateTimeString();
+                /* Times of day are the agency's (2026-12-04): the dates are UTC-midnight Carbons, so setTime(9, 30) stored 9:30 UTC,
+                   which Payroll > Pay periods > Issued (agency time) showed as 1:30 AM in Los Angeles. */
+                $local = fn ($day, int $h, int $m) => Carbon::parse($day->toDateString() . sprintf(' %02d:%02d:00', $h, $m), $tz)->utc()->toDateTimeString();
+                $at = $local($pEnd->copy()->addDays(2), 10, 0);
                 DB::table('payroll_runs')->where('id', $id)->update(['status' => 'approved', 'totals' => json_encode(PayRuns::totals($id)), 'submitted_by_id' => $harper, 'submitted_at' => $at,
-                    'approved_by_id' => $olivia ?: $harper, 'approved_at' => $pEnd->copy()->addDays(3)->setTime(9, 0)->toDateTimeString()]);
+                    'approved_by_id' => $olivia ?: $harper, 'approved_at' => $local($pEnd->copy()->addDays(3), 9, 0)]);
                 PayRuns::finalize($id, $olivia ?: $harper);
-                DB::table('payroll_runs')->where('id', $id)->update(['finalized_at' => $pEnd->copy()->addDays(3)->setTime(9, 30)->toDateTimeString()]);
+                DB::table('payroll_runs')->where('id', $id)->update(['finalized_at' => $local($pEnd->copy()->addDays(3), 9, 30)]);
                 $docs = DB::table('payroll_documents')->where('payroll_run_id', $id)->pluck('id')->all();
                 $made['payroll_documents'] = array_merge($made['payroll_documents'] ?? [], $docs);
                 $made['payslip_notices'] = array_merge($made['payslip_notices'] ?? [], DB::table('payslip_notices')->whereIn('payroll_document_id', $docs ?: [0])->pluck('id')->all());
-                DB::table('payroll_documents')->whereIn('id', $docs ?: [0])->update(['issued_at' => $pEnd->copy()->addDays(3)->setTime(9, 30)->toDateTimeString(),
-                    'status' => 'paid', 'paid_at' => $payDate->copy()->setTime(9, 0)->toDateTimeString()]);
+                DB::table('payroll_documents')->whereIn('id', $docs ?: [0])->update(['issued_at' => $local($pEnd->copy()->addDays(3), 9, 30),
+                    'status' => 'paid', 'paid_at' => $local($payDate->copy(), 9, 0)]);
             }
         } finally {
             PayRuns::$skipExtras = false;

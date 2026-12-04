@@ -321,11 +321,24 @@ final class PayrollController extends Controller
                 SUM(pd.status = 'paid') paid_docs, SUM(pd.status = 'issued') issued_docs,
                 SUM(pd.net IS NULL AND pd.gross IS NULL) blank_docs,
                 GROUP_CONCAT(DISTINCT COALESCE(NULLIF(pd.external_source,''), NULLIF(pd.source,''), 'kiddietrac')) sources,
-                GROUP_CONCAT(DISTINCT pd.kind) kinds")
+                GROUP_CONCAT(DISTINCT pd.kind) kinds,
+                MIN(pd.issued_at) issued_first, MAX(pd.issued_at) issued_last")
             ->groupBy('pd.period_start', 'pd.period_end', DB::raw("COALESCE(pd.pay_frequency,'')"), DB::raw("COALESCE(pd.staff_group,'other')"))
             ->orderByDesc('pd.period_end')->orderByDesc('pd.period_start')
             ->limit(500)->get();
 
+        /* WHEN EACH PERIOD WAS ISSUED (2026-12-04, Anthony: "under payroll and pay periods add a column to track when the
+           payroll was issued - date/time stamp"). payroll_documents.issued_at is UTC and set on every payslip (engine,
+           iLearn, manual); a period's payslips can go out at different times, so the row carries the latest and the first,
+           with labels in the AGENCY's time zone (never the browser's). */
+        $issTz = \App\Support\AgencyTime::tz($agencyId);
+        $rows->transform(function ($r) use ($issTz) {
+            $r->issued_label = \App\Support\AgencyTime::fmt($r->issued_last, $issTz, 'M j, Y \a\t g:i A');
+            $r->issued_first_label = ($r->issued_first && substr((string) $r->issued_first, 0, 16) !== substr((string) $r->issued_last, 0, 16))
+                ? \App\Support\AgencyTime::fmt($r->issued_first, $issTz, 'M j, Y \a\t g:i A') : null;
+            $r->issued_tz = $issTz;
+            return $r;
+        });
         $rows->transform(function ($r) {
             $r->docs = (int) $r->docs; $r->people = (int) $r->people;
             $r->paid_docs = (int) $r->paid_docs; $r->issued_docs = (int) $r->issued_docs; $r->blank_docs = (int) $r->blank_docs;

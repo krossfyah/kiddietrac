@@ -1,6 +1,458 @@
 {
-    "updated": "2026-11-30",
+    "updated": "2026-12-04",
     "entries": [
+        {
+            "type": "improved",
+            "date": "2026-12-04",
+            "icon": "🕒",
+            "title": "See when each pay period was issued",
+            "body": "Payroll > Pay periods has a new Issued column: the date and time each period's payslips went out, in your agency's time zone. If they went out at different times, it shows the first one too. It is in the export as well.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-04",
+            "icon": "🌱",
+            "title": "Observations save once",
+            "body": "Saving an observation now saves it once and takes you back to the list. Before, it could show an error after saving, and pressing Save again made a copy and told the family again. Save buttons everywhere also stay off until the save has finished.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-04",
+            "icon": "🚫",
+            "title": "Absences in the bell",
+            "body": "When a child is marked not in, the 🔔 bell now lists it: who, which day, the reason and who reported it, whether a parent, an educator, a Safe Arrival answer or an email reply marked it. Directors see their own centres.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-03",
+            "icon": "📜",
+            "title": "Audit log no longer freezes on phones",
+            "body": "The audit log used to rebuild itself every 45 seconds, which could freeze a phone for several seconds. It now checks for new entries first and only refreshes when something has actually happened, and a refresh is less than half the work it was.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-03",
+            "icon": "⚡",
+            "title": "Coming back to the app is quicker",
+            "body": "Switching away from the KiddieTrac app and back no longer restarts it after we release an update - you land right where you left off. New versions now load quietly the next time the app is opened fresh. Unlocking with your fingerprint also opens the app about a second and a half sooner.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor",
+                "guardian",
+                "sales_rep",
+                "reseller_admin"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-03",
+            "icon": "🔐",
+            "title": "Fingerprint sign-in keeps working",
+            "body": "Turn on fingerprint or Face ID once in the app and it keeps signing you in, even after your sign-in time limit. You will not be asked to set it up again. It switches itself off if your password changes or the phone is signed out from Settings.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor",
+                "guardian",
+                "sales_rep",
+                "reseller_admin"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-03",
+            "icon": "📤",
+            "title": "Audit log shows what was exported",
+            "body": "Exports and printouts now show in the audit log with the table, the format, how many rows and the screen they came from. CSV downloads and printouts are recorded too. Other entries show more detail as well, such as the dates of a time-off request or how many emails were moved.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-03",
+            "icon": "🔎",
+            "title": "Audit log says which one",
+            "body": "Every audit log entry now names what it was about: which help article was read, which form was signed, which invoice, note, campaign or walkie message. Older entries show it too. Names only ever come from your own agency.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-03",
+            "icon": "🏅",
+            "title": "Awards signed by you, and more in award history",
+            "body": "Thank-you certificates now carry your own signature: draw it, or tap Use my saved signature. Signed by is whoever sends it. In Award history, each row has a menu to view the award, edit the message or letter, download or print the certificate, and resend it. Automatic awards can carry the signer's saved signature only if that person turns it on in Settings > Educator awards.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-03",
+            "icon": "🏆",
+            "title": "Monthly award reminder",
+            "body": "On the first weekday of each month, admins and directors get a ranked list of last month’s educator points with the top educator, to review and issue awards. Turn it off in Settings, Educator awards.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-03",
+            "icon": "🏅",
+            "title": "Certificate-only awards",
+            "body": "When you reward an educator you can now choose Certificate only: a signed certificate of appreciation with no money attached.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-03",
+            "icon": "🔒",
+            "title": "Stories stay about your child",
+            "body": "Each day story and weekly recap now talks only about your child, even when a group photo caption names other children, and comes from your child care provider by name.",
+            "roles": [
+                "guardian",
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-02",
+            "icon": "🔎",
+            "title": "Filter completed forms by person, form and date",
+            "body": "Forms Manager, Completed: a new Filters button opens a panel to narrow the list by who signed (name or email), which form, and a signed date range, with quick picks for the last 7 or 30 days, this month and this year. The button shows how many filters are on, folds away when you do not need it, and remembers whether you left it open. Search, sorting, paging and export all follow the filters.",
+            "roles": [
+                "agency_admin",
+                "centre_director",
+                "platform_admin"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-02",
+            "icon": "📱",
+            "title": "Connecting email or a calendar in the app comes back to the app",
+            "body": "Signing in with Microsoft or Google to connect a mailbox, a calendar or an RSVP Gmail sender from the phone app now opens in a secure tab inside the app and brings you straight back, signed in, to finish connecting - no more KiddieTrac web sign-in in the phone browser. The sign-in page in a phone browser also now looks like the app.",
+            "roles": [
+                "agency_admin",
+                "centre_director",
+                "platform_admin"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-02",
+            "icon": "📧",
+            "title": "Email a refund receipt again",
+            "body": "In Refunds › History, the ⋮ on any refund now has Email receipt again. Tick the family, add any other email addresses, and add a note if you like. They get the refund receipt and the updated invoice.",
+            "roles": [
+                "agency_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-02",
+            "icon": "↩",
+            "title": "Refunds on the agency overview",
+            "body": "The overview now has a Refunds this month tile, and a Recent refunds card showing the latest five with links to Refunds history. Directors see their own centres. If you have arranged your cards before, add it from Customize widgets.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-02",
+            "icon": "↩",
+            "title": "Invoices show their refunds",
+            "body": "A refunded invoice now has a Refunds section under its totals: each refund, how it was paid back, and what was paid after the refund. The refund email to the family attaches this updated invoice along with the refund receipt.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-02",
+            "icon": "↩",
+            "title": "Refunds in your stats and daily summaries",
+            "body": "The Revenue card on the dashboard now shows what was refunded this month and the net. Refunds also appear in the activity feed, in the admin and director daily summary, and in the parent daily summary on the day a refund is issued.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-02",
+            "icon": "↩",
+            "title": "Refund history: view, edit, receipt and invoice",
+            "body": "Each refund in Refunds > History now has a menu. View shows who approved it, with their signature, when, and from where. Edit lets you correct a refund (with your own signature), and you can open the refund receipt or the original invoice right in the portal.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-02",
+            "icon": "🗂️",
+            "title": "Refunds: choose how it is paid, and a History tab",
+            "body": "When you issue a refund you now choose how it is paid back: to the card automatically (when it was paid by card online), or one of your own payment methods such as Interac e-Transfer, cheque or cash. The family is told how it is coming. Refunds now has a History tab listing every refund issued, with search and a download for each refund receipt.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-02",
+            "icon": "↩️",
+            "title": "Refunds: choose the invoice balance, staff get a copy",
+            "body": "When you issue a refund you now choose whether the invoice stays as billed (the family owes it again) or the amount comes off the invoice. Families now see refunds on every invoice in their billing screen, iLearn ones included. Agency admins and directors get a hidden copy of each refund email; change who in Billing setup > Who gets a copy.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-02",
+            "icon": "🧾",
+            "title": "Refund receipts match payment receipts",
+            "body": "Refund emails now include a refund receipt in the same style as payment receipts, with its own RF number, the invoice it refunds and the original receipt, plus a copy of the original invoice.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-02",
+            "icon": "↩️",
+            "title": "Refund emails include a PDF",
+            "body": "When you refund a family, their email now includes a refund confirmation PDF in the billing header, naming the original invoice and payment. Signing a refund (or any form) with your saved signature no longer resets the screen before you can submit.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-02",
+            "icon": "🏷️",
+            "title": "Choose what a proposal discount comes off",
+            "body": "On a proposal, each discount line now has a \"Comes off\" choice: the monthly fees, the one-time fees, everything, or just the lines you tick. New discounts start on the monthly fees, so a setup fee is no longer discounted unless you choose it.",
+            "roles": [
+                "platform_admin",
+                "sales_rep"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-02",
+            "icon": "⬅️",
+            "title": "Back goes back",
+            "body": "On the phone apps, Back now returns to the screen you were on (the same lead, child or record), even after the app refreshes in the background. With a popup open, Back closes just the popup.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor",
+                "guardian",
+                "sales_rep",
+                "reseller_admin"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-02",
+            "icon": "🌴",
+            "title": "Pictures in out-of-office replies",
+            "body": "Automatic replies in Email › Settings now keep formatting and pictures: paste your signature or a banner straight from Outlook, Word or a signature page, the same as the signature box.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "sales_rep"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-01",
+            "icon": "🔗",
+            "title": "Your own booking link",
+            "body": "Sales › Calendar › 🔗 My booking link gives you a personal link (www.kiddietrac.com/book/your-name) for your email signature or out-of-office reply. People who open it see only the times you are free (your working hours, minus time off, blocked time and meetings). The request comes to you alone, shows on your calendar straight away, and you accept, change or decline it.",
+            "roles": [
+                "platform_admin",
+                "sales_rep"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-01",
+            "icon": "💼",
+            "title": "Pay runs from iLearn",
+            "body": "If your payroll is run in iLearn, HR › Payroll › Pay runs now shows every synced pay period as a run: who was paid (providers, employees and contractors), what is still unpaid, the totals, and each payslip.",
+            "roles": [
+                "agency_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-01",
+            "icon": "⏱️",
+            "title": "Sign-ins time out the same everywhere",
+            "body": "Educators and home visitors are signed out 9 hours after signing in, with a heads-up 5 minutes before. Everyone else is signed out after 30 minutes without use, or 12 hours after signing in. This now works the same on every device.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor",
+                "guardian",
+                "sales_rep",
+                "reseller_admin"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-01",
+            "icon": "📱",
+            "title": "Sent to my phone",
+            "body": "Notifications has a new Sent to my phone tab: every notification sent to your phone or browser, newest first, including alerts that never made a bell notice, and whether each one was delivered.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor",
+                "guardian",
+                "sales_rep",
+                "reseller_admin"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-01",
+            "icon": "♻️",
+            "title": "Restored families re-confirm their account",
+            "body": "When you restore a family, each parent must choose a new password, go through setup again (contact, address and emergency details), add a new photo of themselves and of each enrolled child, and sign the latest Privacy Policy & NDA and privacy notice if they have not already.",
+            "roles": [
+                "agency_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-01",
+            "icon": "🎉",
+            "title": "Welcome back, families",
+            "body": "Restoring a family now opens a short popup: why they are coming back, a note, and their first day back. It is all saved to the family's new Audit log tab with who restored them and when. The family gets a welcome-back email with a link to set a new password, the steps to finish before their first day, and the app download links. Admins and the centre's directors get a hidden copy and a bell notice. A family moved to a new provider by a daily enrollment change now gets that provider's welcome email too.",
+            "roles": [
+                "agency_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-01",
+            "icon": "🏡",
+            "title": "Families move with their children",
+            "body": "When a child's daily enrollment moves every child in a family to another provider, the family now moves to that provider too, so the children show on the right lists. If the children are split between providers, the family stays put and the save tells you. Move to another provider also finishes a move that was only half done.",
+            "roles": [
+                "agency_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-01",
+            "icon": "💵",
+            "title": "Payslip emails get the billing header",
+            "body": "Payslip emails now use the same header as invoice emails: your logo, a Payslip ready chip and the pay period. Amounts stay in the password-protected PDF. Payslips from a connected payroll system are emailed when that system sends them, including to payees without a KiddieTrac login.",
+            "roles": [
+                "agency_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-01",
+            "icon": "🧾",
+            "title": "One receipt per payment, plus an office copy",
+            "body": "When one payment covers several invoices, the family now gets a single receipt listing each invoice, what went on it, and whether it is paid in full or still owing, plus any credit on account. Part payments get a receipt too. In Billing setup > Who gets a copy, you can send a hidden copy of every payment receipt to your office address.",
+            "roles": [
+                "agency_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-01",
+            "icon": "💳",
+            "title": "Credit on account",
+            "body": "When a payment is more than the invoices it pays, the rest goes on the next open invoice, or is kept as a credit that comes off the family's next invoice. It shows on the family's statement.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
         {
             "type": "improved",
             "date": "2026-11-30",
