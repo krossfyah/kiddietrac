@@ -184,7 +184,33 @@ final class WalkieController extends Controller
     }
 
     /** POST walkie/talk {channel} - take the floor and start a transmission. 409 when someone else is talking. */
+    /*
+     * SENT AND RECEIVED (2026-12-04, Anthony: "add an indicator the walkie-talkie to show that the message was sent or
+     * waiting to be sent or error ... sent and received"). The page now keeps every piece of a talk until the server has
+     * it, retries what did not arrive, and holds a talk made with no connection until it can send it. So a start can be
+     * sent twice: its answer was lost, or the page is sending a held talk again. `ref` (the page's own id for the talk)
+     * makes that safe - the second start gets the first one's answer, never a second talk. `replaces` (a talk of mine
+     * that the server closed before all of it arrived, e.g. the connection dropped for longer than the 20 s sweep) is
+     * deleted once the complete copy has started, so people get the whole talk once rather than a broken one and a whole one.
+     */
     public function start(Request $request): JsonResponse
+    {
+        $me = (int) $request->user()->id;
+        $ref = substr((string) preg_replace('/[^A-Za-z0-9-]/', '', (string) $request->input('ref', '')), 0, 40);
+        if ($ref === '') return $this->startTalk($request);
+        $ck = 'walkie-ref:' . $me . ':' . $ref;
+
+        return Cache::lock($ck . ':l', 20)->block(10, function () use ($request, $ck) {
+            $prev = Cache::get($ck);
+            if (is_array($prev)) return response()->json($prev + ['again' => true]);
+            $res = $this->startTalk($request);
+            if ($res->getStatusCode() === 200) Cache::put($ck, $res->getData(true), now()->addHours(2));
+
+            return $res;
+        });
+    }
+
+    private function startTalk(Request $request): JsonResponse
     {
         [$aid, $me, $who] = $this->ctx($request);
         $s = $this->needOn($aid);
@@ -262,6 +288,8 @@ final class WalkieController extends Controller
             $txSet['chunks'] = 1;
         }
         DB::table('walkie_transmissions')->where('id', $txId)->update($txSet);
+        $old = (int) $request->input('replaces', 0);
+        if ($old > 0 && $old !== $txId) rescue(fn () => self::dropMine($old, $me, $aid), null, false);
         // The ring carries the talk (sealed per person, Walkie::bellKey): an open tab plays without asking walkie/inbox.
         $wakeLabel = $to ? 'Direct' : $label;
         $fromName = Walkie::firstName($me);
@@ -284,6 +312,20 @@ final class WalkieController extends Controller
         return response()->json(['id' => $txId, 'recipients' => count($sent), 'skipped' => count($members) - count($sent), 'emergency' => $emergency, 'first' => $first !== null]);
     }
 
+    /** A talk of mine (this agency, the last 2 hours) that a complete re-send replaces: gone, files and all. */
+    private static function dropMine(int $id, int $me, int $aid): void
+    {
+        $t = DB::table('walkie_transmissions')->where('id', $id)->where('speaker_user_id', $me)->where('agency_id', $aid)
+            ->where('started_at', '>=', now()->subHours(2))->first(['id', 'channel', 'live_dir', 'live_swept_at']);
+        if (! $t) return;
+        DB::table('walkie_floor')->where('agency_id', $aid)->where('channel', $t->channel)->where('transmission_id', $id)
+            ->update(['speaker_user_id' => null, 'transmission_id' => null, 'until' => null]);
+        if (! $t->live_swept_at && $t->live_dir) Walkie::dropLive((string) $t->live_dir);
+        DB::table('walkie_recipients')->where('transmission_id', $id)->delete();
+        DB::table('walkie_chunks')->where('transmission_id', $id)->delete();
+        DB::table('walkie_transmissions')->where('id', $id)->delete();
+    }
+
     private function myLive(int $id, int $me): object
     {
         $t = DB::table('walkie_transmissions')->where('id', $id)->where('speaker_user_id', $me)->first();
@@ -297,7 +339,7 @@ final class WalkieController extends Controller
     {
         $me = (int) $request->user()->id;
         $t = $this->myLive($id, $me);
-        if ($t->status !== 'live') return response()->json(['stop' => true, 'message' => 'This talk has ended.']);
+        if ($t->status !== 'live') return response()->json(['stop' => true, 'ended' => true, 'message' => 'This talk has ended.']);
         $seq = (int) $request->input('seq', -1);
         $raw = base64_decode((string) $request->input('data', ''), true);
         abort_unless($seq >= 0 && $seq < Walkie::MAX_PIECES && $raw !== false && $raw !== '' && strlen($raw) <= self::CHUNK_MAX, 422, 'That piece of audio could not be read.');
@@ -318,6 +360,18 @@ final class WalkieController extends Controller
     {
         $me = (int) $request->user()->id;
         $t = $this->myLive($id, $me);
+        // Cancel / a microphone that picked nothing up (2026-12-04): the part that got here goes, rather than being
+        // played to people as a silent or broken talk.
+        if ($request->boolean('discard')) { self::dropMine($id, $me, (int) $t->agency_id); return response()->json(['ok' => true, 'discarded' => true]); }
+        $diag = $request->input('diag');
+        if (is_array($diag)) {
+            $keep = [];
+            foreach (['ns', 'ec', 'agc', 'sr', 'ch', 'lead_ms', 'zero_pct', 'rms_db', 'app', 'warm', 'hp', 'nf_db'] as $k) {
+                if (array_key_exists($k, $diag) && (is_scalar($diag[$k]) || $diag[$k] === null)) $keep[$k] = is_string($diag[$k]) ? substr($diag[$k], 0, 24) : $diag[$k];
+            }
+            rescue(fn () => DB::table('walkie_transmissions')->where('id', $id)->update(['mic_diag' => substr(json_encode($keep), 0, 400)]), null, false);
+        }
+        if ($t->status === 'done') return response()->json(['ok' => true, 'duration_ms' => (int) $t->duration_ms, 'kept' => true, 'already' => true]);
         $want = max(0, min(Walkie::MAX_PIECES, (int) $request->input('chunks', 0)));
         // The last piece may still be on its way: wait for it, briefly.
         for ($i = 0; $i < 8 && $want > 0 && DB::table('walkie_chunks')->where('transmission_id', $id)->count() < $want; $i++) usleep(200000);
@@ -372,6 +426,8 @@ final class WalkieController extends Controller
                 ->orWhere(fn ($e) => $e->where('t.started_at', '>=', now()->subSeconds(90))->where('t.ended_at', '>=', now()->subSeconds(40))))
             ->orderBy('t.id')->limit(10)
             ->get(['t.id', 't.channel', 't.channel_label', 't.speaker_user_id', 't.to_user_id', 't.emergency', 't.status', 't.live_dir', 't.live_key', 't.chunks', 't.started_at']);
+        if ($rows->isNotEmpty()) rescue(fn () => DB::table('walkie_recipients')->where('user_id', $uid)->whereIn('transmission_id', $rows->pluck('id')->all())
+            ->whereNull('received_at')->update(['received_at' => now()]), null, false);   // received (2026-12-04)
         $out = [];
         foreach ($rows as $t) {
             $out[] = ['id' => (int) $t->id, 'from' => Walkie::firstName((int) $t->speaker_user_id), 'from_id' => (int) $t->speaker_user_id,
@@ -399,21 +455,52 @@ final class WalkieController extends Controller
         return response()->json(['live' => array_values(array_filter(self::liveFor($me), fn ($x) => true)), 'replies' => $replies, 'nudges' => self::nudgesFor($aid, $me)] + self::unplayed($aid, $me));
     }
 
-    /** POST walkie/tx/{id}/heard {busy} - played it (or: "Busy, can't talk"). */
+    /**
+     * GET walkie/tx/{id}/receipts (2026-12-04) - for the person who spoke it, in the agency they are active in, and no one
+     * else: how many it went to, how many it reached (received) and heard, and who (colleagues' names - the same people
+     * the channel already shows them). People on Do not disturb / not on shift are counted, not listed as missing.
+     */
+    public function receipts(Request $request, int $id): JsonResponse
+    {
+        [$aid, $me] = $this->ctx($request);
+        $t = DB::table('walkie_transmissions')->where('id', $id)->where('agency_id', $aid)->where('speaker_user_id', $me)->first(['id', 'status', 'recipients']);
+        abort_unless($t, 404, 'That talk was not found.');
+        $n = ['received' => 0, 'heard' => 0, 'busy' => 0, 'dnd' => 0, 'off_shift' => 0];
+        $people = [];
+        foreach (DB::table('walkie_recipients')->where('transmission_id', $id)->limit(1000)->get(['user_id', 'status', 'received_at']) as $r) {
+            if ($r->status === 'dnd' || $r->status === 'off_shift') { $n[$r->status]++; continue; }
+            $st = $r->status === 'busy' ? 'busy' : ($r->status === 'heard' ? 'heard' : ($r->received_at ? 'received' : 'sent'));
+            if ($st !== 'sent') $n['received']++;
+            if ($st === 'heard' || $st === 'busy') $n['heard']++;
+            if ($st === 'busy') $n['busy']++;
+            $people[] = ['name' => Walkie::fullName((int) $r->user_id), 'state' => $st];
+        }
+        $rank = ['sent' => 0, 'received' => 1, 'busy' => 2, 'heard' => 3];
+        usort($people, fn ($a, $b) => [$rank[$a['state']], $a['name']] <=> [$rank[$b['state']], $b['name']]);
+
+        return response()->json(['id' => (int) $t->id, 'live' => $t->status === 'live', 'recipients' => (int) $t->recipients] + $n + ['people' => $people]);
+    }
+
+    /** POST walkie/tx/{id}/heard {busy, got} - played it (or: "Busy, can't talk"); got = it only reached this device. */
     public function heard(Request $request, int $id): JsonResponse
     {
         $me = (int) $request->user()->id;
 
-        return response()->json(self::markHeard($id, $me, (bool) $request->boolean('busy')));
+        return response()->json(self::markHeard($id, $me, (bool) $request->boolean('busy'), (bool) $request->boolean('got')));
     }
 
-    public static function markHeard(int $id, int $me, bool $busy): array
+    public static function markHeard(int $id, int $me, bool $busy, bool $got = false): array
     {
         $r = DB::table('walkie_recipients')->where('transmission_id', $id)->where('user_id', $me)->first();
         abort_unless($r, 404, 'That talk was not found.');
         $now = now();
+        if ($got && ! $busy) {   // RECEIVED only (2026-12-04): the talk reached this device; heard comes when it plays
+            if (! $r->received_at) DB::table('walkie_recipients')->where('id', $r->id)->whereNull('received_at')->update(['received_at' => $now]);
+
+            return ['ok' => true];
+        }
         DB::table('walkie_recipients')->where('id', $r->id)->update(['status' => $busy ? 'busy' : ($r->status === 'busy' ? 'busy' : 'heard'),
-            'heard_at' => $r->heard_at ?: $now, 'replied_at' => $busy ? $now : $r->replied_at]);
+            'heard_at' => $r->heard_at ?: $now, 'replied_at' => $busy ? $now : $r->replied_at, 'received_at' => $r->received_at ?: $now]);
         if ($busy && $r->status !== 'busy') {
             $t = DB::table('walkie_transmissions')->where('id', $id)->first(['speaker_user_id', 'agency_id']);
             if ($t) {
@@ -449,6 +536,9 @@ final class WalkieController extends Controller
         $mine = DB::table('walkie_recipients')->whereIn('transmission_id', $ids ?: [0])->where('user_id', $me)->pluck('status', 'transmission_id');
         $stats = DB::table('walkie_recipients')->whereIn('transmission_id', $ids ?: [0])->select('transmission_id', 'status', DB::raw('count(*) n'))
             ->groupBy('transmission_id', 'status')->get()->groupBy('transmission_id');
+        $rcv = DB::table('walkie_recipients')->whereIn('transmission_id', $ids ?: [0])->whereIn('status', ['sent', 'heard', 'busy'])
+            ->where(fn ($w) => $w->whereNotNull('received_at')->orWhereIn('status', ['heard', 'busy']))
+            ->select('transmission_id', DB::raw('count(*) n'))->groupBy('transmission_id')->pluck('n', 'transmission_id');
         $people = DB::table('users')->whereIn('id', $rows->pluck('speaker_user_id')->merge($rows->pluck('to_user_id'))->filter()->unique()->all() ?: [0])
             ->get(['id', 'first_name', 'last_name', 'preferred_name', 'photo_url', 'sex'])->keyBy('id');
         $nameOf = fn ($id) => ($u = $people[(int) $id] ?? null) ? trim((($u->preferred_name ?: $u->first_name) ?? '') . ' ' . ($u->last_name ?? '')) : '';
@@ -473,7 +563,7 @@ final class WalkieController extends Controller
                 'from' => $isMine ? 'You' : Walkie::fullName((int) $t->speaker_user_id), 'mine' => $isMine, 'emergency' => (bool) $t->emergency,
                 'seconds' => round((int) $t->duration_ms / 1000, 1), 'at' => self::local($t->started_at, $aid), 'my_status' => $mine[$t->id] ?? null,
                 'heard' => $isMine ? (($st['heard'] ?? 0) + ($st['busy'] ?? 0)) : null, 'busy' => $isMine ? ($st['busy'] ?? 0) : null,
-                'sent' => $isMine ? (int) $t->recipients : null] + $extra;
+                'sent' => $isMine ? (int) $t->recipients : null, 'received' => $isMine ? (int) ($rcv[$t->id] ?? 0) : null] + $extra;
         }
 
         return response()->json(['items' => $out, 'retention_days' => Walkie::settings($aid)['retention_days'],
@@ -487,7 +577,7 @@ final class WalkieController extends Controller
         $t = DB::table('walkie_transmissions')->where('id', $id)->where('agency_id', $aid)->where('status', 'done')->first(['id', 'speaker_user_id', 'audio', 'channel_label', 'to_user_id']);
         abort_unless($t && ((int) $t->speaker_user_id === $me || DB::table('walkie_recipients')->where('transmission_id', $id)->where('user_id', $me)->exists()), 404, 'That recording was not found.');
         if ((int) $t->speaker_user_id !== $me) {
-            DB::table('walkie_recipients')->where('transmission_id', $id)->where('user_id', $me)->whereNull('heard_at')->update(['heard_at' => now(), 'status' => DB::raw("IF(status='busy','busy','heard')")]);
+            DB::table('walkie_recipients')->where('transmission_id', $id)->where('user_id', $me)->whereNull('heard_at')->update(['heard_at' => now(), 'received_at' => DB::raw('COALESCE(received_at, NOW())'), 'status' => DB::raw("IF(status='busy','busy','heard')")]);
         }
         Audit::write(['user_id' => $me, 'agency_id' => $aid, 'action' => 'walkie.listen', 'entity_type' => 'walkie_transmission', 'entity_id' => $id,
             'payload' => ['from' => Walkie::fullName((int) $t->speaker_user_id)]]);
@@ -918,6 +1008,6 @@ final class WalkieController extends Controller
     {
         $d = self::deviceUser($request);
 
-        return response()->json(self::markHeard((int) $request->input('tx', 0), (int) $d->user_id, (bool) $request->boolean('busy')));
+        return response()->json(self::markHeard((int) $request->input('tx', 0), (int) $d->user_id, (bool) $request->boolean('busy'), (bool) $request->boolean('got')));
     }
 }

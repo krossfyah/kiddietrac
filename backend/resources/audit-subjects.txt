@@ -683,6 +683,7 @@ walkie/talk/{id}/chunk#id | walkie_transmissions
 walkie/talk/{id}/end#id | walkie_transmissions
 walkie/tx/{id}/audio#id | walkie_transmissions
 walkie/tx/{id}/heard#id | walkie_transmissions
+walkie/tx/{id}/receipts#id | walkie_transmissions
 workforce-funding/components/{id}#id | workforce_wage_components
 workforce-funding/receipts/{id}/void#id | workforce_funding_receipts
 zones/{id}#id | activity_zones

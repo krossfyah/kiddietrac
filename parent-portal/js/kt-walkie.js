@@ -732,7 +732,16 @@
      from the start and no gap. A walkie-talkie is one way at a time (you never talk while a voice plays), so it does not
      need echo cancelling: the plain microphone now, with the browser's own noise suppression (it never mutes) and no
      automatic gain (the leveller below sets the level, the same every time). */
-  var WARM_MS = 30000, AUDIO = { audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: false, channelCount: 1 } };
+  /* NOISE SUPPRESSION OFF (2026-12-04, Anthony: "walkie-talkie again is struggling to provide clear messages - see the
+     last message sent by Safia to me"). Her talk #372 was 82 % digital near-zero (below -78 dBFS, far under any real
+     room) in short holes between and inside words; 17 of the talks since 2026-11-30 had 20 %+ of it. The holes come from
+     the browser's own noise suppression (WebRTC's, which the Android app's WebView uses too): fed the same speech over a
+     room through Chrome's microphone, noiseSuppression:true pushed the room between and under the words to -73 dBFS
+     (18.7 % of samples below mu-law's zero step); noiseSuppression:false kept the room and every word. In a childcare
+     room the children ARE the noise, so it cut into the speaker's own words. "It never mutes" (the note above) was
+     wrong. Now the plain microphone, and our own gentle noise handling in level(): a 100 Hz high-pass (take) and a
+     downward expander that lowers the room between words by up to 9 dB - never to silence. */
+  var WARM_MS = 30000, AUDIO = { audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } };
   /* RECORDING STARTS THE MOMENT THE FINGER LANDS (2026-11-29, Anthony: "as soon as you press the mic for walkie-talkie it
      needs to record right away - we noticed it takes a few milliseconds to do so - full sweep"). What was slow:
        - the warm microphone went cold 30 s after the screen opened (WARM_MS ran from the button being drawn, not from
@@ -809,7 +818,27 @@
     return e;
   }
   function stopEngine() { var e = S.eng; S.eng = null; if (!e) return; e.tk = null; try { e.proc.onaudioprocess = null; e.proc.disconnect(); e.src.disconnect(); } catch (x) {} }
+  /* WHAT THE MICROPHONE REALLY GAVE (2026-12-04). Talks #319/#348/#291 began with 1.2-2.3 s of digital zero and #354
+     was ALL zero (the phone gave the page no microphone - another app had it, or it was waking up) and was still sent
+     as a normal talk. Now, before anything else: until the microphone gives a real sample (MIC_REAL, about -70 dBFS -
+     every working microphone's own hiss is above it) nothing is kept, so a dead start is not sent; after 1.5 s of
+     nothing while held the speaker is told; a talk that never got real sound is not sent at all (talkEnd). Raw
+     near-zero is counted for the talk's microphone diagnostics. Then a 100 Hz high-pass (rumble, handling, wind). */
+  var MIC_REAL = 3e-4, MU_ZERO = 4 / 32767, HP_A = 0.962;
   function take(tk, v) {
+    var a0 = v < 0 ? -v : v;
+    if (!tk.real) {
+      if (a0 < MIC_REAL) {
+        tk.lead = (tk.lead || 0) + 1;
+        if (tk.duck > 0) tk.duck--;   // the beep window still runs in real time
+        if (tk.lead === RATE * 3 / 2 && !tk.released && !tk.quietTold) { tk.quietTold = true; toast('🎙', 'Your microphone is not picking anything up', 'Another app may be using it. Let go, close that app, and try again.', '#B45309'); }
+        return;
+      }
+      tk.real = true;
+    }
+    tk.rawN = (tk.rawN || 0) + 1; tk.rawSq = (tk.rawSq || 0) + v * v;
+    if (a0 < MU_ZERO) tk.rawZero = (tk.rawZero || 0) + 1;
+    var hy = HP_A * ((tk.hpy || 0) + v - (tk.hpx || 0)); tk.hpx = v; tk.hpy = hy; v = hy;
     if (tk.duck > 0) {   // the leaked beep: quiet, and left out of the leveller's measuring (dkFrom..dkTo in tk.buf)
       v *= tk.duck > DUCK_FADE ? DUCK_LOW : DUCK_LOW + (1 - DUCK_LOW) * (1 - tk.duck / DUCK_FADE); tk.duck--;
       if (tk.dkTo !== tk.fill) tk.dkFrom = tk.fill;
@@ -937,6 +966,7 @@
     tk.goT = setTimeout(function () { tk.go(null); }, START_WAIT_MS);
     function started(r) {
       tk.id = r.id;
+      if (tk.discardOnStart) { api().post('/walkie/talk/' + tk.id + '/end', { chunks: 0, discard: true }, { quiet: true }).catch(function () {}); return; }
       if (tk.failed || tk.forced) { api().post('/walkie/talk/' + tk.id + '/end', { chunks: 0 }, { quiet: true }).catch(function () {}); return; }   // no microphone / let go of
       tk.ack = r;
       if (tk.liveUi && !tk.released) ui && ui.state('live', r);   // now with how many are hearing
@@ -984,14 +1014,24 @@
          its own level, but it does not count as the first words, so a leaked beep never sets a low gain;
        - after that, as before: the gain comes down at once and goes up at most 2x per piece. */
   var LV_FRAME = 320, LV_SPEECH = 960;   // 20 ms frames; 60 ms of sound = speech has started
+  /* OUR OWN NOISE HANDLING (2026-12-04, replaces the browser's noise suppression - see AUDIO). The room's floor (tk.nf)
+     follows the quietest 20 ms frames (down fast, up slowly); a frame is speech when it is well over that floor (and over
+     LV_GATE), so the level is set from the voice, never from the children around it. Frames that are not speech are
+     turned down by up to EX_MIN (-9 dB), eased frame to frame - the room stays audible, the voice never gets holes. */
+  var EX_MIN = 0.35, NF_OVER = 3;
   function level(tk, n) {
-    var sq = 0, act = 0, pk = 0, i, j, mv = micVol(), lo = Math.min(1, mv);
+    var sq = 0, act = 0, pk = 0, i, j, mv = micVol(), lo = Math.min(1, mv), ex = [];
     for (i = 0; i < n; i += LV_FRAME) {
       var fs = 0, m = Math.min(n, i + LV_FRAME);
       for (j = i; j < m; j++) fs += tk.buf[j] * tk.buf[j];
-      if (tk.dkTo !== undefined && i >= tk.dkFrom && m <= tk.dkTo) continue;   // the quietened beep is not speech
+      if (tk.dkTo !== undefined && i >= tk.dkFrom && m <= tk.dkTo) { ex.push(1); continue; }   // the quietened beep is not speech
       for (j = i; j < m; j++) { var ab = tk.buf[j] < 0 ? -tk.buf[j] : tk.buf[j]; if (ab > pk) pk = ab; }
-      if (Math.sqrt(fs / (m - i)) > LV_GATE) { sq += fs; act += m - i; }
+      var fr = Math.sqrt(fs / (m - i));
+      tk.nf = !tk.nf ? Math.max(fr, 1e-4) : (fr < tk.nf ? tk.nf * 0.6 + fr * 0.4 : tk.nf * 1.004);
+      if (tk.nf < 1e-4) tk.nf = 1e-4;
+      var isSp = fr > LV_GATE && fr > tk.nf * NF_OVER;
+      if (isSp) { sq += fs; act += m - i; }
+      ex.push(isSp ? 1 : Math.max(EX_MIN, Math.min(1, fr > tk.nf * 1.5 ? 0.7 : EX_MIN)));
     }
     tk.dkFrom = tk.dkTo = undefined;
     var rms = act ? Math.sqrt(sq / act) : 0, g0 = tk.lvg, want, g1;
@@ -999,7 +1039,12 @@
     else want = g0 || lo;   // silence: hold the gain it had
     if (!tk.lvSpoke && tk.seq !== 0 && act >= LV_SPEECH) { tk.lvSpoke = true; g0 = g1 = want; }   // the first words: their own level at once
     else { if (!g0 || want < g0) g0 = want; g1 = Math.min(want, g0 * 2); }   // down at once, up at most 2x per piece
-    for (i = 0; i < n; i++) tk.buf[i] = soft(tk.buf[i] * (g0 + (g1 - g0) * i / n));
+    var exPrev = tk.exg || 1;
+    for (i = 0; i < n; i++) {
+      var fi = (i / LV_FRAME) | 0, et = ex[fi] !== undefined ? ex[fi] : 1, e0 = fi ? ex[fi - 1] : exPrev, ef = e0 + (et - e0) * ((i % LV_FRAME) / LV_FRAME);
+      tk.buf[i] = soft(tk.buf[i] * (g0 + (g1 - g0) * i / n) * ef);
+    }
+    tk.exg = ex.length ? ex[ex.length - 1] : exPrev;
     tk.lvg = g1;
   }
   function piece(tk) {
@@ -1034,6 +1079,14 @@
     var tk = S.talk; if (!tk) return;
     tk.released = true;
     tk.why = (S.endWhy || 'other') + '&held=' + (Date.now() - tk.t0); S.endWhy = '';
+    var micDead = tk.stream && !tk.real && (tk.lead || 0) > RATE * 0.4;   // held long enough to talk, and the microphone gave nothing
+    if (micDead) {
+      tk.forced = true; teardown(tk); if (S.talk === tk) S.talk = null; tk.ui && tk.ui.state('idle');
+      if (tk.id) api().post('/walkie/talk/' + tk.id + '/end', { chunks: 0, discard: true }, { quiet: true }).catch(function () {});
+      else if (tk.sent) tk.discardOnStart = true;
+      micFail(tk.ui);
+      return;
+    }
     if (!tk.sent && !(tk.stream && (tk.fill > 0 || tk.seq > 0))) {   // let go before anything was recorded: no talk at all
       tk.forced = true; teardown(tk); if (S.talk === tk) S.talk = null; tk.ui && tk.ui.state('idle'); return;
     }
@@ -1048,9 +1101,36 @@
     S.talk = null;
     var ui = tk.ui;
     ui && ui.state('idle');   // the button lets go at once; "Sent · 2.1s" follows when the server has it all
-    Promise.all(tk.ups).then(function () { return api().post('/walkie/talk/' + tk.id + '/end?why=' + tk.why, { chunks: tk.seq }, { quiet: true }); }).then(function (r) {
+    var dg = micDiag(tk);
+    // Real sound at first, then the microphone went (almost) entirely to digital zero: another app took it. Not sent.
+    if (dg.zero_pct >= 90 && (tk.rawN || 0) > RATE) {
+      Promise.all(tk.ups).then(function () { return api().post('/walkie/talk/' + tk.id + '/end', { chunks: tk.seq, discard: true, diag: dg }, { quiet: true }); }).catch(function () {});
+      micFail(ui); return;
+    }
+    Promise.all(tk.ups).then(function () { return api().post('/walkie/talk/' + tk.id + '/end?why=' + tk.why, { chunks: tk.seq, diag: dg }, { quiet: true }); }).then(function (r) {
       ui && ui.state('idle', r); if (S.view) S.view.history();
     }, function () { ui && ui.state('idle'); });
+  }
+
+  /* The talk's microphone, for the record (walkie_transmissions.mic_diag): what was really applied, how long it gave
+     nothing at the start, how much raw near-zero, its level, a short hash of its name, the app build. */
+  function micDiag(tk) {
+    var o = {}, tr = null;
+    try { tr = tk.stream && tk.stream.getAudioTracks()[0]; var s = tr && tr.getSettings ? tr.getSettings() : {}; o.ns = s.noiseSuppression === undefined ? null : !!s.noiseSuppression; o.ec = s.echoCancellation === undefined ? null : !!s.echoCancellation; o.agc = s.autoGainControl === undefined ? null : !!s.autoGainControl; o.sr = s.sampleRate || (S.eng && S.eng.c && S.eng.c.sampleRate) || null; } catch (e) {}
+    try { var lb = (tr && tr.label) || '', h = 2166136261; for (var i = 0; i < lb.length; i++) { h ^= lb.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } o.ch = lb ? h.toString(36) : ''; } catch (e) {}
+    o.lead_ms = Math.round((tk.lead || 0) * 1000 / RATE);
+    o.zero_pct = tk.rawN ? Math.round(1000 * (tk.rawZero || 0) / tk.rawN) / 10 : 100;
+    o.rms_db = tk.rawN ? Math.round(10 * Math.log10((tk.rawSq || 0) / tk.rawN + 1e-12)) : null;
+    o.nf_db = tk.nf ? Math.round(20 * Math.log10(tk.nf)) : null;
+    o.hp = 1; o.warm = !!(S.lat && S.lat.warm);
+    o.app = S.nativeBuild ? 'android b' + S.nativeBuild : 'web';
+    return o;
+  }
+  /* The microphone gave nothing (or was taken away): say so where the person was talking, in plain words. */
+  function micFail(ui) {
+    var msg = T('Not sent: your microphone didn\'t pick anything up. Another app may be using it - close it and try again.');
+    try { var el = ui && ui.stEl && ui.stEl(); if (el) { el.textContent = '⚠️ ' + msg; el.classList.add('wt-out-fail'); } } catch (e) {}
+    toast('🎙', 'Not sent: your microphone didn\'t pick anything up', 'Another app may be using it - close it and try again.', '#DC2626');
   }
 
   /* ---- boot ---- */
