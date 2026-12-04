@@ -68,6 +68,11 @@
 
   function apply() {
     var el = d.documentElement;
+    /* INSIDE THE WEBSITE'S DEMO PHONE THE FRAME OWNS THE INSETS (2026-12-04). kt-demo-frame.js writes --kt-safe-top /
+       --kt-safe-bottom from the phone it is drawn in (the drawn island) or, full screen on a real phone, from the insets
+       the page measured - an iframe's own env() is always 0. Measuring here as well rewrote them on every resize: on an
+       iPhone this file took the demo for a Safari tab and put 0 back, the header under the camera again. */
+    if (el.classList.contains('kt-demo-frame')) { return; }
     var top = envInset('top');
     var bottom = envInset('bottom');
 

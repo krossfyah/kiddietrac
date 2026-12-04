@@ -134,18 +134,32 @@
      when its window is under 700px wide (a real phone) and drawn otherwise - but a window resized across 700px after
      launch redrew the bezel around a bare app (or the reverse). The page now says so (kt-demo-bare) and setBare() below
      re-shapes the app in place: insets, corners, the status band. No relaunch, so nobody is signed out. */
-  var top = st.bare ? 0 : (st.kind === 'ios' ? 59 : 32);
+  /* THE REAL PHONE'S INSETS WHEN BARE (2026-12-04). Anthony, 2026-12-04: "the customer experience the cut out at the phone top needs to be considered and shift the
+   kiddietrac stuff below it like a true phone". Full screen on a real phone (bare) the page is edge to edge
+   (viewport-fit=cover), so a phone with a notch / Dynamic Island / home indicator reports insets - but an iframe always
+   reads env(safe-area-inset-*) as 0, and the bare app was given a 0 top: its header, the sign-in logo and the page's own
+   "Get a demo login" pill sat under the camera. The page now measures its real insets and hands them to the app.
+     real = what the page measured (&kt_inset=top,bottom on the launch, then kt-demo-insets messages). */
+  var real = { top: 0, bottom: 0 };
+  try {
+    var ki = /[?&]kt_inset=(\d{1,3}),(\d{1,3})(?:&|$)/.exec(w.location.search || '');
+    if (ki) real = { top: Math.min(80, +ki[1]), bottom: Math.min(60, +ki[2]) };
+    else if (!hint[1] && st.real) real = st.real;   // dashboard.html after sign-in: the launch's numbers, kept with the state
+    st.real = real; sset(KEY, JSON.stringify(st));
+  } catch (e) {}
+  var top = st.bare ? real.top : (st.kind === 'ios' ? 59 : 32);
   /* Bare = the demo phone full screen on a real phone (no drawn bezel). The demo still draws its home indicator /
      gesture bar over the bottom of the app (it is the swipe-up-to-close control), so the app keeps room under its bottom
      bar for it, as the real app does above the system bar - with 0 here the bar sat over the bottom-bar labels
      (2026-10-31, Anthony: "the app is slightly off the display"). iOS bar: 5px at 9px up; Android: 4px at 7px up. */
-  var bottom = st.bare ? (st.kind === 'ios' ? 22 : 18) : (st.kind === 'ios' ? 34 : 20);
+  var bottom = st.bare ? (st.kind === 'ios' ? 22 : 18) + real.bottom : (st.kind === 'ios' ? 34 : 20);
   function shape() {
-    top = st.bare ? 0 : (st.kind === 'ios' ? 59 : 32);
-    bottom = st.bare ? (st.kind === 'ios' ? 22 : 18) : (st.kind === 'ios' ? 34 : 20);
+    top = st.bare ? real.top : (st.kind === 'ios' ? 59 : 32);
+    // Bare: room for the demo's own swipe-up bar, which the page lifts above the phone's home indicator (real.bottom).
+    bottom = st.bare ? (st.kind === 'ios' ? 22 : 18) + real.bottom : (st.kind === 'ios' ? 34 : 20);
     root.classList.add('kt-demo-frame', 'kt-demo-' + st.kind, 'kt-app', 'kt-native');
     root.classList.toggle('kt-demo-bare', !!st.bare);
-    root.classList.toggle('kt-ios-inset-fallback', st.kind === 'ios' && !st.bare);
+    root.classList.toggle('kt-ios-inset-fallback', st.kind === 'ios' && top > 0);
     root.style.setProperty('--kt-safe-top', top + 'px');
     root.style.setProperty('--kt-safe-bottom', bottom + 'px');
     if (st.bare) root.style.removeProperty('--kt-screen-radius');
@@ -261,7 +275,7 @@
     // The navy band under the phone's clock, as the app paints it (its own #kt-statusfill is for the native shell only).
     // Drawn phone only: a bare app (full screen on a real phone) has no drawn status bar to fill.
     fill = function () {
-      if (st.bare || d.getElementById('kt-demo-statusfill') || !d.body) return;
+      if ((st.bare && !real.top) || d.getElementById('kt-demo-statusfill') || !d.body) return;   // bare: only under a real cut-out
       var f = d.createElement('div'); f.id = 'kt-demo-statusfill';
       f.style.cssText = 'position:fixed;top:0;left:0;right:0;height:var(--kt-safe-top,0px);background:' + band + ';z-index:2147483600;pointer-events:none;transition:background .3s';
       root.appendChild(f);
@@ -286,7 +300,7 @@
     st.bare = b; sset(KEY, JSON.stringify(st));
     shape();
     var f = d.getElementById('kt-demo-statusfill');
-    if (b) { if (f) f.remove(); } else fill();
+    if (b && !real.top) { if (f) f.remove(); } else fill();
     try { w.dispatchEvent(new Event('resize')); } catch (e) {}
   }
 
@@ -338,6 +352,15 @@
       sset('kt_demo_mute', m.on ? '0' : '1');
     } else if (m.type === 'kt-demo-bare') {
       setBare(m.on);
+    } else if (m.type === 'kt-demo-insets') {
+      var nt = Math.max(0, Math.min(80, parseInt(m.top, 10) || 0)), nb = Math.max(0, Math.min(60, parseInt(m.bottom, 10) || 0));
+      if (nt !== real.top || nb !== real.bottom) {
+        real = { top: nt, bottom: nb }; st.real = real; sset(KEY, JSON.stringify(st));
+        shape();
+        var sf = d.getElementById('kt-demo-statusfill');
+        if (st.bare && !real.top) { if (sf) sf.remove(); } else fill();
+        try { w.dispatchEvent(new Event('resize')); } catch (e) {}
+      }
     } else if (m.type === 'kt-demo-volume') {
       var v = parseInt(m.value, 10); if (isFinite(v)) sset('kt_demo_vol', String(Math.max(0, Math.min(100, v))));
     } else if (!demoPerson()) {

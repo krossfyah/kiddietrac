@@ -242,7 +242,7 @@
   var base=window.fetch;window.fetch=function(input,init){var u='',m='GET';try{u=String((input&&input.url)||input);m=String((init&&init.method)||(input&&input.method)||'GET').toUpperCase();}catch(e){}if(m!=='GET'||!API.test(u))return base.apply(this,arguments);var self=this,args=arguments;return slot(u).then(function(free){var p;try{p=base.apply(self,args);}catch(e){free();throw e;}p.then(free,free);return p;});};}catch(e){}})();</script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <!-- The website's demo phone (kiddietrac.com/demo-phone.html): inert unless framed by kiddietrac.com with ?kt_frame. -->
-  <script src="/js/kt-demo-frame.js?v=20261201dph2"></script>
+  <script src="/js/kt-demo-frame.js?v=20261204notch"></script>
   <script src="/js/kt-brand-header.js?v=20261030bl"></script>
   <!-- Warm the API connection so the first boot call skips the TLS/DNS handshake. -->
   <link rel="preconnect" href="https://api.kiddietrac.com" crossorigin>
@@ -461,7 +461,7 @@ document.documentElement.appendChild(d);}}catch(e){}})();</script>
   <link rel="stylesheet" href="/css/kt-fullwidth.css?v=popalign1126">
   <link rel="stylesheet" href="/css/kt-consistency-polish.css?v=20261127lf1">
   <link rel="stylesheet" href="/css/kt-buttons.css?v=20260811actionbtn">
-  <script src="/js/kt-ios-safearea.js?v=20261106gd14"></script>
+  <script src="/js/kt-ios-safearea.js?v=20261204notch"></script>
   <link rel="stylesheet" href="/css/kt-mobile-app.css?v=20261129rw1">
   <link rel="stylesheet" href="/css/kt-mobile-tint.css?v=20261105emoji">
   <link rel="stylesheet" href="/css/kt-mobile-brand-fix.css?v=20260810restore">
