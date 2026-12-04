@@ -83,6 +83,7 @@ class MinuteBatchCommand extends Command
             'kt:award-reminders' => 14,   // monthly review-and-issue-awards reminder (AwardReminder, 2026-12-02)
             'kt:mail-gate-watch --hours=2 --fix' => 14,
             'kt:cold-reach' => 14,
+            'kt:teams-transcripts' => 14,   // sales@ Teams meetings: auto-record new ones, transcripts onto leads (TeamsRecording, 2026-12-04)
         ],
     ];
 

@@ -135,6 +135,44 @@ class SalesActivityFileController extends Controller
     }
 
     /**
+     * A transcript that arrived without an upload (2026-12-04, App\Support\TeamsRecording pulls Teams transcripts from
+     * Microsoft Graph): stored and written into the entry exactly as an uploaded .vtt would be. Returns the file id.
+     */
+    public static function fileTranscript(SalesActivity $a, string $name, string $vtt): ?int
+    {
+        try {
+            $relDir = self::FOLDER . '/' . $a->lead_id;
+            $disk = Storage::disk('public');
+            $disk->makeDirectory($relDir);
+            self::protectFolder($disk->path(self::FOLDER));
+            $stored = (string) Str::uuid() . '.vtt';
+            $final = $disk->path($relDir . '/' . $stored);
+            if (file_put_contents($final, $vtt) === false) return null;
+            $text = self::transcriptText($final, 'vtt');
+            $id = DB::table('sales_activity_files')->insertGetId([
+                'activity_id' => $a->id, 'lead_id' => $a->lead_id, 'kind' => 'transcript',
+                'original_name' => mb_substr($name, 0, 255), 'file_url' => '/storage/' . $relDir . '/' . $stored,
+                'mime' => 'text/vtt', 'size' => strlen($vtt),
+                'transcript_text' => $text !== null ? mb_substr($text, 0, 1000000) : null,
+                'uploaded_by_id' => null, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            try {
+                \App\Support\Audit::write(['user_id' => null, 'agency_id' => null,
+                    'action' => 'sales.activity_file_added', 'entity_type' => 'sales_lead', 'entity_id' => $a->lead_id,
+                    'payload' => json_encode(['summary' => 'Teams transcript "' . $name . '" filed automatically on lead #' . $a->lead_id,
+                        'activity_id' => $a->id, 'file_id' => $id, 'bytes' => strlen($vtt)]),
+                    'created_at' => now()]);
+            } catch (\Throwable $e) {
+            }
+            if ($text) self::writeDiscussion($a, $name, $text, $final, 'vtt');
+            return (int) $id;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Teams transcript filing failed', ['activity' => $a->id, 'error' => $e->getMessage()]);
+            return null;
+        }
+    }
+
+    /**
      * WHAT WAS DISCUSSED, IN THE ENTRY (2026-10-09: "with uploading the transcript can you
      * auto populate the transcript to the activity and history to be logged on what was
      * discussed?"). A header (the file, who spoke, how long), then the conversation, speaker

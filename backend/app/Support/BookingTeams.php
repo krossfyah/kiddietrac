@@ -140,6 +140,10 @@ class BookingTeams
             if ($r->status() === 403 || $r->status() === 401) return ['error' => 'permission', 'detail' => (string) $r->json('error.message')];
             if (! $r->successful()) return ['error' => 'failed', 'detail' => $r->status() . ' ' . $r->json('error.message')];
             $url = (string) ($r->json('onlineMeeting.joinUrl') ?? '');
+            /* RECORDS ITSELF (2026-12-04, TeamsRecording): recording + transcription start automatically, so the transcript
+               can be filed on the lead. Best effort: Graph may not know the meeting for a few seconds, and without the
+               OnlineMeetings permission it is refused - kt:teams-transcripts tries again for meetings booked from now on. */
+            if ($url !== '') { try { \App\Support\TeamsRecording::enableAuto($url); } catch (\Throwable $e) {} }
             return $url !== '' ? ['url' => $url, 'event_id' => (string) $r->json('id')] : ['error' => 'failed', 'detail' => 'no join link returned', 'event_id' => (string) $r->json('id')];
         } catch (\Throwable $e) {
             Log::warning('Teams meeting create failed', ['booking' => $b->id ?? null, 'error' => $e->getMessage()]);
