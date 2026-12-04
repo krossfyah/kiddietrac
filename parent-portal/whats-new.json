@@ -2,6 +2,31 @@
     "updated": "2026-12-04",
     "entries": [
         {
+            "type": "new",
+            "date": "2026-12-04",
+            "icon": "🗣️",
+            "title": "Complaints log",
+            "body": "Record every complaint about your program in one place: who raised it, what it was about, how you followed it up and what came of it. Directors see their own locations. Download any month as a printout or spreadsheet. Find it under Complaints log.",
+            "roles": [
+                "agency_admin",
+                "centre_director",
+                "platform_admin"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-04",
+            "icon": "🏔️",
+            "title": "Alberta family day homes",
+            "body": "For Alberta agencies: day homes are checked against the Alberta limits (6 children, no more than 3 aged 3 and under and 2 aged 2 and under, your own children counted in the age limits). Reportable incidents get a Child Care Connect checklist with the 24-hour and 2-working-day deadlines and reminders, plus a printable record. The Complaints log makes the monthly Complaint Record.",
+            "roles": [
+                "agency_admin",
+                "centre_director",
+                "platform_admin",
+                "educator"
+            ]
+        },
+        {
             "type": "improved",
             "date": "2026-12-04",
             "icon": "🔒",

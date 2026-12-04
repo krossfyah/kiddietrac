@@ -1826,6 +1826,13 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::get('/incidents/{id}/alberta',               [\App\Http\Controllers\Api\AlbertaIncidentController::class, 'show'])->whereNumber('id');
             Route::post('/incidents/{id}/alberta',              [\App\Http\Controllers\Api\AlbertaIncidentController::class, 'record'])->whereNumber('id');
             Route::get('/incidents/{id}/alberta-report.pdf',    [\App\Http\Controllers\Api\AlbertaIncidentController::class, 'reportPdf'])->whereNumber('id');
+            // Complaints log (2026-12-04): any agency; Alberta day home agencies send the month's record to the ministry.
+            Route::get('/complaints',                            [\App\Http\Controllers\Api\ComplaintController::class, 'index']);
+            Route::get('/complaints/monthly-record',             [\App\Http\Controllers\Api\ComplaintController::class, 'monthlyRecord']);
+            Route::post('/complaints',                           [\App\Http\Controllers\Api\ComplaintController::class, 'store']);
+            Route::get('/complaints/{id}',                       [\App\Http\Controllers\Api\ComplaintController::class, 'show'])->whereNumber('id');
+            Route::patch('/complaints/{id}',                     [\App\Http\Controllers\Api\ComplaintController::class, 'update'])->whereNumber('id');
+            Route::post('/complaints/{id}/notes',                [\App\Http\Controllers\Api\ComplaintController::class, 'addNote'])->whereNumber('id');
 
             // v21: AI Lesson Plan Generator
             Route::get('/lesson-plans-ai',                       [AiLessonPlanController::class, 'index']);

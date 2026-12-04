@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 class AlbertaIncidentDeadlinesCommand extends Command
 {
     protected $signature = 'kt:ab-incident-deadlines {--dry : list, send nothing} {--agency= : one agency only}';
-    protected $description = 'Bells for Alberta reportable incidents: Child Care Connect report, written report, investigation deadlines';
+    protected $description = 'Bells for Alberta: reportable-incident deadlines (Child Care Connect) and the monthly Complaint Record';
 
     public function handle(): int
     {
@@ -66,6 +66,34 @@ class AlbertaIncidentDeadlinesCommand extends Command
                     if ($rows) { Notify::write($rows); $sent += count($rows); }
                 }
             }
+        }
+        // THE MONTHLY COMPLAINT RECORD (FDH Program Standard 2): on the first working days of a month, once, the agency
+        // admins are reminded to send last month's record to the ministry (Complaints log > Monthly record).
+        foreach ($agencyIds as $agencyId) {
+            $tz = \App\Support\AgencyTime::tz($agencyId) ?: 'America/Edmonton';
+            $local = Carbon::now($tz);
+            if ($local->day > 5 || $local->hour < 8) continue;
+            $last = $local->copy()->startOfMonth()->subMonth();
+            $key = 'ab-complaint-record:' . $agencyId . ':' . $last->format('Y-m');
+            if (\Illuminate\Support\Facades\Cache::has($key)) continue;
+            // Family day home agencies only (Jurisdictions CA-AB complaints.only).
+            $only = (array) (\App\Support\Jurisdictions::profile('CA-AB')['complaints']['only'] ?? []);
+            if ($only && ! DB::table('centres')->where('agency_id', $agencyId)->whereNull('deleted_at')->whereIn('license_type', $only)->exists()) continue;
+            $n = DB::table('complaints')->where('agency_id', $agencyId)
+                ->where('received_at', '>=', $last->copy()->utc())->where('received_at', '<', $last->copy()->addMonth()->utc())->count();
+            $admins = DB::table('role_assignments')->where('active', true)->where('role', 'agency_admin')->where('agency_id', $agencyId)
+                ->pluck('user_id')->map(fn ($v) => (int) $v)->unique()->values()->all();
+            $this->line(($dry ? '[dry] ' : '') . "complaint record {$last->format('Y-m')} agency {$agencyId}: {$n} complaint(s) -> " . count($admins) . ' admin(s)');
+            if ($dry || ! $admins) continue;
+            \Illuminate\Support\Facades\Cache::put($key, now()->toIso8601String(), now()->addDays(45));
+            $rows = [];
+            foreach ($admins as $uid) {
+                $rows[] = ['agency_id' => $agencyId, 'user_id' => $uid, 'type' => 'general', 'title' => '📋 Send the ' . $last->format('F') . ' Complaint Record',
+                    'body' => $n . ' complaint' . ($n === 1 ? '' : 's') . ' received in ' . $last->format('F Y') . '. Complaints log → Monthly record makes the printout to send to the ministry.',
+                    'data' => json_encode(['link' => '#complaints', 'agency_id' => $agencyId]), 'created_at' => now()];
+            }
+            Notify::write($rows);
+            $sent += count($rows);
         }
         if ($sent) $this->info("Sent {$sent} bell(s).");
 
