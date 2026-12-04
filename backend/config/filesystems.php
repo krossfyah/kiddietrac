@@ -48,6 +48,10 @@ return [
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
+            // Same group-shared rule as 'local' (2026-12-04): Flysystem makes folders 0755 by default, which ignores
+            // the umask(0002) in bootstrap/app.php. A lead's folder made by the scheduler (krossfyah) then refused
+            // the web app's upload (prxgmnggjv): "Permission denied" adding a Teams transcript to lead 90.
+            'permissions' => ['file' => ['public' => 0664, 'private' => 0660], 'dir' => ['public' => 0775, 'private' => 0770]],
         ],
 
         's3' => [
