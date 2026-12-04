@@ -1826,6 +1826,7 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::get('/incidents/{id}/alberta',               [\App\Http\Controllers\Api\AlbertaIncidentController::class, 'show'])->whereNumber('id');
             Route::post('/incidents/{id}/alberta',              [\App\Http\Controllers\Api\AlbertaIncidentController::class, 'record'])->whereNumber('id');
             Route::get('/incidents/{id}/alberta-report.pdf',    [\App\Http\Controllers\Api\AlbertaIncidentController::class, 'reportPdf'])->whereNumber('id');
+            Route::get('/incidents/{id}/alberta-notice.pdf',    [\App\Http\Controllers\Api\AlbertaIncidentController::class, 'noticePdf'])->whereNumber('id');
             // Complaints log (2026-12-04): any agency; Alberta day home agencies send the month's record to the ministry.
             Route::get('/complaints',                            [\App\Http\Controllers\Api\ComplaintController::class, 'index']);
             Route::get('/complaints/monthly-record',             [\App\Http\Controllers\Api\ComplaintController::class, 'monthlyRecord']);
@@ -2287,6 +2288,9 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
         Route::delete('/household-residents/{id}',             [\App\Http\Controllers\Api\StaffComplianceController::class, 'residentDelete'])->whereNumber('id');
         Route::post  ('/household-residents/{id}/checks',      [\App\Http\Controllers\Api\StaffComplianceController::class, 'checkStore'])->whereNumber('id');
         Route::delete('/household-resident-checks/{id}',       [\App\Http\Controllers\Api\StaffComplianceController::class, 'checkDelete'])->whereNumber('id');
+        // The day home educator's own children, birth dates only (Alberta, 2026-12-04; App\Support\OwnChildren).
+        Route::post  ('/household/{centre}/own-children',      [\App\Http\Controllers\Api\StaffComplianceController::class, 'ownChildStore'])->whereNumber('centre');
+        Route::delete('/household-own-children/{id}',          [\App\Http\Controllers\Api\StaffComplianceController::class, 'ownChildDelete'])->whereNumber('id');
     });
 
     // Educators: their own children's emergency cards, and texting/emailing those children's

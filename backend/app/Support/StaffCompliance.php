@@ -21,6 +21,11 @@ use Illuminate\Support\Facades\DB;
  *    year starts) → approved hours this year against the requirement;
  *  - the staff registry number when the profile names a registry (Ohio OPIN).
  * A jurisdiction with none of these (Ontario today) is `enabled: false`: nothing changes.
+ *
+ * 2026-12-04 (Alberta day homes): a certification may be `required` (due from the hire date, no grace period), and a
+ * certification or check may carry `applies_to` = ['roles' => [...], 'license_types' => [...]] — it is owed only by
+ * someone holding one of those roles, active, at an open centre of one of those licence types in this agency (Alberta:
+ * first aid and the Child Intervention record check for day home educators). Entries without it apply to everyone.
  */
 final class StaffCompliance
 {
@@ -29,7 +34,7 @@ final class StaffCompliance
     public static function rules(int $agencyId): array
     {
         $p = Jurisdictions::forAgency($agencyId);
-        $certs = array_values(array_filter((array) ($p['certifications'] ?? []), fn ($c) => ! empty($c['within_days_of_hire']) || ! empty($c['within_months_of_hire'])));
+        $certs = array_values(array_filter((array) ($p['certifications'] ?? []), fn ($c) => ! empty($c['within_days_of_hire']) || ! empty($c['within_months_of_hire']) || ! empty($c['required'])));
         $checkCodes = (array) ($p['checks_required'] ?? []);
         $checks = array_values(array_filter((array) ($p['background_checks'] ?? []), fn ($c) => in_array($c['code'], $checkCodes, true)));
         $pd = is_array($p['pd_hours'] ?? null) ? $p['pd_hours'] : null;
@@ -37,6 +42,19 @@ final class StaffCompliance
 
         return ['code' => $p['code'], 'label' => $p['label'], 'certs' => $certs, 'checks' => $checks, 'pd' => $pd, 'registry' => $registry,
             'enabled' => (bool) ($certs || $checks || $pd || $registry)];
+    }
+
+    /** Does a rule's `applies_to` cover this person in this agency? No `applies_to` = everyone. */
+    public static function appliesTo(?array $appliesTo, int $agencyId, int $userId): bool
+    {
+        if (! $appliesTo) return true;
+        $q = DB::table('role_assignments as ra')->join('centres as c', 'c.id', '=', 'ra.centre_id')
+            ->where('ra.user_id', $userId)->where('ra.active', true)->where('c.agency_id', $agencyId)
+            ->whereIn('ra.role', (array) ($appliesTo['roles'] ?? self::STAFF_ROLES));
+        Live::centres($q, 'c');
+        if (! empty($appliesTo['license_types'])) $q->whereIn('c.license_type', (array) $appliesTo['license_types']);
+
+        return $q->exists();
     }
 
     /** The training year containing $today: [start, end] as dates. */
@@ -60,13 +78,14 @@ final class StaffCompliance
         $items = [];
 
         foreach ($rules['certs'] as $c) {
+            if (! self::appliesTo($c['applies_to'] ?? null, $agencyId, $userId)) continue;
             // 'satisfied_by' (Alberta 2026-12-04): a higher level counts — a Level 2 educator has met the Level 1 rule.
             $codes = array_merge([$c['code']], (array) ($c['satisfied_by'] ?? []));
             $rec = DB::table('staff_certifications')->where('user_id', $userId)->whereIn('cert_type', $codes)->where('active', 1)
                 ->orderByDesc('issued_at')->orderByDesc('id')->first(['issued_at', 'expires_at']);
             $months = (int) ($c['within_months_of_hire'] ?? 0);
             $deadline = ! $hire ? null : ($months ? Carbon::parse($hire)->addMonthsNoOverflow($months)->toDateString()
-                : Carbon::parse($hire)->addDays((int) $c['within_days_of_hire'])->toDateString());
+                : Carbon::parse($hire)->addDays((int) ($c['within_days_of_hire'] ?? 0))->toDateString());
             if ($rec) {
                 $status = ($rec->expires_at && $rec->expires_at < $today) ? 'expired' : 'done';
                 $items[] = ['kind' => 'certification', 'code' => $c['code'], 'label' => $c['label'], 'status' => $status,
@@ -74,10 +93,11 @@ final class StaffCompliance
             } else {
                 $items[] = ['kind' => 'certification', 'code' => $c['code'], 'label' => $c['label'],
                     'status' => ! $hire ? 'needs_hire_date' : ($deadline < $today ? 'overdue' : 'due'), 'deadline' => $deadline,
-                    'rule' => $months ? 'Within ' . $months . ' months of hire' : 'Within ' . (int) $c['within_days_of_hire'] . ' days of hire'];
+                    'rule' => $c['rule'] ?? ($months ? 'Within ' . $months . ' months of hire' : 'Within ' . (int) $c['within_days_of_hire'] . ' days of hire')];
             }
         }
         foreach ($rules['checks'] as $c) {
+            if (! self::appliesTo($c['applies_to'] ?? null, $agencyId, $userId)) continue;
             $rec = DB::table('background_checks')->where('user_id', $userId)->where('agency_id', $agencyId)->where('check_type', $c['code'])
                 ->orderByDesc('expires_at')->first(['issued_at', 'expires_at']);
             $status = $rec ? (($rec->expires_at && $rec->expires_at < $today) ? 'expired' : 'done') : 'missing';

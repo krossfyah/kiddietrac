@@ -174,6 +174,18 @@
   /* A real INSTANT — created_at, submitted_at, reviewed_at, parent_notified_at,
      closed_at. Written by the server with app.timezone=UTC, so these are converted
      into the agency's zone, which is what kt-tz-global does to a bare timestamp. */
+  /* AGENCY TIME (2026-12-04): the Alberta steps come as ISO strings already in the agency's zone ("…T23:59:59-06:00").
+     Show that wall clock as written - the device's own zone would move a deadline by hours for anyone outside Alberta
+     (a Pacific-time screen showed 23:59 as 9:59 p.m.). */
+  function fmtAgencyIso(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(iso || ''));
+    if (!m) { return fmtInstant(iso); }
+    try {
+      return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])).toLocaleString('en-CA', {
+        timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+      });
+    } catch (e) { return fmtInstant(iso); }
+  }
   function fmtInstant(d) {
     if (!d) { return '-'; }
     try {
@@ -637,10 +649,14 @@
       var h = { Authorization: 'Bearer ' + authToken() };
       var ag = sessionStorage.getItem('kt_active_agency_id') || localStorage.getItem('kt_active_agency_id');
       if (ag) { h['X-Active-Agency-Id'] = ag; }
-      var r = await fetch(apiHost() + '/director/incidents/' + inc.id + '/alberta-report.pdf', { headers: h });
+      var notice = !!(btn && btn.getAttribute('data-ab-notice'));
+      var r = await fetch(apiHost() + '/director/incidents/' + inc.id + (notice ? '/alberta-notice.pdf' : '/alberta-report.pdf'), { headers: h });
       if (!r.ok) { throw new Error('HTTP ' + r.status); }
       var b = await r.blob();
-      if (inPanel) { KT.openFile(b, { title: 'Alberta incident record', filename: 'alberta-incident-record.pdf', label: 'Alberta incident record' }); return; }
+      if (inPanel) {
+        if (notice) { KT.openFile(b, { title: 'Notice to families', filename: 'notice-to-families.pdf', label: 'Notice to families' }); return; }
+        KT.openFile(b, { title: 'Alberta incident record', filename: 'alberta-incident-record.pdf', label: 'Alberta incident record' }); return;
+      }
       var u = URL.createObjectURL(b);
       if (win) { win.location = u; } else { window.open(u, '_blank'); }
       setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
@@ -692,7 +708,18 @@
       box.appendChild(Dom.el('label', { style: LBL }, 'When? (leave empty for now)'));
       var at = Dom.el('input', { type: 'datetime-local', style: IN });
       box.appendChild(at);
-      var how = null; var ref = null;
+      var how = null; var ref = null; var need = null; var why = null;
+      if (st.key === 'onsite_notice') {
+        if (st.note) { box.appendChild(Dom.el('div', { style: 'font-size:12.5px;color:#92400E;background:#FFFBEB;border-radius:8px;padding:8px 10px;margin-top:10px;' }, st.note)); }
+        box.appendChild(Dom.el('label', { style: LBL }, 'What happened?'));
+        need = Dom.el('select', { style: IN });
+        [['posted', 'Notice posted where families can see it'], ['not_needed', 'Not needed — licensing says it does not apply']].forEach(function (o) { need.appendChild(Dom.el('option', { value: o[0] }, o[1])); });
+        box.appendChild(need);
+        var whyLbl = Dom.el('label', { style: LBL + 'display:none;' }, 'Why is it not needed? (for example, what licensing told you)');
+        why = Dom.el('textarea', { rows: '2', style: IN + 'display:none;' });
+        box.appendChild(whyLbl); box.appendChild(why);
+        need.addEventListener('change', function () { var on = need.value === 'not_needed'; whyLbl.style.display = on ? 'block' : 'none'; why.style.display = on ? 'block' : 'none'; });
+      }
       if (st.key === 'initial') {
         box.appendChild(Dom.el('label', { style: LBL }, 'How was it reported?'));
         how = Dom.el('select', { style: IN });
@@ -710,6 +737,10 @@
         var p = { step: st.key };
         if (at.value) { p.at = at.value; }
         if (how) { p.method = how.value; p.reference = (ref.value || '').trim() || null; }
+        if (need) {
+          p.status = need.value;
+          if (need.value === 'not_needed') { if (!why.value.trim()) { Dom.toast('Say why the notice is not needed.', 'error'); return false; } p.reason = why.value.trim(); }
+        }
         try { await send(p); } catch (e) { Dom.toast((e && e.message) || 'Could not save', 'error'); return false; }
       } }] });
     }
@@ -752,9 +783,10 @@
     var list = Dom.el('div', { style: 'margin-top:12px;display:flex;flex-direction:column;gap:8px;' });
     card.appendChild(list);
     (ab.steps || []).forEach(function (st) {
-      var tone = st.state === 'done' ? ['#ECFDF5', '#166534', 'Done ' + fmtInstant(st.done)]
-        : st.state === 'overdue' ? ['#FEF2F2', '#B91C1C', 'Overdue — was due ' + fmtInstant(st.due)]
-        : ['#FFFBEB', '#92400E', 'Due by ' + fmtInstant(st.due)];
+      var tone = st.state === 'done' && st.not_needed ? ['#F1F5F9', '#475569', 'Not needed — recorded ' + fmtAgencyIso(st.done)]
+        : st.state === 'done' ? ['#ECFDF5', '#166534', 'Done ' + fmtAgencyIso(st.done)]
+        : st.state === 'overdue' ? ['#FEF2F2', '#B91C1C', 'Overdue — was due ' + fmtAgencyIso(st.due)]
+        : ['#FFFBEB', '#92400E', 'Due by ' + fmtAgencyIso(st.due)];
       var row = Dom.el('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:' + tone[0] + ';' });
       var txt = Dom.el('div', { style: 'flex:1 1 240px;min-width:0;' });
       txt.appendChild(Dom.el('div', { style: 'font-weight:700;font-size:13.5px;color:#0F172A;' }, st.label));
@@ -774,6 +806,11 @@
       var pdf = Dom.el('button', { class: 'btn btn-secondary' }, '📄 Alberta incident record');
       pdf.addEventListener('click', function () { openAbPdf(inc, pdf); });
       bar.appendChild(pdf);
+      if (ab.onsite_notice) {
+        var np = Dom.el('button', { class: 'btn btn-secondary', 'data-ab-notice': '1' }, '📌 Notice to families');
+        np.addEventListener('click', function () { openAbPdf(inc, np); });
+        bar.appendChild(np);
+      }
       var hasInv = (ab.steps || []).some(function (x) { return x.key === 'investigation_requested'; });
       if (!hasInv) {
         var inv = Dom.el('button', { class: 'btn btn-ghost' }, 'Ministry asked us to investigate…');

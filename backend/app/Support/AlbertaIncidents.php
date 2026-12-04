@@ -17,6 +17,8 @@ use Illuminate\Support\Facades\DB;
  * If the ministry asks the agency to investigate (a day home):
  *   3. inspect within 2-5 working days of the request -> investigation_inspected_at;
  *   4. final written report within 12 working days of the incident -> investigation_final_at.
+ * For the high-risk types (incident.onsite_notice.types):
+ *   5. an on-site notice families can see within 1 business day -> onsite_notice_at (+ status posted / not_needed).
  * Working days skip weekends and Alberta general holidays (observed dates). The clock for 1 and 2
  * starts when the program learned of it: the time it happened (the program is told immediately).
  * Every time shown is in the agency's timezone.
@@ -126,6 +128,20 @@ final class AlbertaIncidents
             'rule' => 'Within ' . (int) ($cfg['written_working_days'] ?? 2) . ' working days',
             'due' => $iso($writtenDue), 'done' => $iso($incident->ministry_written_at ?? null),
             'state' => $state($incident->ministry_written_at ?? null, $writtenDue)];
+
+        /* ON-SITE NOTICE (2026-12-04): for the high-risk types, a notice families can see within 1 business day. Built for
+           day homes too (Anthony); 'not_needed' when licensing says it does not apply — that settles the step. */
+        $on = (array) ($cfg['onsite_notice'] ?? []);
+        if ($on && in_array($type, (array) ($on['types'] ?? []), true)) {
+            $onDue = self::workingDaysAfter($occurred, (int) ($on['working_days'] ?? 1), $tz);
+            $onStatus = $incident->onsite_notice_status ?? null;
+            $out['steps'][] = ['key' => 'onsite_notice', 'label' => $on['label'] ?? 'On-site notice to families posted',
+                'rule' => $on['rule'] ?? null, 'note' => $on['note'] ?? null,
+                'due' => $iso($onDue), 'done' => $iso($incident->onsite_notice_at ?? null),
+                'state' => $state($incident->onsite_notice_at ?? null, $onDue), 'status' => $onStatus,
+                'not_needed' => $onStatus === 'not_needed'];
+            $out['onsite_notice'] = true;
+        }
 
         $inv = (array) ($cfg['investigation'] ?? []);
         if (! empty($incident->investigation_requested_at)) {

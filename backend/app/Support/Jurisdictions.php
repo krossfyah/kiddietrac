@@ -312,11 +312,17 @@ final class Jurisdictions
                 'background_checks' => [
                     ['code' => 'vss', 'label' => 'Criminal record check with vulnerable sector search', 'renew_years' => 3,
                         'rule' => 'Dated within 6 months before starting (8 weeks to provide it, no unsupervised access until then), then every 3 years'],
+                    // Day home educators also need a Child Intervention record check (Anthony, 2026-12-04: required, tracked with
+                    // expiry). 'applies_to' limits a requirement to people holding one of those roles at a home of those licence
+                    // types (App\Support\StaffCompliance). Renewal assumed every 3 years, like the criminal record check.
+                    ['code' => 'circ', 'label' => 'Child Intervention record check', 'renew_years' => 3,
+                        'rule' => 'Day home educators: before caring for children, then every 3 years',
+                        'applies_to' => ['roles' => ['educator'], 'license_types' => ['ab_fdh_home']]],
                     ['code' => 'criminal', 'label' => 'Criminal record check (no vulnerable sector search)', 'renew_years' => 3],
                     ['code' => 'reference', 'label' => 'Reference check', 'renew_years' => null],
                     ['code' => 'other', 'label' => 'Other', 'renew_years' => null],
                 ],
-                'checks_required' => ['vss'],
+                'checks_required' => ['vss', 'circ'],
                 // Regulation s.13.1 certification levels. Level 1 within 6 months of hire (Sched. 1 s.29, s.30.2) and, for
                 // day home educators, within 6 months of approval (FDH Standards 4, 14). Level 2/3 are mix rules for
                 // facilities (s.26, s.30) — catalogue only for now.
@@ -325,7 +331,11 @@ final class Jurisdictions
                         'satisfied_by' => ['AB_ECE_L2', 'AB_ECE_L3']],
                     ['code' => 'AB_ECE_L2', 'label' => 'Level 2 Early Childhood Educator', 'within_days_of_hire' => null],
                     ['code' => 'AB_ECE_L3', 'label' => 'Level 3 Early Childhood Educator', 'within_days_of_hire' => null],
-                    ['code' => 'First_Aid', 'label' => 'Child care first aid', 'within_days_of_hire' => null],
+                    // Day home educators: current child care first aid before caring for children (Anthony, 2026-12-04);
+                    // 'required' = due from the hire date, flagged when missing or expired.
+                    ['code' => 'First_Aid', 'label' => 'Child care first aid', 'within_days_of_hire' => null, 'required' => true,
+                        'rule' => 'Day home educators: before caring for children; keep it current',
+                        'applies_to' => ['roles' => ['educator'], 'license_types' => ['ab_fdh_home']]],
                     ['code' => 'CPR', 'label' => 'CPR', 'within_days_of_hire' => null],
                     ['code' => 'Food_Handler', 'label' => 'Food Handler', 'within_days_of_hire' => null],
                     ['code' => 'Other', 'label' => 'Other', 'within_days_of_hire' => null],
@@ -358,6 +368,15 @@ final class Jurisdictions
                     ],
                     // Contact police and/or Child Intervention Services immediately; the day home closes until inspected.
                     'police_or_cis_types' => ['serious_injury_illness', 'child_death', 'abuse_allegation'],
+                    /* ON-SITE NOTICE (Alberta, since June 1, 2026): after a high-risk, possibly criminal incident the program
+                       posts a notice where parents can see it within one business day. Announced for facilities; Anthony
+                       (2026-12-04): build it for day homes too, labelled, and an agency marks it "not needed" when licensing
+                       says it does not apply. */
+                    'onsite_notice' => ['working_days' => 1,
+                        'types' => ['abuse_allegation', 'intruder', 'non_custodial_removal', 'child_criminal_offence', 'child_death'],
+                        'label' => 'On-site notice to families posted',
+                        'rule' => 'Within 1 business day — Alberta\'s high-risk incident notice (since June 1, 2026)',
+                        'note' => 'Alberta announced this notice for licensed facilities. If your licensing officer says it does not apply to your day homes, mark it "Not needed".'],
                     'communicable_disease_to' => 'Alberta Health Services'],
                 // Months. Sched. 1 s.23(2)(c): attendance + staff records 2 years; FDH agency records 2 years (FDH 6C,
                 // Program Standard 2); Affordability Grant claim records 6 years after the agreement ends.

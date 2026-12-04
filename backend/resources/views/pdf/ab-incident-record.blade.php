@@ -123,7 +123,7 @@
   <tr><th>Step</th><th>Rule</th><th>Due</th><th>Done</th></tr>
   @foreach(($sum['steps'] ?? []) as $s)
   <tr><td>{{ $s['label'] }}</td><td>{{ $s['rule'] ?? '' }}</td><td>{{ $iso($s['due']) }}</td>
-      <td class="{{ $s['state'] === 'done' ? 'ok' : ($s['state'] === 'overdue' ? 'late' : '') }}">{{ $s['done'] ? $iso($s['done']) : ($s['state'] === 'overdue' ? 'OVERDUE' : 'Not yet') }}</td></tr>
+      <td class="{{ $s['state'] === 'done' ? 'ok' : ($s['state'] === 'overdue' ? 'late' : '') }}">{{ ! empty($s['not_needed']) ? 'Not needed (' . $iso($s['done']) . ')' : ($s['done'] ? $iso($s['done']) : ($s['state'] === 'overdue' ? 'OVERDUE' : 'Not yet')) }}</td></tr>
   @endforeach
 </table>
 

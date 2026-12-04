@@ -24,7 +24,8 @@
   table.list th { text-align: left; font-size: 8px; text-transform: uppercase; letter-spacing: .4px; color: #64748B; border-bottom: 1px solid #CBD5E1; padding: 4px 5px 4px 0; vertical-align: bottom; }
   table.list td { font-size: 9px; padding: 5px 5px 5px 0; border-bottom: 1px solid #EEF2F6; vertical-align: top; }
   .muted { color: #64748B; }
-  .none { padding: 18px 0; color: #64748B; font-size: 11px; }
+  .none { padding: 4px 0 18px; color: #64748B; font-size: 11px; }
+  .nil { margin-top: 14px; padding: 16px 18px; border: 1.5px solid #CBD5E1; border-radius: 6px; background: #F8FAFC; font-size: 18px; font-weight: bold; color: #081C41; }
   .sign td { padding-top: 24px; font-size: 9.5px; color: #64748B; }
   .rule { border-bottom: 1px solid #94A3B8; height: 1px; }
   .foot { position: fixed; bottom: -30px; left: 0; right: 0; font-size: 8px; color: #94A3B8; border-top: 1px solid #E2E8F0; padding-top: 4px; }
@@ -38,7 +39,7 @@
 </tr></table>
 
 <h1>{{ $title }} — {{ $monthLabel }}</h1>
-<div class="sub">{{ count($list) }} complaint{{ count($list) === 1 ? '' : 's' }} received this month{{ $scoped ? ' at your locations' : '' }}.</div>
+<div class="sub">{{ count($list) ? count($list) . ' complaint' . (count($list) === 1 ? '' : 's') . ' received this month' . ($scoped ? ' at your locations' : '') . '.' : 'No complaints this month' . ($scoped ? ' at your locations' : '') . '.' }}</div>
 @if($opt['monthly_record'])
 <div class="notice">This is the agency's own record, prepared in KiddieTrac. It is <b>not</b> the Government of Alberta Complaint Record form.
   Every complaint is documented here and sent to {{ $opt['submit_to'] ?? 'the ministry, monthly' }}; each is followed up by a home visit or interview
@@ -46,7 +47,9 @@
 @endif
 
 @if(!count($list))
-  <div class="none">No complaints were received in {{ $monthLabel }}.</div>
+  {{-- A nil month is still a record (Anthony, 2026-12-04: keep the monthly reminder even with no complaints). --}}
+  <div class="nil">No complaints this month</div>
+  <div class="none">No complaints were received in {{ $monthLabel }}{{ $scoped ? ' at your locations' : '' }}.</div>
 @else
 <table class="list">
   <tr>

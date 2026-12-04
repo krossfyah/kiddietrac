@@ -57,7 +57,7 @@
       if (d && d.enabled) document.body.classList.add('kt-jur-staff');
     }).catch(function () {});
     KT.Api.get('/household').then(function (d) {
-      if (d && d.note) document.body.classList.add('kt-jur-household');
+      if (d && (d.note || (d.own_children_homes || []).length)) document.body.classList.add('kt-jur-household');
     }).catch(function () {});
   }
   setTimeout(probe, 2500); setTimeout(probe, 8000);
@@ -241,8 +241,28 @@
         var types = d.check_types || [];
         var typeOpts = types.map(function (t) { return '<option value="' + esc(t.code) + '">' + esc(t.label) + '</option>'; }).join('');
         var label = {}; types.forEach(function (t) { label[t.code] = t.label; });
+        /* THE EDUCATOR'S OWN CHILDREN (2026-12-04, Alberta day homes): birth dates only, never names. A home visitor
+           sees this part for the homes they visit even where the adults' list is not theirs to see. */
+        var own = {}; (d.own_children_homes || []).forEach(function (o) { own[o.centre_id] = o; });
+        var COUNTS = { under_2: '24 months or younger — counts toward both age limits', under_3: '36 months or younger — counts toward the 3-and-under limit', older: 'Older than 36 months — not in the age limits' };
+        function ownBlock(o) {
+          if (!o) return '';
+          return '<div style="margin-top:12px;padding-top:10px;border-top:1px dashed #E2E8F0;">'
+            + '<div style="font-weight:700;font-size:13.5px;color:#0F172A;">Educator\'s own children <span style="font-weight:500;color:#64748B;">— birth dates only</span></div>'
+            + (o.children.length ? o.children.map(function (c) {
+                return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;padding:5px 0;">'
+                  + '<span>Born ' + day(c.birth_date) + '</span><span style="color:#64748B;font-size:12.5px;">' + esc(COUNTS[c.counts] || '') + '</span>'
+                  + '<button type="button" data-odel="' + c.id + '" style="margin-left:auto;' + BTN + 'background:#fff;color:#64748B;border:1px solid #E2E8F0;">Remove</button></div>';
+              }).join('') : '<div style="color:#64748B;font-size:13px;margin:4px 0;">None recorded.</div>')
+            + '<form data-oadd="' + o.centre_id + '" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;">'
+            + '<input name="birth_date" type="date" required title="Birth date" aria-label="Birth date" max="' + new Date().toISOString().slice(0, 10) + '" style="' + INPUT + '">'
+            + '<button type="submit" style="' + BTN + 'background:#fff;color:#1F6080;border:1px solid #CBD5E1;">Add own child</button></form></div>';
+        }
+        var shown = {};
         body.innerHTML = (d.note ? '<div style="background:#EEF2FF;border-radius:10px;padding:10px 12px;font-size:13px;color:#3730A3;margin-bottom:12px;">' + esc(d.note) + '</div>' : '')
+          + (d.own_children_rule ? '<div style="background:#F0FDFA;border-radius:10px;padding:10px 12px;font-size:13px;color:#115E59;margin-bottom:12px;">' + esc(d.own_children_rule) + '</div>' : '')
           + (d.homes || []).map(function (h) {
+              shown[h.centre_id] = 1;
               return '<div style="background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:16px;margin-bottom:14px;">'
                 + '<div style="font-weight:800;font-size:15px;color:#0F172A;margin-bottom:8px;">' + esc(h.name) + '</div>'
                 + (h.residents.length ? '' : '<div style="color:#64748B;font-size:13px;margin-bottom:8px;">No adults recorded yet.</div>')
@@ -267,7 +287,12 @@
                 + '<input name="relationship" placeholder="Relationship (e.g. spouse)" style="' + INPUT + 'width:180px;">'
                 + '<input name="date_of_birth" type="date" title="Date of birth" style="' + INPUT + '">'
                 + '<input name="moved_in_on" type="date" title="Moved in" style="' + INPUT + '">'
-                + '<button type="submit" style="' + BTN + 'background:#1F6080;color:#fff;border:0;">Add adult</button></form></div>';
+                + '<button type="submit" style="' + BTN + 'background:#1F6080;color:#fff;border:0;">Add adult</button></form>'
+                + ownBlock(own[h.centre_id]) + '</div>';
+            }).join('')
+          + (d.own_children_homes || []).filter(function (o) { return !shown[o.centre_id]; }).map(function (o) {
+              return '<div style="background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:16px;margin-bottom:14px;">'
+                + '<div style="font-weight:800;font-size:15px;color:#0F172A;">' + esc(o.name) + '</div>' + ownBlock(o) + '</div>';
             }).join('');
         function formJson(f) { var o = {}; new FormData(f).forEach(function (v, k) { if (v !== '') o[k] = v; }); return o; }
         body.querySelectorAll('[data-radd]').forEach(function (f) {
@@ -280,6 +305,15 @@
           b.addEventListener('click', async function () {
             if (KT.confirm && !(await KT.confirm({ title: 'Remove this adult?', description: 'They are kept in the record as removed.', okLabel: 'Remove' }))) return;
             api().delete('/household-residents/' + b.getAttribute('data-rdel')).then(draw);
+          });
+        });
+        body.querySelectorAll('[data-oadd]').forEach(function (f) {
+          f.addEventListener('submit', function (e) { e.preventDefault(); api().post('/household/' + f.getAttribute('data-oadd') + '/own-children', formJson(f)).then(draw).catch(function (er) { toast('⚠️', 'Could not save', (er && er.message) || '', '#DC2626'); }); });
+        });
+        body.querySelectorAll('[data-odel]').forEach(function (b) {
+          b.addEventListener('click', async function () {
+            if (KT.confirm && !(await KT.confirm({ title: 'Remove this child?', description: 'For a child who moved out or was added by mistake. It is kept in the record as removed.', okLabel: 'Remove' }))) return;
+            api().delete('/household-own-children/' + b.getAttribute('data-odel')).then(draw).catch(function (er) { toast('⚠️', 'Could not remove', (er && er.message) || '', '#DC2626'); });
           });
         });
         body.querySelectorAll('[data-kdel]').forEach(function (b) {

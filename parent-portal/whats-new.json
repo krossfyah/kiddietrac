@@ -2,6 +2,58 @@
     "updated": "2026-12-04",
     "entries": [
         {
+            "type": "new",
+            "date": "2026-12-04",
+            "icon": "📌",
+            "title": "Notice to families after a high-risk incident",
+            "body": "For Alberta agencies: after a high-risk incident (such as an intruder or an abuse allegation), the incident page adds an on-site notice step with a 1-business-day deadline and reminders, and a printable notice that names no one. If licensing says it doesn't apply to your day homes, mark it Not needed and say why.",
+            "roles": [
+                "agency_admin",
+                "centre_director",
+                "platform_admin"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-04",
+            "icon": "🧸",
+            "title": "Educators' own children in the day home limits",
+            "body": "For Alberta day homes: home visitors and directors can record each of the educator's own children by birth date only (no names) under Household residents. They count toward the age limits (3 aged 3 and under, 2 aged 2 and under) but not the 6.",
+            "roles": [
+                "agency_admin",
+                "centre_director",
+                "home_visitor",
+                "platform_admin",
+                "educator"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-04",
+            "icon": "🩹",
+            "title": "Alberta day home educators: first aid and Child Intervention check",
+            "body": "Day home educators in Alberta now need current child care first aid and a Child Intervention record check. Both show in training and checks with their expiry, and are flagged when missing or expired.",
+            "roles": [
+                "agency_admin",
+                "centre_director",
+                "home_visitor",
+                "educator",
+                "platform_admin"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-04",
+            "icon": "🗣️",
+            "title": "Complaint Record for months with no complaints",
+            "body": "The monthly Complaint Record now says clearly \"No complaints this month\" when there were none, so you can still send it.",
+            "roles": [
+                "agency_admin",
+                "centre_director",
+                "platform_admin"
+            ]
+        },
+        {
             "type": "improved",
             "date": "2026-12-04",
             "icon": "🗒️",

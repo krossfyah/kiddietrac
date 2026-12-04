@@ -376,6 +376,7 @@ class ComplaintController extends Controller
             $h = fopen('php://temp', 'w+');
             fputcsv($h, ['Reference', 'Received', 'Location', 'Child', 'Who complained', 'Complainant', 'How', 'Category', 'Complaint', 'Followed up', 'Follow-up method',
                 'Follow-up notes', 'Outcome', 'Outcome notes', 'Action taken', 'Referred to', 'Complainant told', 'Parent told', 'Status']);
+            if (! count($list)) fputcsv($h, ['No complaints this month']);   // a nil month is still a record
             foreach ($list as $c) {
                 fputcsv($h, [$c['ref'], $fmt($c['received_at']), $c['centre_name'] ?? 'Agency-wide', $c['child_name'], self::WHO[$c['complainant_type']] ?? $c['complainant_type'],
                     $c['complainant_name'], self::HOW[$c['how_received']] ?? $c['how_received'], self::CATEGORY[$c['category']] ?? $c['category'], $c['summary'],

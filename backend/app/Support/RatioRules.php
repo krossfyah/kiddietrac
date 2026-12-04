@@ -212,7 +212,7 @@ final class RatioRules
         $isHome = is_array($home) && preg_match('/type_a|type_b|_home$|_fcch$/', $lt);
 
         if ($isHome && ($home['engine'] ?? null) === 'ca_fcch') return self::californiaHome($out, $profile, $home, $lt, $n, $known, $ages, $have);
-        if ($isHome && ($home['engine'] ?? null) === 'ab_fdh') return self::albertaDayHome($out, $profile, $home, (int) $room->centre_id, $n, $known, $ages);
+        if ($isHome && ($home['engine'] ?? null) === 'ab_fdh') return self::albertaDayHome($out, $profile, $home, (int) $room->centre_id, $n, $known, $ages, $when);
 
         if ($isHome) {
             $under2 = count(array_filter($known, fn ($a) => $a['months'] < 24));
@@ -281,18 +281,25 @@ final class RatioRules
      * verdict is the composition, not a head count. "Own" children = present children whose family has a guardian
      * who is staff (educator / director) at this home: excluded from the 6, counted in both age limits.
      */
-    private static function albertaDayHome(array $out, array $profile, array $home, int $centreId, int $n, array $known, array $ages): array
+    private static function albertaDayHome(array $out, array $profile, array $home, int $centreId, int $n, array $known, array $ages, $when = null): array
     {
         $staffIds = DB::table('role_assignments')->where('centre_id', $centreId)->where('active', true)
             ->whereIn('role', ['educator', 'centre_director'])->pluck('user_id')->map(fn ($v) => (int) $v)->all();
         $ownFamilies = $staffIds ? DB::table('guardians')->whereIn('user_id', $staffIds)->pluck('family_id')->map(fn ($v) => (int) $v)->all() : [];
-        $own = count(array_filter($ages, fn ($a) => $a['family_id'] && in_array($a['family_id'], $ownFamilies, true)));
+        $isOwn = fn ($a) => $a['family_id'] && in_array($a['family_id'], $ownFamilies, true);
+        $own = count(array_filter($ages, $isOwn));
         $max = (int) ($home['max'] ?? 6);
         $max36 = (int) ($home['max_at_or_under_36m'] ?? 3);
         $max24 = (int) ($home['max_at_or_under_24m'] ?? 2);
         $counted = empty($home['own_children_in_max']) ? $n - $own : $n;
-        $u36 = count(array_filter($known, fn ($a) => $a['months'] <= 36));
-        $u24 = count(array_filter($known, fn ($a) => $a['months'] <= 24));
+        /* OWN CHILDREN RECORDED ON THE HOME (2026-12-04, App\Support\OwnChildren): birth dates the home visitor keeps on
+           the home's profile. When there are any, they ARE the educator's own children for the age limits — enrolled
+           own children signed in here are left out of the age count so nobody is counted twice. None recorded: the
+           children signed in, as before. */
+        $recorded = ! empty($home['own_children_in_age_limits']) ? OwnChildren::months($centreId, $when) : [];
+        $ageKids = $recorded ? array_values(array_filter($known, fn ($a) => ! $isOwn($a))) : $known;
+        $u36 = count(array_filter($ageKids, fn ($a) => $a['months'] <= 36)) + count(array_filter($recorded, fn ($m) => $m <= 36));
+        $u24 = count(array_filter($ageKids, fn ($a) => $a['months'] <= 24)) + count(array_filter($recorded, fn ($m) => $m <= 24));
         $overMax = $counted > $max;
         $over36 = $u36 > $max36;
         $over24 = $u24 > $max24;
@@ -301,9 +308,11 @@ final class RatioRules
         $out['ratio_target'] = 'max ' . $max . ' (' . $max36 . ' aged 3 and under, ' . $max24 . ' aged 2 and under)';
         $out['reason'] = $profile['label'] . ' family day home: ' . $counted . ' of ' . $max . ' children'
             . ($own ? ' (+' . $own . ' of your own)' : '') . ', ' . $u36 . ' of ' . $max36 . ' aged 36 months or under, ' . $u24 . ' of ' . $max24 . ' aged 24 months or under';
-        $out['home'] = ['under_2' => $u24, 'under_3' => $u36, 'own_children' => $own, 'counted' => $counted, 'cap' => $max,
+        $out['home'] = ['under_2' => $u24, 'under_3' => $u36, 'own_children' => $own, 'own_children_recorded' => count($recorded), 'counted' => $counted, 'cap' => $max,
             'over_cap' => $overMax || $over36 || $over24,
-            'own_children_note' => 'Your own children do not count toward the 6 but do count toward the age limits — sign them in so they are counted.',
+            'own_children_note' => $recorded
+                ? 'Includes ' . count($recorded) . ' of your own children from the home profile (birth dates only): they count toward the age limits, not the 6.'
+                : 'Your own children do not count toward the 6 but do count toward the age limits — your home visitor records their birth dates on the home profile (Household residents).',
             'exemption_note' => 'A time-limited exemption from your agency/licensing can allow more; the limits here do not know about it.'];
         if ($overMax) $out['warnings'][] = $counted . ' children — over the day home limit of ' . $max . ' (your own children not counted)';
         if ($over36) $out['warnings'][] = $u36 . ' children aged 36 months or under — the limit is ' . $max36 . ' (your own children counted)';

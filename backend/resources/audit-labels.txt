@@ -559,6 +559,8 @@ patch household-residents/{id} | Updated a household member
 delete household-residents/{id} | Removed a household member
 post household-residents/{id}/checks | Recorded a household member's check
 post household/{centre}/residents | Added a household member
+post household/{centre}/own-children | Recorded a day home educator's own child (birth date)
+delete household-own-children/{id} | Removed a day home educator's own child
 post immunization/schedule | Changed the immunization schedule
 post immunization/schedule/preset | Loaded a preset immunization schedule
 delete immunization/schedule/{id} | Removed an immunization from the schedule

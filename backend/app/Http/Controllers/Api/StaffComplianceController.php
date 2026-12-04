@@ -560,16 +560,40 @@ final class StaffComplianceController extends Controller
         return array_values(array_unique(array_map('intval', $ids)));
     }
 
+    /**
+     * Homes whose educator's own children this person may record (2026-12-04, Alberta day homes): the household homes
+     * above plus, for a home visitor, the homes they visit (Visibility: their role's centre and the centres of the rooms
+     * assigned to them). Only open homes where the jurisdiction counts own children (App\Support\OwnChildren). Fails
+     * closed. Home visitors do NOT gain the adults' names and checks — that list stays householdCentres().
+     */
+    private function ownChildCentres(Request $request, int $agencyId): array
+    {
+        $ids = $this->householdCentres($request, $agencyId);
+        $user = $request->user();
+        $isVisitor = DB::table('role_assignments')->where('user_id', $user->id)->where('active', true)->where('role', 'home_visitor')->exists();
+        if ($isVisitor) {
+            $rooms = \App\Support\Visibility::roomIds($agencyId, $user);
+            $ids = array_merge($ids, \App\Support\Visibility::centreIds($agencyId, $user),
+                $rooms ? DB::table('rooms')->whereIn('id', $rooms)->pluck('centre_id')->all() : []);
+        }
+        if (! $ids) return [];
+        $rows = \App\Support\Live::centres(DB::table('centres'))->where('agency_id', $agencyId)->whereIn('id', array_unique(array_map('intval', $ids)))
+            ->orderBy('name')->get(['id', 'name', 'agency_id', 'license_type', 'deleted_at']);
+
+        return $rows->filter(fn ($c) => \App\Support\OwnChildren::appliesToCentre($c))->map(fn ($c) => (int) $c->id)->values()->all();
+    }
+
     /** GET /household — the homes this person can see, each with its residents and their checks. */
     public function household(Request $request): JsonResponse
     {
         $agencyId = $this->agencyId($request);
         $ids = $this->householdCentres($request, $agencyId);
+        $ownIds = $this->ownChildCentres($request, $agencyId);
         /* Staff with no home of their own (an educator at a centre) have nothing to see here:
            say so, rather than refuse. The menu check asks on every page load, and a 403 here
            filled the audit log with "household (failed)" for every such educator (2026-10-13). */
-        if (! $ids) {
-            return response()->json(['homes' => [], 'check_types' => [], 'required_checks' => [], 'note' => null]);
+        if (! $ids && ! $ownIds) {
+            return response()->json(['homes' => [], 'check_types' => [], 'required_checks' => [], 'note' => null, 'own_children_homes' => []]);
         }
         $p = \App\Support\Jurisdictions::forAgency($agencyId);
         $checkTypes = array_values(array_map(fn ($c) => ['code' => $c['code'], 'label' => $c['label'], 'renew_years' => $c['renew_years'] ?? null],
@@ -590,9 +614,52 @@ final class StaffComplianceController extends Controller
             }
             $out[] = ['centre_id' => (int) $c->id, 'name' => $c->name, 'residents' => $list];
         }
+        // The educator's own children (birth dates only), per home where they count (Alberta day homes).
+        $own = [];
+        if ($ownIds) {
+            foreach (DB::table('centres')->whereIn('id', $ownIds)->orderBy('name')->get(['id', 'name']) as $c) {
+                $own[] = ['centre_id' => (int) $c->id, 'name' => $c->name, 'children' => \App\Support\OwnChildren::rows((int) $c->id, $today)];
+            }
+        }
+        $home = $p['ratios']['home'] ?? [];
 
         return response()->json(['homes' => $out, 'check_types' => $checkTypes, 'required_checks' => $p['checks_required'] ?? [],
-            'note' => ! empty($p['household_checks']) ? 'Every adult who lives in the home needs the same background checks as staff.' : null]);
+            'note' => ! empty($p['household_checks']) ? 'Every adult who lives in the home needs the same background checks as staff.' : null,
+            'own_children_homes' => $own,
+            'own_children_rule' => $own ? 'The educator\'s own children do not count toward the ' . (int) ($home['max'] ?? 6) . ' children but do count toward the age limits ('
+                . (int) ($home['max_at_or_under_36m'] ?? 3) . ' aged 36 months or younger, ' . (int) ($home['max_at_or_under_24m'] ?? 2) . ' aged 24 months or younger). Record a birth date for each — no names.' : null]);
+    }
+
+    /** POST /household/{centre}/own-children { birth_date } — one of the educator's own children, birth date only. */
+    public function ownChildStore(Request $request, int $centre): JsonResponse
+    {
+        $agencyId = $this->agencyId($request);
+        abort_unless(in_array($centre, $this->ownChildCentres($request, $agencyId), true), 403);
+        $tz = \App\Support\AgencyTime::tz($agencyId) ?: 'America/Toronto';
+        $today = \Illuminate\Support\Carbon::now($tz)->toDateString();
+        $d = $request->validate(['birth_date' => ['required', 'date_format:Y-m-d', 'before_or_equal:' . $today,
+            'after_or_equal:' . \Illuminate\Support\Carbon::parse($today)->subYears(18)->toDateString()]]);
+        $id = DB::table('home_own_children')->insertGetId(['agency_id' => $agencyId, 'centre_id' => $centre, 'birth_date' => $d['birth_date'],
+            'created_by_id' => (int) $request->user()->id, 'created_at' => now(), 'updated_at' => now()]);
+        $this->audit($request, $agencyId, 'household.own_child_added', 'centre', $centre,
+            'Educator\'s own child recorded on the home profile (born ' . \Illuminate\Support\Carbon::parse($d['birth_date'])->format('M Y') . ')');
+
+        return response()->json(['id' => $id]);
+    }
+
+    /** DELETE /household-own-children/{id} { reason? } — kept, marked removed (moved out, recorded by mistake...). */
+    public function ownChildDelete(Request $request, int $id): JsonResponse
+    {
+        $agencyId = $this->agencyId($request);
+        $r = DB::table('home_own_children')->where('id', $id)->where('agency_id', $agencyId)->whereNull('removed_at')->first();
+        abort_unless($r && in_array((int) $r->centre_id, $this->ownChildCentres($request, $agencyId), true), 404);
+        $reason = mb_substr(trim((string) $request->input('reason', '')), 0, 200) ?: null;
+        DB::table('home_own_children')->where('id', $id)->update(['removed_at' => now(), 'removed_by_id' => (int) $request->user()->id,
+            'removed_reason' => $reason, 'updated_at' => now()]);
+        $this->audit($request, $agencyId, 'household.own_child_removed', 'centre', (int) $r->centre_id,
+            'Educator\'s own child removed from the home profile (born ' . \Illuminate\Support\Carbon::parse($r->birth_date)->format('M Y') . ')' . ($reason ? ': ' . $reason : ''));
+
+        return response()->json(['ok' => true]);
     }
 
     private function residentFor(Request $request, int $agencyId, int $id): object

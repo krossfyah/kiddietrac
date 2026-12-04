@@ -196,6 +196,7 @@ headcounts/{id}/resolve#id | headcounts
 household-resident-checks/{id}#id | household_resident_checks
 household-residents/{id}#id | household_residents
 household-residents/{id}/checks#id | household_residents
+household-own-children/{id}#id | home_own_children
 hr/approvers/{id}/end#id | hr_approver_grants
 hr/claims/{id}/decide#id | hr_claims
 hr/claims/{id}/receipt#id | hr_claims
