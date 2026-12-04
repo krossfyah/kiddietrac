@@ -255,19 +255,22 @@
     var rows = list.length ? list.map(function (x) {
       var due = x.to_do || [];
       return '<tr>'
-        + '<td style="font-family:ui-monospace,monospace;font-size:12.5px;white-space:nowrap;">' + esc(x.ref) + '</td>'
-        + '<td style="white-space:nowrap;">' + esc(when(x.received_at)) + '</td>'
-        + '<td><b style="font-size:13px;">' + esc((o.category || {})[x.category] || x.category) + '</b>'
-        +   '<div style="font-size:12px;color:#64748B;max-width:300px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;">' + esc(x.summary) + '</div></td>'
-        + '<td style="font-size:12.5px;">' + esc(x.centre_name || 'Agency-wide') + (x.child_name ? '<div style="font-size:12px;color:#64748B;">' + esc(x.child_name) + '</div>' : '') + '</td>'
-        + '<td style="font-size:12.5px;">' + esc((o.who || {})[x.complainant_type] || x.complainant_type || '') + '</td>'
+        /* Ref + received share a cell, and who it came from sits under the complaint (2026-12-04): with the
+           right-hand panel open a 1440 screen leaves ~800px, and eight columns pushed Still to do and the menu
+           behind a sideways scroll. */
+        + '<td style="font-size:12.5px;min-width:84px;"><div style="font-family:ui-monospace,monospace;white-space:nowrap;">' + esc(x.ref) + '</div>'
+        +   '<div style="font-size:12px;color:#64748B;line-height:1.35;margin-top:2px;">' + esc(when(x.received_at)) + '</div></td>'
+        + '<td style="min-width:150px;"><b style="font-size:13px;">' + esc((o.category || {})[x.category] || x.category) + '</b>'
+        +   '<div style="font-size:12px;color:#64748B;max-width:320px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;">' + esc(x.summary) + '</div>'
+        +   (x.complainant_type ? '<div style="font-size:11.5px;color:#94A3B8;margin-top:2px;"><span>From</span>: <span>' + esc((o.who || {})[x.complainant_type] || x.complainant_type) + '</span></div>' : '') + '</td>'
+        + '<td style="font-size:12.5px;max-width:180px;overflow-wrap:anywhere;">' + esc(x.centre_name || 'Agency-wide') + (x.child_name ? '<div style="font-size:12px;color:#64748B;">' + esc(x.child_name) + '</div>' : '') + '</td>'
         + '<td>' + pill(x.status) + '</td>'
-        + '<td style="font-size:12px;min-width:140px;max-width:220px;line-height:1.35;color:' + (due.length ? '#AE7015' : '#1E8E60') + ';">' + (due.length ? due.map(esc).join('<br>') : 'Nothing outstanding') + '</td>'
+        + '<td style="font-size:12px;min-width:110px;max-width:200px;line-height:1.35;color:' + (due.length ? '#AE7015' : '#1E8E60') + ';">' + (due.length ? due.map(esc).join('<br>') : 'Nothing outstanding') + '</td>'
         + '<td style="text-align:center;white-space:nowrap;">'
         +   '<button type="button" data-cm-view="' + x.id + '" title="View">View</button>'
         +   '<button type="button" data-cm-edit="' + x.id + '" title="Edit">Edit</button>'
         + '</td></tr>';
-    }).join('') : '<tr><td colspan="8" style="padding:28px;text-align:center;color:#64748B;">' + (filterStatus === 'active' ? 'No open complaints.' : 'No complaints recorded.') + '</td></tr>';
+    }).join('') : '<tr><td colspan="6" style="padding:28px;text-align:center;color:#64748B;">' + (filterStatus === 'active' ? 'No open complaints.' : 'No complaints recorded.') + '</td></tr>';
 
     var stale = list.filter(function (x) { return x.status !== 'closed' && !x.investigated_at && x.days_open > 7; }).length;
     var warn = stale ? '<div style="background:#FBF1DC;border:1px solid #F0DCA8;color:#7A4F0E;border-radius:10px;padding:9px 14px;font-size:13px;margin:0 0 10px;">'
@@ -290,7 +293,7 @@
       + (o.monthly_record ? '<div style="font-size:12.5px;color:#475569;margin:0 0 10px;">Alberta family day homes: every complaint goes on the monthly Complaint Record sent to ' + esc(o.submit_to || 'the ministry') + '.</div>' : '')
       + warn
       /* The table scrolls inside its card on a narrow screen, so the ⋮ column never sits off the card (2026-12-04). */
-      + '<div class="kt-card" style="overflow-x:auto;"><table style="width:100%;"><thead><tr><th>Ref</th><th>Received</th><th>Complaint</th><th>Location</th><th>From</th><th>Status</th><th>Still to do</th><th></th></tr></thead>'
+      + '<div class="kt-card" style="overflow-x:auto;"><table style="width:100%;"><thead><tr><th>Ref / received</th><th>Complaint</th><th>Location</th><th>Status</th><th>Still to do</th><th></th></tr></thead>'
       + '<tbody>' + rows + '</tbody></table></div></div>';
 
     main.querySelector('[data-cm-new]').onclick = function () { openRecord(main, data, null, 'edit'); };
