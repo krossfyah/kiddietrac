@@ -244,6 +244,9 @@ final class AiConfig
         }
         // Fresh writing for creative calls (AiFresh::as): never the same opening and stock phrases twice.
         AiFresh::register();
+        // Names never leave (2026-12-04, App\Support\AiNameMask): registered LAST so it is the step nearest the wire -
+        // everything above sees, and gets back, the real names.
+        AiNameMask::register();
     }
 
     /** Called by UsageMeter on every Anthropic reply: the account's live state. */
