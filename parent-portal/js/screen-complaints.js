@@ -258,11 +258,11 @@
         + '<td style="font-family:ui-monospace,monospace;font-size:12.5px;white-space:nowrap;">' + esc(x.ref) + '</td>'
         + '<td style="white-space:nowrap;">' + esc(when(x.received_at)) + '</td>'
         + '<td><b style="font-size:13px;">' + esc((o.category || {})[x.category] || x.category) + '</b>'
-        +   '<div style="font-size:12px;color:#64748B;max-width:360px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(x.summary) + '</div></td>'
+        +   '<div style="font-size:12px;color:#64748B;max-width:300px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;">' + esc(x.summary) + '</div></td>'
         + '<td style="font-size:12.5px;">' + esc(x.centre_name || 'Agency-wide') + (x.child_name ? '<div style="font-size:12px;color:#64748B;">' + esc(x.child_name) + '</div>' : '') + '</td>'
         + '<td style="font-size:12.5px;">' + esc((o.who || {})[x.complainant_type] || x.complainant_type || '') + '</td>'
         + '<td>' + pill(x.status) + '</td>'
-        + '<td style="font-size:12px;min-width:190px;max-width:260px;line-height:1.35;color:' + (due.length ? '#AE7015' : '#1E8E60') + ';">' + (due.length ? due.map(esc).join('<br>') : 'Nothing outstanding') + '</td>'
+        + '<td style="font-size:12px;min-width:140px;max-width:220px;line-height:1.35;color:' + (due.length ? '#AE7015' : '#1E8E60') + ';">' + (due.length ? due.map(esc).join('<br>') : 'Nothing outstanding') + '</td>'
         + '<td style="text-align:center;white-space:nowrap;">'
         +   '<button type="button" data-cm-view="' + x.id + '" title="View">View</button>'
         +   '<button type="button" data-cm-edit="' + x.id + '" title="Edit">Edit</button>'
@@ -290,7 +290,7 @@
       + (o.monthly_record ? '<div style="font-size:12.5px;color:#475569;margin:0 0 10px;">Alberta family day homes: every complaint goes on the monthly Complaint Record sent to ' + esc(o.submit_to || 'the ministry') + '.</div>' : '')
       + warn
       /* The table scrolls inside its card on a narrow screen, so the ⋮ column never sits off the card (2026-12-04). */
-      + '<div class="kt-card" style="overflow-x:auto;"><table style="width:100%;min-width:860px;"><thead><tr><th>Ref</th><th>Received</th><th>Complaint</th><th>Location</th><th>From</th><th>Status</th><th>Still to do</th><th></th></tr></thead>'
+      + '<div class="kt-card" style="overflow-x:auto;"><table style="width:100%;"><thead><tr><th>Ref</th><th>Received</th><th>Complaint</th><th>Location</th><th>From</th><th>Status</th><th>Still to do</th><th></th></tr></thead>'
       + '<tbody>' + rows + '</tbody></table></div></div>';
 
     main.querySelector('[data-cm-new]').onclick = function () { openRecord(main, data, null, 'edit'); };
