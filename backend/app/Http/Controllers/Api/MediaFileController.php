@@ -27,7 +27,7 @@ class MediaFileController extends Controller
         }
 
         // The signed display name, when the link carries one (Files repository).
-        return $this->serve($rel, ProtectedMedia::safeName($request->query('n')));
+        return $this->serve($rel, ProtectedMedia::safeName($request->query('n')), $request->query('d') === '1');
     }
 
     /**
@@ -45,7 +45,7 @@ class MediaFileController extends Controller
         return $this->serve($rel);
     }
 
-    private function serve(string $rel, ?string $name = null): Response
+    private function serve(string $rel, ?string $name = null, bool $attachment = false): Response
     {
 
         $disk = Storage::disk('public');
@@ -112,7 +112,7 @@ class MediaFileController extends Controller
         $shown = $name ?: basename($real);
         $ascii = (string) preg_replace('/[^\x20-\x7E]+/', '-', $shown);
         $ascii = str_replace(['%', '"', '\\', '/'], '-', $ascii) ?: basename($real);
-        $res->setContentDisposition('inline', $shown, $ascii);
+        $res->setContentDisposition($attachment ? 'attachment' : 'inline', $shown, $ascii);
 
         /* Private, and no shared cache. A signed URL is a capability — a proxy or a
            CDN holding a copy would outlive both the signature and any revocation. */

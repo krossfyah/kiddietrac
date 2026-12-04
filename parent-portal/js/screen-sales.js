@@ -1043,6 +1043,41 @@
     if (m) { m.style.setProperty('width', 'min(1500px, 96vw)', 'important'); m.style.setProperty('max-width', '96vw', 'important'); m.style.setProperty('max-height', '94vh', 'important'); }
   }
 
+  /* Save a file under its own name. download_url is signed as an attachment (the media host is another site, so
+     <a download> alone was ignored and a video opened in a tab); older payloads fall back to the plain link. */
+  function downloadActivityFile(f) {
+    var a2 = document.createElement('a');
+    a2.href = f.download_url || f.url; a2.rel = 'noopener'; a2.download = f.name || '';
+    if (!f.download_url) a2.target = '_blank';
+    document.body.appendChild(a2); a2.click(); a2.remove();
+    toast('⬇️', 'Downloading', f.name || '');
+  }
+
+  /* The pop-out player: the recording large, Download in reach, and the meeting's transcript alongside when the same
+     entry has one. Closing the popup removes the player, which stops playback. */
+  function openRecording(f, a) {
+    var video = el('video', { controls: 'controls', autoplay: 'autoplay', preload: 'metadata', playsinline: 'playsinline', src: f.url,
+      style: 'width:100%;max-height:72vh;border-radius:10px;background:#000;display:block' });
+    var tx = null;
+    (a.files || []).forEach(function (g) { if (!tx && g.kind === 'transcript' && g.transcript) tx = g.transcript; });
+    if (!tx && a.body && String(a.body).indexOf('🗒️ Meeting transcript') > -1) tx = String(a.body).slice(String(a.body).indexOf('🗒️ Meeting transcript'));
+    var bar = el('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px' }, [
+      el('span', { style: 'font-size:13px;color:#475569;overflow-wrap:anywhere;flex:1;min-width:200px' }, [(f.name || 'Recording') + (f.size ? '  ·  ' + fmtBytes(f.size) : '')]),
+      chip('⬇️ Download', function () { downloadActivityFile(f); }),
+    ]);
+    var main = el('div', { style: 'display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start' }, [
+      el('div', { style: 'flex:2 1 560px;min-width:0' }, [video]),
+    ]);
+    if (tx) {
+      var t = /^🗒️ Meeting transcript/.test(tx) ? parseTranscript(tx) : parseTranscript('🗒️ Meeting transcript\n\n' + tx);
+      main.appendChild(el('div', { style: 'flex:1 1 320px;min-width:0;max-height:72vh;overflow:auto;border:1px solid #E2E8F0;border-radius:10px;padding:12px 14px;background:#F8FAFC' }, [
+        el('div', { style: 'font-weight:800;font-size:13px;color:#0F172A;margin-bottom:8px' }, ['🗒️ Transcript']),
+        transcriptTurnsNode(t, false),
+      ]));
+    }
+    openLarge('🎬 ' + (f.name || 'Meeting recording').replace(/\.[a-z0-9]{2,4}$/i, ''), el('div', {}, [bar, main]));
+  }
+
   function activityFilesNode(a, refresh) {
     var files = a.files || [];
     if (!files.length) return null;
@@ -1073,14 +1108,14 @@
           return el(f.kind === 'video' ? 'video' : 'audio', { controls: 'controls', preload: 'metadata', src: f.url,
             style: 'margin-top:8px;width:100%;' + (f.kind === 'video' ? 'max-height:' + (big ? '78vh' : '70vh') + ';border-radius:8px;background:#000' : 'height:48px') });
         };
-        head.appendChild(chip('▶ Play', toggle(function () { return mediaEl(false); })));
-        if (f.kind === 'video') head.appendChild(chip('⤢ Open large', function () { openLarge(f.name || 'Recording', mediaEl(true)); }));
+        /* RECORDINGS PLAY IN A POP-OUT (2026-12-04, Anthony: "when uploading teams video recording have the ability to
+           play as a pop out from the leads and download as well"). A video's Play opens the large player (with the
+           entry's transcript beside it when there is one, and Download inside); audio still plays in place. */
+        if (f.kind === 'video') head.appendChild(chip('▶ Play', function () { openRecording(f, a); }));
+        else head.appendChild(chip('▶ Play', toggle(function () { return mediaEl(false); })));
       }
       if (f.url) {
-        head.appendChild(chip('⬇️ Download', function () {
-          var a2 = document.createElement('a'); a2.href = f.url; a2.target = '_blank'; a2.rel = 'noopener'; a2.download = f.name;
-          document.body.appendChild(a2); a2.click(); a2.remove();
-        }));
+        head.appendChild(chip('⬇️ Download', function () { downloadActivityFile(f); }));
       }
       if (a.can_edit) {
         var rm = chip('Remove', async function () {

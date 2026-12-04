@@ -255,6 +255,8 @@ class SalesActivityFileController extends Controller
             'id' => (int) $f->id, 'kind' => $f->kind, 'name' => $f->original_name,
             'size' => (int) $f->size, 'mime' => $f->mime,
             'url' => ProtectedMedia::sign($f->file_url),
+            // Saves under the uploaded name instead of opening in a tab (2026-12-04).
+            'download_url' => ProtectedMedia::sign($f->file_url, $f->original_name, true),
             'transcript' => $f->transcript_text,
             'created_at' => $f->created_at ? \Illuminate\Support\Carbon::parse($f->created_at)->toDateTimeString() : null,
         ];

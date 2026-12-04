@@ -159,7 +159,7 @@ class ProtectedMedia
      * A signed, expiring URL for a protected file. Returns the input unchanged
      * when it is not ours to sign, so callers can pass anything through.
      */
-    public static function sign(?string $url, ?string $downloadName = null): ?string
+    public static function sign(?string $url, ?string $downloadName = null, bool $attachment = false): ?string
     {
         $rel = self::relative($url);
         if ($rel === null) {
@@ -174,6 +174,13 @@ class ProtectedMedia
         $n = self::safeName($downloadName);
         if ($n !== null) {
             $params['n'] = $n;
+        }
+        /* SAVE, DON'T OPEN (2026-12-04, Anthony: lead recordings should "download as well"). Signed links are on
+           api.kiddietrac.com and the portal is on app.kiddietrac.com, so a browser ignores <a download> for them and
+           opened a 170 MB meeting video in a tab instead. d=1 (signed with the rest) makes MediaFileController send it
+           as an attachment under its real name. */
+        if ($attachment) {
+            $params['d'] = '1';
         }
 
         return URL::temporarySignedRoute('media.file', self::stableExpiry(), $params);

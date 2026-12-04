@@ -2,6 +2,16 @@
     "updated": "2026-12-04",
     "entries": [
         {
+            "type": "improved",
+            "date": "2026-12-04",
+            "icon": "🎬",
+            "title": "Meeting recordings play in a pop-out and download properly",
+            "body": "On a lead, ▶ Play on a Teams recording now opens a large pop-out player, with Download right there and the meeting's transcript beside it when it's on the same entry. Download now saves the video under its real name instead of opening it in a new tab.",
+            "roles": [
+                "platform_admin"
+            ]
+        },
+        {
             "type": "new",
             "date": "2026-12-04",
             "icon": "📌",
