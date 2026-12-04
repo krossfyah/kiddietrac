@@ -268,26 +268,102 @@ final class Jurisdictions
                 'terms' => ['registry' => null, 'registry_optional' => 'California ECE Workforce Registry', 'subsidy' => 'CDSS subsidized care (CalWORKs / Alternative Payment)', 'quality_rating' => 'Quality Counts California'],
             ],
 
+            /* ALBERTA (2026-12-04, Anthony: family day homes first). Read from the Early Learning and Child Care
+               Regulation (AR 143/2008, consolidated to AR 158/2025, 2025-09-30), the Family Day Home Program Standards
+               Manual and the 2021 Family Day Home Agency handbook. Day homes are the enforced part; the facility rows
+               are recorded for later and NOT enforced (engine 'alberta' has no evaluator yet, so facility rooms keep
+               the room's own ratio exactly as before). */
             'CA-AB' => [
                 'label' => 'Alberta', 'country' => 'CA', 'currency' => 'CAD', 'timezone' => 'America/Edmonton',
-                'authority' => 'Early Learning and Child Care Act and Regulation',
-                'license_types' => ['ab_centre' => 'Licensed facility-based program', 'ab_fdh_agency' => 'Family day home agency'],
-                'ratios' => ['centre' => [
-                    ['band' => 'infant', 'label' => 'Infant', 'ratio' => 3, 'group' => null],
-                    ['band' => 'preschool', 'label' => 'Preschool', 'ratio' => 8, 'group' => null],
-                ], 'mixed_age' => null, 'nap_relief' => null, 'home' => null],
-                'drills' => [['type' => 'fire', 'every' => 'month', 'label' => 'Fire drill — monthly']],
+                'authority' => 'Early Learning and Child Care Act and Regulation (Alberta Children and Family Services)',
+                'license_types' => [
+                    'ab_centre' => 'Licensed facility-based program (day care)',
+                    'ab_osc' => 'Out-of-school care program',
+                    'ab_preschool' => 'Preschool program',
+                    'ab_fdh_agency' => 'Family day home agency (office)',
+                    'ab_fdh_home' => 'Family day home (agency-approved)',
+                ],
+                'ratios' => [
+                    'engine' => 'alberta',   // recorded only — see the note above
+                    // Regulation Schedule 1 s.27 (day care). Months; rest = ratio allowed while children rest.
+                    'centre' => [
+                        ['band' => 'infant', 'label' => 'Under 12 months', 'min_months' => 0, 'max_months' => 12, 'ratio' => 3, 'group' => 6, 'rest_ratio' => 6],
+                        ['band' => 'young_toddler', 'label' => '12 to 19 months', 'min_months' => 12, 'max_months' => 19, 'ratio' => 4, 'group' => 8, 'rest_ratio' => 8],
+                        ['band' => 'toddler', 'label' => '19 months to 3 years', 'min_months' => 19, 'max_months' => 36, 'ratio' => 6, 'group' => 12, 'rest_ratio' => 12],
+                        ['band' => 'preschool', 'label' => '3 to 4 years', 'min_months' => 36, 'max_months' => 48, 'ratio' => 8, 'group' => 16, 'rest_ratio' => 16],
+                        ['band' => 'preschool_older', 'label' => '4 years and older', 'min_months' => 48, 'max_months' => null, 'ratio' => 10, 'group' => 20, 'rest_ratio' => 20],
+                    ],
+                    'mixed_age' => 'majority',   // a mixed group uses the row for the age of most children (s.27)
+                    'no_infants_in_mixed' => ['from' => '08:30', 'to' => '16:30', 'when_infants_at_least' => 3],
+                    'osc' => ['ratio' => 15, 'group' => 30],                                   // s.27.1
+                    'preschool_program' => [[19, 36, 6], [36, null, 12]],                      // s.27.2: [from, to, children per staff]
+                    'min_two_adults_at' => 7,                                                   // s.28
+                    'nap_relief' => null,
+                    // FDH Program Standard 6: max 6 children (the educator's own children NOT counted in the 6),
+                    // max 3 aged 36 months or younger and max 2 aged 24 months or younger (own children COUNTED).
+                    // Visiting children count unless their own adult supervises them. Time-limited exemptions exist.
+                    'home' => ['engine' => 'ab_fdh', 'max' => 6, 'max_at_or_under_36m' => 3, 'max_at_or_under_24m' => 2,
+                        'own_children_in_max' => false, 'own_children_in_age_limits' => true],
+                ],
+                'drills' => [['type' => 'fire', 'every' => 'month', 'label' => 'Fire drill — monthly']],   // FDH Standard 10B
+                // Schedule 1 s.25 / FDH Standard 3: criminal record check WITH a vulnerable sector search, dated no more than
+                // 6 months before starting, renewed every 3 years; new staff have 8 weeks to provide it and no unsupervised
+                // access to children until they do. Day homes: every adult 18+ living in the home too.
                 'background_checks' => [
-                    ['code' => 'criminal', 'label' => 'Criminal record check', 'renew_years' => 3],
-                    ['code' => 'vss', 'label' => 'Vulnerable sector check', 'renew_years' => 3],
+                    ['code' => 'vss', 'label' => 'Criminal record check with vulnerable sector search', 'renew_years' => 3,
+                        'rule' => 'Dated within 6 months before starting (8 weeks to provide it, no unsupervised access until then), then every 3 years'],
+                    ['code' => 'criminal', 'label' => 'Criminal record check (no vulnerable sector search)', 'renew_years' => 3],
                     ['code' => 'reference', 'label' => 'Reference check', 'renew_years' => null],
                     ['code' => 'other', 'label' => 'Other', 'renew_years' => null],
                 ],
-                'certifications' => null,   // not covered by the research pass
+                'checks_required' => ['vss'],
+                // Regulation s.13.1 certification levels. Level 1 within 6 months of hire (Sched. 1 s.29, s.30.2) and, for
+                // day home educators, within 6 months of approval (FDH Standards 4, 14). Level 2/3 are mix rules for
+                // facilities (s.26, s.30) — catalogue only for now.
+                'certifications' => [
+                    ['code' => 'AB_ECE_L1', 'label' => 'Level 1 Early Childhood Educator', 'within_days_of_hire' => null, 'within_months_of_hire' => 6,
+                        'satisfied_by' => ['AB_ECE_L2', 'AB_ECE_L3']],
+                    ['code' => 'AB_ECE_L2', 'label' => 'Level 2 Early Childhood Educator', 'within_days_of_hire' => null],
+                    ['code' => 'AB_ECE_L3', 'label' => 'Level 3 Early Childhood Educator', 'within_days_of_hire' => null],
+                    ['code' => 'First_Aid', 'label' => 'Child care first aid', 'within_days_of_hire' => null],
+                    ['code' => 'CPR', 'label' => 'CPR', 'within_days_of_hire' => null],
+                    ['code' => 'Food_Handler', 'label' => 'Food Handler', 'within_days_of_hire' => null],
+                    ['code' => 'Other', 'label' => 'Other', 'within_days_of_hire' => null],
+                ],
                 'pd_hours' => null,
                 'immunization_schedule' => null,   // status recorded only
-                'incident' => ['serious_label' => 'Serious incident', 'report_to' => null, 'deadline' => null],
-                'retention_floor_months' => null,
+                /* FDH Standards 8 / 10A, FDH Agency handbook (2021), facility handbook: the program tells the parent and the
+                   agency immediately; the agency reports to Child Care Connect immediately on learning (phone/email; within
+                   24 hours if that is not possible) and sends the written Incident Report within 2 working days. If the
+                   ministry asks the agency to investigate: inspect within 2–5 working days, final written report within 12
+                   working days of the incident. */
+                'incident' => ['serious_label' => 'Reportable incident', 'report_to' => 'Child Care Connect (Alberta)',
+                    'deadline' => 'immediately (within 24 hours if not possible); written report within 2 working days',
+                    'jurisdiction_engine' => 'ab',
+                    'initial_hours' => 24, 'written_working_days' => 2,
+                    'investigation' => ['inspect_working_days_min' => 2, 'inspect_working_days_max' => 5, 'final_working_days' => 12],
+                    'contact' => ['phone' => '1-844-644-5165', 'email' => 'jet.childcareconnect@gov.ab.ca'],
+                    'reportable_types' => [
+                        'evacuation' => 'Emergency evacuation',
+                        'unexpected_closure' => 'Unexpected program closure',
+                        'intruder' => 'Intruder',
+                        'serious_injury_illness' => 'Serious illness or injury needing emergency health care or an overnight hospital stay',
+                        'medication_error' => 'Medication administration error',
+                        'child_death' => 'Death of a child',
+                        'missing_child' => 'Unexpected absence of a child (lost or missing)',
+                        'non_custodial_removal' => 'Child removed by a non-custodial parent',
+                        'abuse_allegation' => 'Allegation of abuse or neglect by an educator or resident',
+                        'child_criminal_offence' => 'Criminal offence by a child',
+                        'unattended_after_hours' => 'Child left unattended outside operating hours',
+                    ],
+                    // Contact police and/or Child Intervention Services immediately; the day home closes until inspected.
+                    'police_or_cis_types' => ['serious_injury_illness', 'child_death', 'abuse_allegation'],
+                    'communicable_disease_to' => 'Alberta Health Services'],
+                // Months. Sched. 1 s.23(2)(c): attendance + staff records 2 years; FDH agency records 2 years (FDH 6C,
+                // Program Standard 2); Affordability Grant claim records 6 years after the agreement ends.
+                'retention_floor_months' => ['attendance' => 24, 'incidents' => 24, 'staff_records_after_leaving' => 24, 'grant_claims' => 72],
+                'complaints' => ['monthly_record' => true, 'record_label' => 'Family Day Home Program Complaint Record', 'submit_to' => 'the ministry, monthly',
+                    'only' => ['ab_fdh_agency', 'ab_fdh_home']],
                 'privacy_note' => 'Alberta PIPA s.13.1: tell families about service providers outside Canada.',
                 'terms' => ['registry' => null, 'subsidy' => 'Affordability grant', 'quality_rating' => null],
             ],

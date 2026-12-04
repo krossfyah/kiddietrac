@@ -29,7 +29,7 @@ final class StaffCompliance
     public static function rules(int $agencyId): array
     {
         $p = Jurisdictions::forAgency($agencyId);
-        $certs = array_values(array_filter((array) ($p['certifications'] ?? []), fn ($c) => ! empty($c['within_days_of_hire'])));
+        $certs = array_values(array_filter((array) ($p['certifications'] ?? []), fn ($c) => ! empty($c['within_days_of_hire']) || ! empty($c['within_months_of_hire'])));
         $checkCodes = (array) ($p['checks_required'] ?? []);
         $checks = array_values(array_filter((array) ($p['background_checks'] ?? []), fn ($c) => in_array($c['code'], $checkCodes, true)));
         $pd = is_array($p['pd_hours'] ?? null) ? $p['pd_hours'] : null;
@@ -60,9 +60,13 @@ final class StaffCompliance
         $items = [];
 
         foreach ($rules['certs'] as $c) {
-            $rec = DB::table('staff_certifications')->where('user_id', $userId)->where('cert_type', $c['code'])->where('active', 1)
+            // 'satisfied_by' (Alberta 2026-12-04): a higher level counts — a Level 2 educator has met the Level 1 rule.
+            $codes = array_merge([$c['code']], (array) ($c['satisfied_by'] ?? []));
+            $rec = DB::table('staff_certifications')->where('user_id', $userId)->whereIn('cert_type', $codes)->where('active', 1)
                 ->orderByDesc('issued_at')->orderByDesc('id')->first(['issued_at', 'expires_at']);
-            $deadline = $hire ? Carbon::parse($hire)->addDays((int) $c['within_days_of_hire'])->toDateString() : null;
+            $months = (int) ($c['within_months_of_hire'] ?? 0);
+            $deadline = ! $hire ? null : ($months ? Carbon::parse($hire)->addMonthsNoOverflow($months)->toDateString()
+                : Carbon::parse($hire)->addDays((int) $c['within_days_of_hire'])->toDateString());
             if ($rec) {
                 $status = ($rec->expires_at && $rec->expires_at < $today) ? 'expired' : 'done';
                 $items[] = ['kind' => 'certification', 'code' => $c['code'], 'label' => $c['label'], 'status' => $status,
@@ -70,7 +74,7 @@ final class StaffCompliance
             } else {
                 $items[] = ['kind' => 'certification', 'code' => $c['code'], 'label' => $c['label'],
                     'status' => ! $hire ? 'needs_hire_date' : ($deadline < $today ? 'overdue' : 'due'), 'deadline' => $deadline,
-                    'rule' => 'Within ' . (int) $c['within_days_of_hire'] . ' days of hire'];
+                    'rule' => $months ? 'Within ' . $months . ' months of hire' : 'Within ' . (int) $c['within_days_of_hire'] . ' days of hire'];
             }
         }
         foreach ($rules['checks'] as $c) {
@@ -79,7 +83,7 @@ final class StaffCompliance
             $status = $rec ? (($rec->expires_at && $rec->expires_at < $today) ? 'expired' : 'done') : 'missing';
             $items[] = ['kind' => 'check', 'code' => $c['code'], 'label' => $c['label'], 'status' => $status,
                 'date' => $rec->issued_at ?? null, 'expires' => $rec->expires_at ?? null,
-                'rule' => 'Before day one' . (! empty($c['renew_years']) ? ', then every ' . (int) $c['renew_years'] . ' years' : '')];
+                'rule' => $c['rule'] ?? ('Before day one' . (! empty($c['renew_years']) ? ', then every ' . (int) $c['renew_years'] . ' years' : ''))];
         }
         if ($rules['registry']) {
             $items[] = ['kind' => 'registry', 'code' => 'registry', 'label' => $rules['registry'], 'status' => $u->registry_number ? 'done' : 'missing',

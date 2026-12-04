@@ -37,6 +37,9 @@ use Illuminate\Support\Facades\DB;
  *    'on_centre' is evaluated by App\Support\OntarioRatios (O. Reg. 137/15 ss.8, 8.1, 54,
  *    Schedules 1 and 4). Ontario home child care and locations with no licence type set keep
  *    the room's own ratio, exactly as before.
+ *  - ALBERTA FAMILY DAY HOMES (2026-12-04): a location licensed 'ab_fdh_home' uses FDH Program Standard 6 — at
+ *    most 6 children not counting the educator's own, at most 3 aged 36 months or younger and at most 2 aged 24
+ *    months or younger counting the educator's own. Alberta facility tables are recorded but not evaluated yet.
  */
 final class RatioRules
 {
@@ -209,6 +212,7 @@ final class RatioRules
         $isHome = is_array($home) && preg_match('/type_a|type_b|_home$|_fcch$/', $lt);
 
         if ($isHome && ($home['engine'] ?? null) === 'ca_fcch') return self::californiaHome($out, $profile, $home, $lt, $n, $known, $ages, $have);
+        if ($isHome && ($home['engine'] ?? null) === 'ab_fdh') return self::albertaDayHome($out, $profile, $home, (int) $room->centre_id, $n, $known, $ages);
 
         if ($isHome) {
             $under2 = count(array_filter($known, fn ($a) => $a['months'] < 24));
@@ -272,6 +276,43 @@ final class RatioRules
      * the smallest tier that fits both the head count and the infants (under 2) present decides how many adults are
      * needed (1, or 2 = provider + assistant in a large home). Nothing fits = over the licence. Own children under 10 count.
      */
+    /**
+     * Alberta family day home (FDH Program Standard 6). One educator; more staff never lifts the limits, so the
+     * verdict is the composition, not a head count. "Own" children = present children whose family has a guardian
+     * who is staff (educator / director) at this home: excluded from the 6, counted in both age limits.
+     */
+    private static function albertaDayHome(array $out, array $profile, array $home, int $centreId, int $n, array $known, array $ages): array
+    {
+        $staffIds = DB::table('role_assignments')->where('centre_id', $centreId)->where('active', true)
+            ->whereIn('role', ['educator', 'centre_director'])->pluck('user_id')->map(fn ($v) => (int) $v)->all();
+        $ownFamilies = $staffIds ? DB::table('guardians')->whereIn('user_id', $staffIds)->pluck('family_id')->map(fn ($v) => (int) $v)->all() : [];
+        $own = count(array_filter($ages, fn ($a) => $a['family_id'] && in_array($a['family_id'], $ownFamilies, true)));
+        $max = (int) ($home['max'] ?? 6);
+        $max36 = (int) ($home['max_at_or_under_36m'] ?? 3);
+        $max24 = (int) ($home['max_at_or_under_24m'] ?? 2);
+        $counted = empty($home['own_children_in_max']) ? $n - $own : $n;
+        $u36 = count(array_filter($known, fn ($a) => $a['months'] <= 36));
+        $u24 = count(array_filter($known, fn ($a) => $a['months'] <= 24));
+        $overMax = $counted > $max;
+        $over36 = $u36 > $max36;
+        $over24 = $u24 > $max24;
+        $out['rule'] = 'jurisdiction_home';
+        $out['required_educators'] = $n > 0 ? 1 : 0;
+        $out['ratio_target'] = 'max ' . $max . ' (' . $max36 . ' aged 3 and under, ' . $max24 . ' aged 2 and under)';
+        $out['reason'] = $profile['label'] . ' family day home: ' . $counted . ' of ' . $max . ' children'
+            . ($own ? ' (+' . $own . ' of your own)' : '') . ', ' . $u36 . ' of ' . $max36 . ' aged 36 months or under, ' . $u24 . ' of ' . $max24 . ' aged 24 months or under';
+        $out['home'] = ['under_2' => $u24, 'under_3' => $u36, 'own_children' => $own, 'counted' => $counted, 'cap' => $max,
+            'over_cap' => $overMax || $over36 || $over24,
+            'own_children_note' => 'Your own children do not count toward the 6 but do count toward the age limits — sign them in so they are counted.',
+            'exemption_note' => 'A time-limited exemption from your agency/licensing can allow more; the limits here do not know about it.'];
+        if ($overMax) $out['warnings'][] = $counted . ' children — over the day home limit of ' . $max . ' (your own children not counted)';
+        if ($over36) $out['warnings'][] = $u36 . ' children aged 36 months or under — the limit is ' . $max36 . ' (your own children counted)';
+        if ($over24) $out['warnings'][] = $u24 . ' children aged 24 months or under — the limit is ' . $max24 . ' (your own children counted)';
+        if (count($known) < $n) $out['warnings'][] = (count($ages) - count($known)) . ' child(ren) have no date of birth — the age limits cannot be checked for them';
+
+        return $out;
+    }
+
     private static function californiaHome(array $out, array $profile, array $home, string $lt, int $n, array $known, array $ages, $have): array
     {
         $tiers = $home['tiers'][$lt] ?? null;
