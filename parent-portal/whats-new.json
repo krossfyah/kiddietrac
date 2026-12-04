@@ -4,6 +4,77 @@
         {
             "type": "improved",
             "date": "2026-12-04",
+            "icon": "🔒",
+            "title": "Names are hidden from AI",
+            "body": "Whenever KiddieTrac uses AI (writing help, translations, summaries, Ask KiddieTrac), the names of children, parents and staff are swapped for codes before anything leaves KiddieTrac, and put back in the answer. The AI never sees a real name, and it never trains on your information.",
+            "roles": [
+                "guardian",
+                "educator",
+                "centre_director",
+                "home_visitor",
+                "agency_admin",
+                "platform_admin"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-04",
+            "icon": "🤖",
+            "title": "Choose whether AI is used for your child",
+            "body": "My settings > AI has a new switch: Don't use AI for my child. When it's on, AI won't write observations, report cards, daily summaries or stories about your child, and won't suggest them in photo tags. Educators write those by hand. Names are always hidden from AI, and it never trains on your information.",
+            "roles": [
+                "guardian"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-04",
+            "icon": "🤖",
+            "title": "Families can turn off AI for their child",
+            "body": "A family can now ask that AI isn't used for their child. You'll see 🤖 No AI on the room roster. For those children, AI help on observations, report cards, incident reports and photo tags is off, so write those yourself. The daily story and email still go out without the AI note.",
+            "roles": [
+                "educator",
+                "centre_director",
+                "home_visitor",
+                "agency_admin",
+                "platform_admin"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-04",
+            "icon": "📜",
+            "title": "Privacy policy: how KiddieTrac uses AI",
+            "body": "The privacy policy has a new AI features section: which features use AI, what is sent, that names are hidden, that nothing is used to train AI, and how families can opt out. In English, French, Spanish and Hindi.",
+            "roles": [
+                "guardian",
+                "agency_admin",
+                "platform_admin"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-04",
+            "icon": "🛡️",
+            "title": "AI privacy guard",
+            "body": "A daily check now makes sure every AI feature is listed with exactly what it sends, goes through the name-hiding and off-switch layer, and never runs from the browser. If anything slips, you get a high-priority ticket, a bell and an email.",
+            "roles": [
+                "platform_admin"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-04",
+            "icon": "🎙️",
+            "title": "Teams demos record and file their transcript",
+            "body": "Teams meetings booked through KiddieTrac are set to record and transcribe automatically, and the transcript is filed on the lead within about 15 minutes of the call ending, once the Microsoft permissions are switched on.",
+            "roles": [
+                "platform_admin"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-04",
             "icon": "👁",
             "title": "View your weekly pay statements",
             "body": "In Payroll, each weekly statement now has View payslip: it opens right in a pop-up viewer, no download needed. The PDF is still password-protected, and Payslip PDF still saves a copy.",
