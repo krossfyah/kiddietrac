@@ -3820,6 +3820,9 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
        for their own children; staff read the answers, admins and directors record a signed paper form. */
     Route::get ('/me/photo-consent', [\App\Http\Controllers\Api\MediaConsentController::class, 'mine']);
     Route::post('/me/photo-consent', [\App\Http\Controllers\Api\MediaConsentController::class, 'saveMine'])->middleware('throttle:30,1,photoconsent');
+    /* "DON'T USE AI FOR MY CHILD" (2026-12-04) - App\Support\AiOptOut. A parent's own families only; staff cannot change it. */
+    Route::get ('/me/ai-choice', [\App\Http\Controllers\Api\AiChoiceController::class, 'mine']);
+    Route::post('/me/ai-choice', [\App\Http\Controllers\Api\AiChoiceController::class, 'save'])->middleware('throttle:30,1,aichoice');
     /* PRIVACY NOTICE, ACKNOWLEDGED (2026-11-10, PIPEDA review) - PrivacyNoticeController. A parent confirms reading each
        of their agencies' notice; admins see who has and can ask again. */
     Route::get ('/me/privacy-notice', [\App\Http\Controllers\Api\PrivacyNoticeController::class, 'mine']);

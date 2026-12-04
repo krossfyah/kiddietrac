@@ -42,6 +42,56 @@
     return s;
   }
   var CARD = 'background:#fff;border-radius:16px;box-shadow:0 1px 6px rgba(15,23,42,.06);padding:16px;margin-bottom:14px;';
+
+  /* My settings → AI (2026-12-04, App\Support\AiOptOut, GET/POST /me/ai-choice). One switch per family. */
+  function renderAiChoice(pane) {
+    pane.innerHTML = '';
+    var card = el('div', { style: CARD });
+    card.appendChild(el('div', { style: SECT }, ['🤖 AI and your child']));
+    card.appendChild(el('p', { style: 'font-size:13.5px;color:#475569;line-height:1.55;margin:0 0 8px;' }, [
+      'Some KiddieTrac features use AI to help educators write. Your child\'s name is always hidden from the AI, and the AI service never uses your information to train its models.']));
+    card.appendChild(el('p', { style: 'font-size:13.5px;color:#475569;line-height:1.55;margin:0 0 12px;' }, [
+      'Turn this on and AI won\'t write observations, report cards, daily summaries or stories about your child, and won\'t suggest your child in photo tags. Educators write those by hand instead. Emails we translate into the language you chose still use AI translation.']));
+    var list = el('div', {}, [el('p', { style: 'font-size:13px;color:#64748B;' }, ['Loading…'])]);
+    card.appendChild(list);
+    pane.appendChild(card);
+    Api.get('/me/ai-choice').then(function (d) {
+      list.innerHTML = '';
+      var fams = (d && d.families) || [];
+      if (!fams.length) { list.appendChild(el('p', { style: 'font-size:13px;color:#64748B;' }, ['No children are linked to your account yet.'])); return; }
+      fams.forEach(function (f) {
+        var row = el('div', { style: 'display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #F1F5F9;' });
+        var txt = el('div', { style: 'flex:1;min-width:0;' });
+        var who = (f.children || []).join(', ');
+        txt.appendChild(el('div', { style: 'font-size:14px;font-weight:700;color:#0F172A;' }, ['Don\'t use AI for ' + (who || 'my children')]));
+        var sub = f.can_change ? (f.changed ? 'Last changed ' + f.changed : '')
+          : ('Chosen by ' + ((f.chosen_by || []).join(' and ') || 'your family\'s primary parent') + '. Only the primary parent can change this.');
+        if (sub) txt.appendChild(el('div', { style: 'font-size:12px;color:#64748B;margin-top:2px;' }, [sub]));
+        var sw = mkSwitch();
+        sw.setAttribute('aria-label', 'Don\'t use AI for ' + (who || 'my children'));
+        sw.kt_set(!!f.ai_opt_out);
+        sw.kt_disabled(!f.can_change || !!d.viewing_as);
+        if (d.viewing_as) sw.title = 'Only the parent can change this.';
+        sw.addEventListener('click', function () {
+          if (sw.disabled) return;
+          var want = sw.getAttribute('aria-pressed') !== 'true';
+          sw.kt_set(want); sw.kt_disabled(true);
+          Api.post('/me/ai-choice', { family_id: f.family_id, ai_opt_out: want }).then(function () {
+            if (KT.toast) KT.toast('🤖', 'Saved', want ? 'AI won\'t be used for your child.' : 'AI may be used for your child again.', '#16A34A');
+            renderAiChoice(pane);
+          }).catch(function (e) {
+            sw.kt_set(!want); sw.kt_disabled(false);
+            if (KT.toast) KT.toast('⚠️', 'Could not save', (e && e.message) || 'Please try again.', '#B91C1C');
+          });
+        });
+        row.appendChild(txt); row.appendChild(sw);
+        list.appendChild(row);
+      });
+    }).catch(function (e) {
+      list.innerHTML = '';
+      list.appendChild(el('p', { style: 'font-size:13px;color:#BE4038;' }, [(e && e.message) || 'Could not load this setting.']));
+    });
+  }
   var LABEL = 'font-size:12px;font-weight:800;letter-spacing:.4px;color:#475569;margin:0 0 5px;text-transform:uppercase;';
   var INPUT = 'width:100%;box-sizing:border-box;padding:12px 14px;font-size:16px;border:1.5px solid #E3EAF1;border-radius:11px;background:#fff;color:#0D1B2A;';
   var SECT = 'font-size:16px;font-weight:800;color:#0f172a;margin:0 0 10px;';
@@ -753,6 +803,9 @@
     /* SIGNATURE (2026-11-06): a saved signature and initials, applied to a document only on a tap
        (KT.savedSignature in kt-signature-pad.js). Everyone; drawn when the tab first opens. #settings/signature. */
     var paneSig = el('div', { class: 'kt-st-pane kt-st-full', style: 'display:none;max-width:720px;' });
+    /* AI (2026-12-04, App\Support\AiOptOut): "Don't use AI for my child", one answer per family; the primary parent
+       decides. A parent with a family only, like Photos. #settings/ai opens it. */
+    var paneAi = el('div', { class: 'kt-st-pane kt-st-full', style: 'display:none;max-width:720px;' });
     var _stabs = [];
     // No Payments for a parent the agency has not linked to a family yet: autopay and
     // the wallet belong to a family (/auth/me family_pending, 2026-10-21).
@@ -787,6 +840,10 @@
         else panePhotos.textContent = 'Could not load. Please try again.';
       });
     }
+    if (photoOn) {
+      var _aiDone = false;
+      stab('AI', paneAi).addEventListener('click', function () { if (_aiDone) return; _aiDone = true; renderAiChoice(paneAi); });
+    }
     var _sigDone = false;
     stab('Signature', paneSig).addEventListener('click', function () {
       if (_sigDone) return;
@@ -803,6 +860,7 @@
     if (isPaidStaff) wrap.appendChild(panePayroll);
     if (calOn) wrap.appendChild(paneCal);   // cal1103
     if (photoOn) wrap.appendChild(panePhotos);
+    if (photoOn) wrap.appendChild(paneAi);
     wrap.appendChild(paneSig);
     wrap.appendChild(paneSecurity);
     wrap.appendChild(paneAbout);

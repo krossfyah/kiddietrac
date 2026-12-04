@@ -66,6 +66,16 @@ final class PhotoTagController extends Controller
             ->get();
         $lv = \App\Support\MediaConsent::forChildren($candidates->pluck('id')->all());
         $candidates = $candidates->reject(fn ($c) => ($lv[(int) $c->id]['level'] ?? 'family') === \App\Support\MediaConsent::NONE)->values();
+        /* FAMILY AI OPT-OUT (2026-12-04, App\Support\AiOptOut): a photo already showing a child whose family said no to AI
+           is not sent at all, and those children are never in the list the AI gets (staff still tag them by hand). */
+        $onPhoto = array_merge(\App\Support\MediaConsent::tagged($photo),
+            DB::table('photo_tags')->where('photo_id', $photoId)->pluck('child_id')->map(fn ($v) => (int) $v)->all());
+        if (\App\Support\AiOptOut::childIds($onPhoto)) {
+            return response()->json(['message' => 'This photo shows a child whose family has asked that AI isn\'t used. Please tag it by hand.', 'ai_opt_out' => true], 422);
+        }
+        $noAi = \App\Support\AiOptOut::childIds($candidates->pluck('id')->all());
+        $candidates = $candidates->reject(fn ($c) => in_array((int) $c->id, $noAi, true))->values();
+        $allowedIds = $candidates->pluck('id')->map(fn ($v) => (int) $v)->all();
 
         $childList = $candidates->map(fn ($c) => "{$c->id}: {$c->first_name} {$c->last_name}")->implode("\n");
         $prompt = "You are helping staff at a childcare centre tag a photo with which children appear in it. "
@@ -135,7 +145,8 @@ final class PhotoTagController extends Controller
 
             $tagged = 0;
             foreach (($payload['children'] ?? []) as $row) {
-                if (empty($row['id'])) continue;
+                // Only a child from the list it was given (2026-12-04): never an opted-out, unconsented or other centre's child.
+                if (empty($row['id']) || ! in_array((int) $row['id'], $allowedIds, true)) continue;
                 DB::table('photo_tags')->updateOrInsert(
                     ['photo_id' => $photoId, 'child_id' => (int) $row['id']],
                     [

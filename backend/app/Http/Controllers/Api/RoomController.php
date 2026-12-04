@@ -309,9 +309,11 @@ final class RoomController extends Controller
                 $codes = \App\Support\RefCode::children($r->map(fn ($x) => is_array($x) ? ($x['id'] ?? 0) : ($x->id ?? 0))->all());
                 // Each child's photo permission (none | family | group), shown on the room's circles (2026-11-06).
                 $consent = \App\Support\MediaConsent::forChildren($r->map(fn ($x) => is_array($x) ? ($x['id'] ?? 0) : ($x->id ?? 0))->all());
-                return $r->map(function ($x) use ($codes, $consent) {
-                    if (is_array($x)) { $x['ref_code'] = $codes[$x['id'] ?? 0] ?? null; $x['photo_consent'] = $consent[(int) ($x['id'] ?? 0)]['level'] ?? null; }
-                    elseif (is_object($x)) { $x->ref_code = $codes[$x->id ?? 0] ?? null; $x->photo_consent = $consent[(int) ($x->id ?? 0)]['level'] ?? null; }
+                // And whether the family turned AI off for them (2026-12-04, App\Support\AiOptOut), for the "No AI" mark.
+                $noAi = \App\Support\AiOptOut::childIds($r->map(fn ($x) => is_array($x) ? ($x['id'] ?? 0) : ($x->id ?? 0))->all());
+                return $r->map(function ($x) use ($codes, $consent, $noAi) {
+                    if (is_array($x)) { $x['ref_code'] = $codes[$x['id'] ?? 0] ?? null; $x['photo_consent'] = $consent[(int) ($x['id'] ?? 0)]['level'] ?? null; $x['ai_opt_out'] = in_array((int) ($x['id'] ?? 0), $noAi, true); }
+                    elseif (is_object($x)) { $x->ref_code = $codes[$x->id ?? 0] ?? null; $x->photo_consent = $consent[(int) ($x->id ?? 0)]['level'] ?? null; $x->ai_opt_out = in_array((int) ($x->id ?? 0), $noAi, true); }
                     return $x;
                 })->values();
             })($roster),

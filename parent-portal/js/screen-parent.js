@@ -161,7 +161,7 @@
       btn.disabled = true;
       out.textContent = 'Putting ' + (child.display_name || 'the') + '’s week together…';
       Api.get('/ai/weekly-recap/' + child.id)
-        .then(function (r) { out.textContent = (r && r.recap) || 'There is not enough from this week for a recap yet.'; loaded = true; })
+        .then(function (r) { out.textContent = (r && r.recap) || (r && r.ai_opt_out && r.message) || 'There is not enough from this week for a recap yet.'; loaded = true; })
         .catch(function (e) { out.textContent = (e && e.message) || 'The weekly recap is not available right now.'; })
         .then(function () { btn.disabled = false; });
     });

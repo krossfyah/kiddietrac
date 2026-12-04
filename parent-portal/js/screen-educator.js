@@ -1173,6 +1173,7 @@
     none: ['🚫', 'No photos: their family asked that they not be photographed'],
     family: ['👪', 'Family-only photos: keep them out of group photos other families see'],
   };
+  const NO_AI_TIP = 'No AI: their family asked that AI is not used for this child. Write observations and report cards yourself.';
   function photoMark(c) {
     const m = PHOTO_MARK[c && c.photo_consent];
     return m ? Dom.el('span', { class: 'kt-kr-photo', 'data-kttip': m[1], 'aria-label': m[1], style: 'margin-left:3px;font-size:.9em;' }, m[0]) : null;
@@ -1199,6 +1200,8 @@
     b.appendChild(ring);
     const nameEl = Dom.el('span', { class: 'kt-kr-name' }, name);
     const pm = photoMark(c); if (pm) nameEl.appendChild(pm);
+    // The family turned AI off for this child (2026-12-04, App\Support\AiOptOut).
+    if (c && c.ai_opt_out) nameEl.appendChild(Dom.el('span', { class: 'kt-kr-photo', 'data-kttip': NO_AI_TIP, 'aria-label': NO_AI_TIP, style: 'margin-left:3px;font-size:.9em;' }, '🤖'));
     b.appendChild(nameEl);
     const pill = Dom.el('span', { class: 'kt-kr-pill' }, pillTxt);
     b.appendChild(pill);
@@ -1321,6 +1324,7 @@
       txt.appendChild(Dom.el('span', { class: 'kt-kr-pm ' + c.photo_consent, 'data-kttip': PHOTO_MARK[c.photo_consent][1], 'aria-label': PHOTO_MARK[c.photo_consent][1] },
         PHOTO_MARK[c.photo_consent][0] + ' ' + (c.photo_consent === 'none' ? 'No photos' : 'Family-only photos')));
     }
+    if (c.ai_opt_out) txt.appendChild(Dom.el('span', { class: 'kt-kr-pm family', 'data-kttip': NO_AI_TIP, 'aria-label': NO_AI_TIP }, '🤖 No AI'));
     head.appendChild(txt);
     body.appendChild(head);
 

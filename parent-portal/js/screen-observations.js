@@ -771,6 +771,8 @@
     const structured = (res && res.structured) || {};
     const milestones = Array.isArray(structured.hdlh_milestones) ? structured.hdlh_milestones : [];
     const meta = (res && res.meta) || {};
+    // The family turned AI off for this child (2026-12-04, App\Support\AiOptOut): their words, unchanged, and why.
+    if (meta.ai_opt_out && window.KT && KT.toast) KT.toast('🤖', 'No AI for this child', meta.message || 'This family has asked that AI isn\'t used for their child.', '#475569');
 
     step2.style.display = 'block';
     step2.innerHTML =

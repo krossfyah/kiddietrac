@@ -469,7 +469,8 @@ final class DailyEventController extends Controller
            the templated story is served straight away. */
         $aiResting = \Illuminate\Support\Facades\Cache::has('ai-digest:resting');
         // Without the AI Bundle (2026-10-28) the day story is the templated one, as when the AI is unavailable.
-        if (!$this->ai->isConfigured() || $aiResting || !\App\Support\AiBundle::forChild($childId)) {
+        // + the family asked that AI is not used for their child (2026-12-04, App\Support\AiOptOut): the templated story.
+        if (!$this->ai->isConfigured() || $aiResting || !\App\Support\AiBundle::forChild($childId) || \App\Support\AiOptOut::child($childId)) {
             return response()->json([
                 'body' => $this->buildFallbackDigest($childId, $date),
                 'generated_at' => now()->toIso8601String(),
@@ -503,7 +504,10 @@ final class DailyEventController extends Controller
                 'date' => $date,
                 'error' => $e->getMessage(),
             ]);
-            try { \Illuminate\Support\Facades\Cache::put('ai-digest:resting', 1, now()->addMinutes(30)); } catch (Throwable $ignored) {}
+            // An opt-out refusal (AiOptOut::assertAllowed) is not the AI failing: it must not rest the AI for everyone.
+            if (! str_starts_with((string) $e->getMessage(), 'ai_opt_out')) {
+                try { \Illuminate\Support\Facades\Cache::put('ai-digest:resting', 1, now()->addMinutes(30)); } catch (Throwable $ignored) {}
+            }
 
             // Graceful degradation — return a templated fallback
             return response()->json([

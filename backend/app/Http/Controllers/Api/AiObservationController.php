@@ -43,6 +43,15 @@ class AiObservationController extends Controller
         $child = Child::find($data['child_id']);
         if (! $child) return response()->json(['error' => 'Child not found'], 404);
 
+        /* FAMILY AI OPT-OUT (2026-12-04, App\Support\AiOptOut): nothing is sent; the educator's own words come back as the
+           same data-grounded structure the AI-unavailable path gives, with a note saying why. */
+        if (\App\Support\AiOptOut::child((int) $child->id)) {
+            return response()->json([
+                'success'    => true,
+                'structured' => $this->fallbackStructure($child, $data['raw_text']),
+                'meta'       => ['model' => null, 'tokens_used' => null, 'fallback' => true, 'ai_opt_out' => true, 'message' => \App\Support\AiOptOut::MESSAGE],
+            ]);
+        }
         try {
             $result = $this->ai->structure($child, $data['raw_text'], \App\Support\LearningFrameworks::forAgency($this->agencyOfChild((int) $child->id)));
         } catch (\Throwable $e) {

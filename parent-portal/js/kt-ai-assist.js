@@ -94,6 +94,8 @@
       }
       show('<div style="font-size:13px;color:#6D28D9;">✨ Writing…</div>', null);
       var body = { kind: t.kind, action: action, text: text };
+      // The child the form is about (an incident report), so a family's "no AI" is respected (2026-12-04, AiOptOut).
+      try { var f = el.closest('form'), cs = f && f.querySelector('[name="child_id"]'); if (cs && +cs.value) body.child_id = +cs.value; } catch (x) {}
       if (lang) body.language = lang;
       KT.Api.post('/ai/assist/write', body).then(function (r) {
         var sug = (r && r.text) || '';

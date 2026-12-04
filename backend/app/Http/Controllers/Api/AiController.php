@@ -131,6 +131,11 @@ final class AiController extends Controller
            6 hours so a parent opening it twice is one AI call, and a failure says so in words - it returned the
            raw exception text before (see [[kiddietrac-no-raw-errors]]). */
         abort_unless(\App\Support\AiBundle::forChild($childId), 403, 'The weekly recap is part of the AI Bundle.');
+        // The family asked that AI is not used for their child (2026-12-04, App\Support\AiOptOut): no recap is written.
+        if (\App\Support\AiOptOut::child($childId)) {
+            return response()->json(['recap' => null, 'ai_opt_out' => true,
+                'message' => 'Your family has turned off AI for your child, so there is no AI recap. You can change this in My settings → AI.']);
+        }
         $recapKey = 'ai-weekly-recap2:' . $childId . ':' . now()->format('o-W');   // 2: recaps written before StoryPrivacy are not served again
         if ($hit = \Illuminate\Support\Facades\Cache::get($recapKey)) {
             return response()->json($hit + ['cached' => true]);

@@ -61,6 +61,7 @@ final class AnthropicService
         if (!$apiKey) {
             throw new RuntimeException('ANTHROPIC_API_KEY not configured.');
         }
+        \App\Support\AiOptOut::assertAllowed((int) ($context['child_id'] ?? 0));   // family AI opt-out, the last line (2026-12-04)
 
         $prompt = $this->buildDigestPrompt($context);
         $cid = (int) ($context['child_id'] ?? 0);
@@ -171,6 +172,7 @@ PROMPT;
         if (!$apiKey) {
             throw new RuntimeException('ANTHROPIC_API_KEY not configured.');
         }
+        \App\Support\AiOptOut::assertAllowed((int) ($context['child_id'] ?? 0));   // family AI opt-out, the last line (2026-12-04)
 
         \App\Support\AiFresh::as('parent_summary');
         $response = Http::timeout($this->timeoutSeconds)
@@ -247,6 +249,7 @@ PROMPT;
         if (!$apiKey) {
             throw new RuntimeException('ANTHROPIC_API_KEY not configured.');
         }
+        \App\Support\AiOptOut::assertAllowed((int) ($context['child_id'] ?? 0));   // family AI opt-out, the last line (2026-12-04)
         \App\Support\AiFresh::as('weekly_summary');
         $response = Http::timeout($this->timeoutSeconds)
             ->withHeaders([

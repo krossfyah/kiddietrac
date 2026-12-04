@@ -915,7 +915,9 @@ final class ReportCardController extends Controller
         // data-grounded draft from the child's logged records below — no more hard 503.
         // config(), not env(): with the config cached env() returns null, which silently
         // turned every report card into the template even when the AI was available.
-        $key = $useAi ? (config('services.anthropic.key') ?: null) : null;
+        // The family asked that AI is not used for their child (2026-12-04, App\Support\AiOptOut): the records-based draft.
+        $optOut = \App\Support\AiOptOut::child($childId);
+        $key = ($useAi && ! $optOut) ? (config('services.anthropic.key') ?: null) : null;
         $model = config('services.anthropic.model') ?: 'claude-haiku-4-5-20251001';
 
         // The agency's learning framework (2026-09-29): one narrative per framework area.
@@ -1038,6 +1040,7 @@ final class ReportCardController extends Controller
             'framework' => ['key' => $fw['key'], 'name' => $fw['name'], 'short' => $fw['short']],
             'next_steps' => $nextSteps,
             'source' => $key ? 'ai' : 'summary',
+            'ai_opt_out' => $optOut,
         ];
     }
 

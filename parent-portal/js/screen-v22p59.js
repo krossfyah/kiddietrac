@@ -1348,6 +1348,8 @@
       try {
         const g = await Api.post('/report-cards/generate', { child_id: cid, term });
         await rcOpen(g.id, { edit: true });
+        // The family turned AI off for this child (2026-12-04, App\Support\AiOptOut): the draft is built from their records.
+        if (g && g.ai_opt_out) rcToast('This family has asked that AI isn\'t used for their child, so this draft is built from their records. Please write it in your own words.', 'info');
         RC.reqs = null;
       } catch (e) { rcToast(rcSaid(e, 'Could not write the draft.'), 'error'); }
       finally { btn.disabled = false; btn.textContent = label; }

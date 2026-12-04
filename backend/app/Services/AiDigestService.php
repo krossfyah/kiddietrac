@@ -70,6 +70,10 @@ class AiDigestService
 
         // Build factual summary from events — this is the source of truth
         $factSummary = $this->buildFactSummary($child, $events, $date);
+        // The family asked that AI is not used for their child (2026-12-04, App\Support\AiOptOut): the written-from-facts story.
+        if (\App\Support\AiOptOut::child((int) $child->id)) {
+            return $this->saveTemplateDigest($child, $events, $date, $factSummary);
+        }
 
         $prompt = $this->buildPrompt($child, $factSummary);
 

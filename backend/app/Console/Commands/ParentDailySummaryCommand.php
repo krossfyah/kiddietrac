@@ -367,7 +367,8 @@ class ParentDailySummaryCommand extends Command
         try {
             $anthropic = app(\App\Services\AnthropicService::class);
             // The AI note is an AI Bundle feature (2026-10-28); without it the email goes as it always did when the AI was unavailable.
-            if ($anthropic->isConfigured() && \App\Support\AiBundle::on((int) $child->agency_id)) {
+            // + not for a child whose family turned AI off (2026-12-04, App\Support\AiOptOut): the email goes without the AI note.
+            if ($anthropic->isConfigured() && \App\Support\AiBundle::on((int) $child->agency_id) && ! \App\Support\AiOptOut::child((int) $child->id)) {
                 \App\Support\AiFresh::as('parent_summary', (int) $child->agency_id);   // console: name the agency for AiFresh
                 $digest = $anthropic->generateParentSummary([
                     'child_id' => (int) $child->id,   // StoryPrivacy: other children's names out, the agency's name in

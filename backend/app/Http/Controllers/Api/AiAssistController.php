@@ -50,8 +50,17 @@ class AiAssistController extends Controller
             'action' => ['required', 'in:' . implode(',', array_keys(self::ACTIONS))],
             'text' => ['required', 'string', 'min:3', 'max:6000'],
             'language' => ['nullable', 'string', 'max:40'],
+            // The child the box is about, when the form has one (an incident report) - kt-ai-assist.js, 2026-12-04.
+            'child_id' => ['nullable', 'integer'],
         ]);
         $agencyId = $this->resolveAgencyId($request);
+        /* FAMILY AI OPT-OUT (2026-12-04, App\Support\AiOptOut): no AI help writing about a child whose family said no.
+           Only for a child of this agency, so the answer says nothing about anyone else's family. */
+        if (! empty($d['child_id']) && \App\Support\AiOptOut::child((int) $d['child_id'])
+            && (int) DB::table('children as c')->join('families as f', 'f.id', '=', 'c.family_id')->join('centres as ce', 'ce.id', '=', 'f.centre_id')
+                ->where('c.id', (int) $d['child_id'])->value('ce.agency_id') === (int) $agencyId) {
+            return response()->json(['message' => \App\Support\AiOptOut::MESSAGE, 'ai_opt_out' => true], 422);
+        }
         // The route map gates ai/assist; this is the same answer for the AGENCY the request is about.
         abort_unless(AiBundle::on($agencyId), 403, 'AI writing help is part of the AI Bundle.');
         $lang = $d['action'] === 'translate' ? (self::LANGUAGES[$d['language'] ?? ''] ?? null) : null;

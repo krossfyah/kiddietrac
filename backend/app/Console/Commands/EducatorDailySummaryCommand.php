@@ -709,7 +709,7 @@ class EducatorDailySummaryCommand extends Command
                 $quoted = array_map(fn ($n) => '&ldquo;' . htmlspecialchars($n) . '&rdquo;', $d['notes']);
             $line .= ' <span style="color:#64748B;">' . implode(' &middot; ', $quoted) . '</span>';
             }
-            $out[] = ['name' => $nm, 'line' => $line, 'moments' => $total];
+            $out[] = ['name' => $nm, 'line' => $line, 'moments' => $total, 'child_id' => (int) $cid];
         }
         usort($out, fn ($a, $b) => $b['moments'] <=> $a['moments']);
         return $out;
@@ -805,7 +805,12 @@ class EducatorDailySummaryCommand extends Command
             return '';
         }
         $kids = [];
-        try { $kids = array_slice($this->childrenNarrative((int) $ed->id, $tz, $date), 0, 12); } catch (\Throwable $e) {}
+        try { $kids = $this->childrenNarrative((int) $ed->id, $tz, $date); } catch (\Throwable $e) {}
+        /* Children whose family turned AI off (2026-12-04, App\Support\AiOptOut) are left out of what the AI is given; the
+           email's own list below still names them. The child id is only for that check - it is not sent. */
+        $noAi = \App\Support\AiOptOut::childIds(array_column($kids, 'child_id'));
+        $kids = array_slice(array_values(array_map(fn ($k) => ['name' => $k['name'], 'line' => $k['line'], 'moments' => $k['moments']],
+            array_filter($kids, fn ($k) => ! in_array((int) ($k['child_id'] ?? 0), $noAi, true)))), 0, 12);
         /* NAMED facts, never raw keys (2026-10-28): $t['minutes'] is CLOCKED-IN time, and the note called 344 of them
            "minutes of recorded care and observation". Each number says exactly what it counts. */
         $facts = [

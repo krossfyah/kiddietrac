@@ -337,6 +337,7 @@ post admin/sign-in-locks/exceptions/{exception}/end | Ended a sign-in exception
 patch compliance/privacy-requests/{id} | Updated a privacy request
 post compliance/privacy-requests/{id}/notes | Added a step to a privacy request
 post me/photo-consent | Gave photo permission for a child
+post me/ai-choice | Changed whether AI may be used for their children
 post me/privacy-notice | Confirmed reading the privacy notice
 post admin/privacy-notice/reask | Asked every parent to read the privacy notice again
 post me/saved-signatures | Saved their signature or initials for re-use
