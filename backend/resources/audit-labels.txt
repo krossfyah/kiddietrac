@@ -412,6 +412,9 @@ post director/licensing-notices/{id}/delivery | Noted how a licensing notice was
 post director/licensing-notices/{id}/minister-copy | Recorded the copy of a licensing notice sent to the Minister
 post director/ab-funding/registered-hours | Set a child's registered hours for the Affordability Grant
 post director/ab-funding/claim/entered | Marked an Affordability Grant claim as entered in the licensing portal
+post director/ab-funding/schedule | Saved a location's Schedule A childcare fees
+post director/ab-funding/absences | Recorded an approved absence for the Affordability Grant
+delete director/ab-funding/absences | Removed an approved absence for the Affordability Grant
 put platform/ab-funding-settings | Changed the Alberta funding rates and caps
 post director/incidents/{id}/email | Emailed an incident report
 post director/incidents/{id}/notes | Added a note to an incident report
