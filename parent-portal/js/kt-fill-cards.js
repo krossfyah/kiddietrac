@@ -27,7 +27,7 @@
   // The Settings section of the sidebar, and the settings screens reached from elsewhere.
   var HASHES = ['notification-settings', 'billing-settings', 'calendar-settings', 'clock-settings', 'data-retention',
     'document-templates', 'educator-award-settings', 'email-settings', 'email-templates', 'learning-framework',
-    'settings', 'payment-providers', 'sms-settings', 'quickbooks', 'admin-roles', 'educator-rooms', 'sage', 'xero',
+    'settings', 'payment-providers', 'sms-settings', 'quickbooks', 'admin-roles', 'educator-rooms', 'sage', 'xero', 'adp',
     'mail-settings', 'social-settings', 'payroll-settings', 'photo-permissions', 'admin-branding'];
   var BLOCK = { DIV: 1, SECTION: 1, FORM: 1, ARTICLE: 1, DETAILS: 1 };
   var SKIP = '#kt-topbar, .kt-topbar, .kt-page-hero, [data-kt-nofill], .modal, [role="dialog"], table, .kt-tabband, [role="tablist"]';

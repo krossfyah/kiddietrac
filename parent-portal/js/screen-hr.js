@@ -119,7 +119,7 @@
     if (to) { location.replace(location.pathname + location.search + '#' + to); return; }
     return renderSection(main, KS ? KS.byId.dashboard : { icon: '🧑‍💼', label: 'HR dashboard', tabs: [{ k: 'dashboard' }] }, 'dashboard', role);
   }
-  window.KTHr = { renderSection: renderSection };
+  window.KTHr = { renderSection: renderSection, css: css };   // css: Settings -> ADP uses the HR buttons/inputs (screen-hr-adp.js, 2026-12-05)
 
   function body(main) { return main.querySelector('#hr-body'); }
 

@@ -689,6 +689,7 @@
           { hash: 'quickbooks',         label: 'QuickBooks (Intuit)', icon: '📒' },
           { hash: 'xero',               label: 'Xero',                icon: '📗' },
           { hash: 'sage',               label: 'Sage',                icon: '🌿' },
+          { hash: 'adp',                label: 'ADP',                 icon: '🔌' },   // Settings -> ADP (screen-hr-adp.js, 2026-12-05): file + connection setup; HR add-on (locked = Upgrade)
 
 
 
@@ -1856,6 +1857,7 @@
     'xero': 'Send invoices, voids and payments to your Xero organisation.',
     'files': 'Printables, homework and notes between educators and families.',
     'sage': 'Sync with Sage Accounting, or export import files for Sage 50.',
+    'adp': 'Works with ADP®: the paydata file settings, and the connection that sends locked pay periods to ADP Workforce Now®.',
     'forecast': 'Projected enrolment and revenue.',
     'reports': 'Ready-made reports you can print or export.',
     'retention': 'Which families stay, and which leave.',

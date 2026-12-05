@@ -54,6 +54,7 @@
       + '.adp-fix{border:1px solid #FDE68A;background:#FFFBEB;border-radius:10px;padding:10px 12px;margin:10px 0;}.adp-fix li{margin:4px 0;font-size:13px;}'
       + '.adp-ok{border:1px solid #A7F3D0;background:#ECFDF5;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:13px;}'
       + '.adp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 14px;}'
+      + '.adp-card{padding:14px 16px;margin-top:14px;}.adp-ct{font-size:15px;font-weight:800;}'
       + '.adp-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;word-break:break-all;}'
       + '@media (prefers-color-scheme: dark){.adp-fix{background:rgba(253,230,138,.10);border-color:rgba(253,230,138,.35);}.adp-ok{background:rgba(167,243,208,.10);border-color:rgba(167,243,208,.35);}.adp-tot div{border-color:rgba(148,163,184,.35);}}';
     document.head.appendChild(s);
@@ -72,19 +73,20 @@
       return;
     }
     if (!S.admin) S.view = 'sends';
+    // ADP settings + ADP connection live in Settings -> ADP (2026-12-05, like Xero / Sage); this tab keeps the work.
+    if (S.view === 'settings' || S.view === 'connection') S.view = 'export';
     host.innerHTML = '<div class="kt-card" style="padding:12px 14px;" data-kt-nogrid>'
       + '<div class="adp-seg" role="group" aria-label="ADP export">'
-      + (S.admin ? seg('export', 'Export') + seg('sends', 'Sent to ADP') + seg('people', 'Employee numbers') + seg('workers', 'ADP workers') + seg('settings', 'ADP settings') + seg('connection', 'ADP connection')
+      + (S.admin ? seg('export', 'Export') + seg('sends', 'Sent to ADP') + seg('people', 'Employee numbers') + seg('workers', 'ADP workers')
+        + '<span style="flex:1"></span><a class="hr-b" href="#adp" data-kt-iconized="1" style="text-decoration:none;display:inline-flex;align-items:center;">⚙️ ADP settings and connection</a>'
         : seg('sends', 'Sent to ADP')) + '</div><div data-adp-body></div></div>';
     host.querySelectorAll('[data-seg]').forEach(function (b) {
       b.addEventListener('click', function () { S.view = b.getAttribute('data-seg'); draw(k, host); });
     });
     var body = host.querySelector('[data-adp-body]');
     if (S.view === 'people') return drawPeople(body);
-    if (S.view === 'settings') return drawSettings(body);
     if (S.view === 'sends') return drawSends(body);
     if (S.view === 'workers') return drawWorkers(body);
-    if (S.view === 'connection') return drawConnection(body);
     return drawExport(body);
   }
   function seg(k, label) { return '<button type="button" class="hr-b" data-seg="' + k + '" aria-pressed="' + (S.view === k) + '" data-kt-iconized="1">' + esc(label) + '</button>'; }
@@ -154,7 +156,7 @@
         : '<div class="hr-sub" style="margin:10px 0;">No clock-ins, paid overtime, paid leave or claims in this period.</div>')
       + '<div style="display:flex;justify-content:flex-end;margin-top:10px;"><button type="button" class="hr-b p" data-make' + (r.ready ? '' : ' disabled') + ' data-kt-iconized="1">Make ADP file</button></div>'
       + '<div data-adp-api></div>';   // Phase B: Send straight to ADP
-    box.querySelectorAll('[data-goset]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); S.view = 'settings'; redraw(body); }); });
+    box.querySelectorAll('[data-goset]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); location.hash = '#adp'; }); });   // Settings -> ADP
     box.querySelectorAll('[data-num]').forEach(function (b) { b.addEventListener('click', function () { var p = find(r, +b.getAttribute('data-num')); editNumber(p.user_id, p.name, { file_number: p.file_number, company_code: null }, function () { check(body); }); }); });
     box.querySelectorAll('[data-skip]').forEach(function (b) { b.addEventListener('click', function () { var p = find(r, +b.getAttribute('data-skip')); skip(p, body); }); });
     box.querySelectorAll('[data-back]').forEach(function (b) { b.addEventListener('click', function () { delete S.skips[b.getAttribute('data-back')]; check(body); }); });
@@ -336,7 +338,7 @@
       (r.leave_types || []).forEach(function (t) { var x = v('leave:' + t.id); if (x) o.codes.leave[t.id] = x; });
       Object.keys(r.run_fields).forEach(function (k) { o.run_headers[k] = v('run:' + k) || r.run_fields[k]; });
       msg(body, '');
-      Api.put('/hr/adp/settings', o).then(function () { toast('✅', 'ADP settings saved', '', '#16A34A'); drawSettings(body); }, function (e) { msg(body, errMsg(e)); });
+      Api.put('/hr/adp/settings', o).then(function () { toast('✅', 'ADP settings saved', '', '#16A34A'); drawSettings(body); changed(); }, function (e) { msg(body, errMsg(e)); });
     });
   }
 
@@ -368,7 +370,7 @@
     try { c = await conn(); } catch (e) { return; }
     if (!host.isConnected) return;
     if (!c.connection.connected || c.product === 'run') {
-      host.innerHTML = c.product === 'run' ? '' : '<div class="hr-sub" style="margin-top:8px;">Works with ADP®: connect KiddieTrac to ADP Workforce Now® (ADP connection) to send these hours straight into a payroll batch instead of importing a file.</div>';
+      host.innerHTML = c.product === 'run' ? '' : '<div class="hr-sub" style="margin-top:8px;">Works with ADP®: connect KiddieTrac to ADP Workforce Now® (ADP connection) to send these hours straight into a payroll batch instead of importing a file. <a href="#adp">Settings → ADP</a></div>';
       return;
     }
     host.innerHTML = '<div class="hr-sub" style="padding:8px 2px;">Checking against ADP…</div>';
@@ -492,7 +494,7 @@
       + '. KiddieTrac only reads from ADP; it never changes anyone in ADP.</div><span style="flex:1"></span>'
       + '<button type="button" class="hr-b" data-pull' + (r.connected && !busy ? '' : ' disabled') + ' data-kt-iconized="1">' + (busy ? 'Reading from ADP…' : 'Refresh from ADP') + '</button></div>'
       + (pull.status === 'failed' ? '<div class="adp-fix">' + esc(pull.message || '') + '</div>' : '')
-      + (!r.connected ? '<div class="hr-note">Connect to ADP first (ADP connection).</div>' : '');
+      + (!r.connected ? '<div class="hr-note">Connect to ADP first (ADP connection). <a href="#adp">Settings → ADP</a></div>' : '');
     var adpOnly = r.adp_only || [];
     var rows = (r.rows || []).map(function (p) {
       var w = p.worker, st;
@@ -572,7 +574,7 @@
       + '<div class="hr-sub" data-msg style="color:#B91C1C;margin-top:8px;"></div>'
       + ((c.client_id_masked || c.has_key || c.has_certificate) ? '<div style="margin-top:16px;border-top:1px solid #E2E8F0;padding-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span class="hr-sub">Disconnecting wipes the client ID, secret, key, request file, certificate and worker list. Sends already made stay in the history.</span><button type="button" class="hr-b" data-disc data-kt-iconized="1">Disconnect from ADP</button></div>' : '');
     var v = function (f) { var e = body.querySelector('[data-f="' + f + '"]'); return e ? (e.type === 'checkbox' ? e.checked : String(e.value || '').trim()) : ''; };
-    var after = function (x, t) { S.conn = null; toast('✅', t, '', '#16A34A'); drawConnection(body); };
+    var after = function (x, t) { S.conn = null; toast('✅', t, '', '#16A34A'); drawConnection(body); changed(); };
     body.querySelector('[data-save]').addEventListener('click', function () {
       msg(body, '');
       var o = { environment: v('environment'), region: v('region'), reg_code: v('reg_code').toUpperCase(), ot_code: v('ot_code').toUpperCase(), auto_send: v('auto_send') };
@@ -611,7 +613,7 @@
     if (tb) tb.addEventListener('click', function () {
       tb.disabled = true; var out = body.querySelector('[data-testout]'); out.innerHTML = '<div class="hr-sub">Testing…</div>';
       Api.post('/hr/adp/connection/test', {}).then(function (x) {
-        S.conn = null; out.innerHTML = x.ok ? '<div class="adp-ok">✅ ' + esc(x.message) + '</div>' : '<div class="adp-fix">⚠️ ' + esc(x.message) + '</div>';
+        S.conn = null; changed(); out.innerHTML = x.ok ? '<div class="adp-ok">✅ ' + esc(x.message) + '</div>' : '<div class="adp-fix">⚠️ ' + esc(x.message) + '</div>';
         setTimeout(function () { if (body.isConnected) drawConnection(body); }, 1800);
       }, function (e) { tb.disabled = false; out.innerHTML = '<div class="hr-note">' + esc(errMsg(e)) + '</div>'; });
     });
@@ -621,6 +623,67 @@
         actions: [{ label: 'Cancel' }, { label: 'Disconnect', primary: true, handler: function () { Api.delete('/hr/adp/connection').then(function (x) { after(x, 'Disconnected'); }, function (e) { toast('⚠️', 'Not disconnected', errMsg(e), '#B45309'); }); } }] });
     });
   }
+
+  // ══ Settings -> ADP (#adp, 2026-12-05, Anthony: "add the ADP settings in the settings section like we did for Xero and
+  // sage"). Same page shape as Settings -> Xero / Sage: hero, a status card, then the setup cards. The ADP settings
+  // (file + codes) and the ADP connection are the same pieces the HR tab used (drawSettings / drawConnection, same
+  // /hr/adp endpoints); the work (Export, Sent to ADP, Employee numbers, ADP workers) stays in HR -> Payroll -> ADP export.
+  // Agency admins + platform admins (the API: HR add-on + agency admin). No HR add-on = the menu item shows the house
+  // Upgrade lock (FeatureFlagController 'hr' hashes include 'adp').
+  function changed() { if (typeof S.onChange === 'function') { try { S.onChange(); } catch (e) {} } }
+  function chip(bg, fg, t) { return pill(bg, fg, t); }
+  async function statusCard(box) {
+    var c, st;
+    try { c = await conn(true); st = await Api.get('/hr/adp/settings'); } catch (e) { box.innerHTML = '<div class="hr-note">' + esc(errMsg(e)) + '</div>'; return; }
+    if (!box.isConnected) return;
+    var k = c.connection, s = st.settings || {};
+    var fileReady = !!(s.company_code || Object.keys(s.centre_codes || {}).length);
+    var chips = [], attn = [];
+    var envs = k.environments || {}, regs = k.regions || {};
+    if (k.connected) chips.push(chip('#ECFDF5', '#047857', 'Connected (' + (k.environment === 'sandbox' ? 'sandbox' : 'production') + ', ' + (k.region === 'us' ? 'US' : 'Canada') + ')'));
+    else if (fileReady || s.product === 'run') chips.push(chip('#EFF6FF', '#1D4ED8', 'File export only'));
+    else chips.push(chip('#F1F5F9', '#475569', 'Not set up'));
+    if (k.has_certificate && k.cert_not_after) chips.push(chip('#F1F5F9', '#334155', 'Certificate ends ' + day(k.cert_not_after)));
+    if (k.status === 'failed') attn.push('The last connection test failed: ' + (k.last_test_message || ''));
+    else if (k.status === 'setup' && (k.client_id_masked || k.has_certificate)) attn.push(k.complete ? 'Test the connection: nothing is sent until a test passes.' : 'Finish the connection: client ID, client secret and the certificate from ADP.');
+    if (k.cert_days_left != null && k.cert_days_left < 0) attn.push('The certificate has ended. Make a new request file and upload the new certificate.');
+    else if (k.cert_days_left != null && k.cert_days_left <= 30) attn.push('The certificate ends in ' + k.cert_days_left + ' day(s).');
+    if (!fileReady && s.product !== 'run' && (k.connected || k.client_id_masked)) attn.push('Add your ADP company code under ADP settings.');
+    if (attn.length) chips.push(chip('#FEF3C7', '#92400E', 'Needs attention'));
+    box.innerHTML = '<div class="xr-h" style="display:flex;align-items:center;gap:10px;font-size:15px;font-weight:800;margin:0 0 8px;">🔌 <span>ADP</span><span style="flex:1"></span>' + chips.join(' ') + '</div>'
+      + '<div class="hr-sub">Product: <b>' + esc((st.products || {})[s.product] || s.product || '') + '</b>'
+      + (k.connected ? ' · Connected ' + esc(when(k.connected_at || k.last_test_at)) : '') + (k.auto_send ? ' · Sends automatically when a pay period is locked' : '') + '</div>'
+      + (attn.length ? '<div class="adp-fix"><ul style="margin:0;padding-left:18px;">' + attn.map(function (a) { return '<li>' + esc(a) + '</li>'; }).join('') + '</ul></div>' : '')
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">'
+      + '<button type="button" class="hr-b" data-jump="settings" data-kt-iconized="1">Manage ADP settings</button>'
+      + (s.product === 'run' ? '' : '<button type="button" class="hr-b" data-jump="connection" data-kt-iconized="1">Manage connection</button>')
+      + '<span style="flex:1"></span><a class="hr-b p" href="#hr-payroll?tab=adp" data-kt-iconized="1" style="text-decoration:none;display:inline-flex;align-items:center;">Open ADP export</a></div>';
+    box.querySelectorAll('[data-jump]').forEach(function (b) {
+      b.addEventListener('click', function () { var t = document.querySelector('[data-adp-card="' + b.getAttribute('data-jump') + '"]'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    });
+  }
+  async function renderSettingsPage(main) {
+    css();
+    try { if (window.KTHr && KTHr.css) KTHr.css(); } catch (e) {}   // the HR buttons / inputs (screen-hr.js loads with this page: lazy "d")
+    S.conn = null;
+    main.innerHTML = '<div class="xr-wrap" style="padding:20px 24px;max-width:1800px;margin:0 auto;">'
+      + '<div class="kt-hero" style="background:linear-gradient(135deg,#1E293B 0%,#334155 55%,#475569 100%);">'
+      + '<div class="kt-hero-greet">🔌 SETTINGS</div><h1>ADP</h1>'
+      + '<div class="kt-hero-sub">Works with ADP®: make the paydata file for ADP Workforce Now® or RUN Powered by ADP®, or connect to ADP Workforce Now® (US or Canada) and send locked pay periods straight into a payroll batch. Product names are trademarks of their owners.</div></div>'
+      + '<div class="kt-card adp-card" data-adp-status data-kt-nogrid></div>'
+      + '<div class="kt-card adp-card" data-adp-card="settings" data-kt-nogrid><b class="adp-ct">ADP settings</b><div class="hr-sub" style="margin:2px 0 10px;">Product, company codes, pay frequency, batch ID and the earnings codes, used by the file and by the connection.</div><div data-body></div></div>'
+      + '<div class="kt-card adp-card" data-adp-card="connection" data-kt-nogrid><b class="adp-ct">ADP connection</b><div class="hr-sub" style="margin:2px 0 10px;">ADP Workforce Now® only. Off until a connection test passes.</div><div data-body></div></div>'
+      + '</div>';
+    var st = main.querySelector('[data-adp-status]');
+    S.onChange = function () { if (st.isConnected) statusCard(st); else S.onChange = null; };
+    statusCard(st);
+    drawSettings(main.querySelector('[data-adp-card="settings"] [data-body]'));
+    drawConnection(main.querySelector('[data-adp-card="connection"] [data-body]'));
+  }
+  (function reg() {
+    if (!(window.KT && KT.Shell && KT.Shell.registerScreen)) { setTimeout(reg, 200); return; }
+    ['agency_admin', 'platform_admin'].forEach(function (r) { KT.Shell.registerScreen(r + ':adp', renderSettingsPage); });
+  })();
 
   // ── HR profile card ───────────────────────────────────────────────────
   async function profile(host, id) {
