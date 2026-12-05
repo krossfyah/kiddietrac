@@ -284,7 +284,11 @@ final class Jurisdictions
                     'ab_fdh_home' => 'Family day home (agency-approved)',
                 ],
                 'ratios' => [
-                    'engine' => 'alberta',   // recorded only — see the note above
+                    /* Facilities: App\Support\AlbertaRatios (2026-12-04). 'facility_mode' 'warn' = every shortfall is a warning and
+                       "Check staffing" (no alerts; the room's own ratio still decides out of ratio); 'enforce' = these rows decide
+                       the staff needed and the group size, so breach / over-group alerts follow them. Anthony's call to switch. */
+                    'engine' => 'alberta',
+                    'facility_mode' => 'warn',
                     // Regulation Schedule 1 s.27 (day care). Months; rest = ratio allowed while children rest.
                     'centre' => [
                         ['band' => 'infant', 'label' => 'Under 12 months', 'min_months' => 0, 'max_months' => 12, 'ratio' => 3, 'group' => 6, 'rest_ratio' => 6],

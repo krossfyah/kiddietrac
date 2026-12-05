@@ -4,6 +4,17 @@
         {
             "type": "new",
             "date": "2026-12-05",
+            "icon": "🧮",
+            "title": "Alberta ratios and group sizes",
+            "body": "Alberta agencies: Room ratios now checks facility rooms against the Alberta regulation - the ratio and group size for the age of most children, infants in mixed groups, two adults on site from 7 children, and room settings looser than the rule. Shown as warnings (Check staffing) for now; nothing new is alerted.",
+            "roles": [
+                "agency_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-05",
             "icon": "🧾",
             "title": "Alberta funding claims",
             "body": "Alberta agencies: a monthly Affordability Grant claim sheet - age category, registered hours, attendance and parent fees against the flat-fee limits - ready to enter in the licensing portal (PDF or spreadsheet), plus the Workforce Supports hours. Mark a month as entered and the record is kept for six years.",

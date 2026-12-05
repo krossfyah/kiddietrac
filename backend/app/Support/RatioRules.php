@@ -213,6 +213,8 @@ final class RatioRules
 
         if ($isHome && ($home['engine'] ?? null) === 'ca_fcch') return self::californiaHome($out, $profile, $home, $lt, $n, $known, $ages, $have);
         if ($isHome && ($home['engine'] ?? null) === 'ab_fdh') return self::albertaDayHome($out, $profile, $home, (int) $room->centre_id, $n, $known, $ages, $when);
+        // Alberta facilities (day care, out-of-school care, preschool): Schedule 1 ss.27-28, warn first (App\Support\AlbertaRatios, 2026-12-04).
+        if (AlbertaRatios::applies($profile, $lt)) return AlbertaRatios::evaluate($out, $profile, $room, $lt, $n, $known, (float) $have, $at);
 
         if ($isHome) {
             $under2 = count(array_filter($known, fn ($a) => $a['months'] < 24));
