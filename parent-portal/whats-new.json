@@ -2,6 +2,41 @@
     "updated": "2026-12-05",
     "entries": [
         {
+            "type": "improved",
+            "date": "2026-12-05",
+            "icon": "💬",
+            "title": "Notes on the daily record",
+            "body": "In Nova Scotia, parents of infants and toddlers can leave the educators a comment, question or special instruction for today right under the day's record, and see their answers.",
+            "roles": [
+                "guardian"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-05",
+            "icon": "🏡",
+            "title": "Nova Scotia family home monitoring",
+            "body": "Nova Scotia family home agencies get their monitoring checklists on Inspection forms: a consultant visit every 30 days, the yearly assessment, play groups, inspection reports, substitute care (20 days a year), the Visitor Declaration and overnight approval. Each home's cycle shows what is due, and any child over 65 hours this week.",
+            "roles": [
+                "agency_admin",
+                "centre_director",
+                "platform_admin",
+                "home_visitor"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-05",
+            "icon": "📋",
+            "title": "Nova Scotia records",
+            "body": "Nova Scotia agencies have a new Nova Scotia records screen: the parent committee (members, meetings linked to RSVP events, minutes kept on file), what must be posted at each location, children's file checklists with 6-monthly development report dates, parents' notes on infant and toddler daily records, and family home grants.",
+            "roles": [
+                "agency_admin",
+                "centre_director",
+                "platform_admin"
+            ]
+        },
+        {
             "type": "new",
             "date": "2026-12-05",
             "icon": "📘",
