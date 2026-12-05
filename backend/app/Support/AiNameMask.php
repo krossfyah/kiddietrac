@@ -284,7 +284,7 @@ final class AiNameMask
                             || strtoupper($request->getMethod()) !== 'POST') {
                             return $handler($request, $options);
                         }
-                        $body = json_decode((string) $request->getBody(), true);
+                        $body = AiConfig::decodeBody((string) $request->getBody());
                         if (! is_array($body)) {
                             return $handler($request, $options);
                         }

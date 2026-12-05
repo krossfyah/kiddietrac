@@ -227,7 +227,7 @@ final class AiFresh
     private static function rewrite($request, string $rule)
     {
         try {
-            $body = json_decode((string) $request->getBody(), true);
+            $body = AiConfig::decodeBody((string) $request->getBody());
             if (! is_array($body)) return $request;
             $sys = $body['system'] ?? '';
             if (is_array($sys)) $sys[] = ['type' => 'text', 'text' => ltrim($rule)];

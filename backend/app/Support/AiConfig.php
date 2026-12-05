@@ -193,6 +193,30 @@ final class AiConfig
      * One place, for every Claude call in the app (AppServiceProvider): a request that does not say how to think
      * gets thinkingFor() its model. A feature that wants thinking sets `thinking` itself and is left alone.
      */
+    /* EMPTY JSON OBJECTS SURVIVE A REWRITE (2026-12-05, Anthony: "Ask KiddieTrac is not available right now").
+       The Http middlewares here (thinking, AiFresh, AiNameMask) decode a Claude request, change it and encode it
+       again. json_decode(..., true) turns {} into [] and json_encode writes it back as [], so a tool with no
+       fields ("properties": {}) or a tool call with no input ("input": {}) went out as a list and Claude refused
+       the whole request (400 "input_schema.properties: Input should be an object"). Every rewrite decodes with
+       this instead: objects become arrays as before (so the code that edits them is unchanged), but an EMPTY
+       object, or one whose keys would read back as a list, stays an object and is written back as {}. */
+    public static function decodeBody(string $json): ?array
+    {
+        $v = json_decode($json, false);
+        if (! is_object($v)) return null;
+        $out = self::fromJson($v);
+        return is_array($out) ? $out : null;
+    }
+
+    private static function fromJson($v)
+    {
+        if (is_array($v)) return array_map([self::class, 'fromJson'], $v);
+        if (! is_object($v)) return $v;
+        $a = [];
+        foreach (get_object_vars($v) as $k => $x) $a[$k] = self::fromJson($x);
+        return ($a === [] || array_is_list($a)) ? (object) $a : $a;
+    }
+
     public static function registerHttp(): void
     {
         // An agency with AI switched off: the call never leaves (see OFF).
@@ -220,7 +244,7 @@ final class AiConfig
                         || strtoupper($request->getMethod()) !== 'POST') {
                         return $request;
                     }
-                    $body = json_decode((string) $request->getBody(), true);
+                    $body = self::decodeBody((string) $request->getBody());
                     if (! is_array($body) || array_key_exists('thinking', $body)) {
                         return $request;
                     }
