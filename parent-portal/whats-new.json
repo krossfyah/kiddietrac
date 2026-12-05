@@ -2,6 +2,34 @@
     "updated": "2026-12-04",
     "entries": [
         {
+            "type": "improved",
+            "date": "2026-12-04",
+            "icon": "🎙️",
+            "title": "Clearer walkie-talkie voices",
+            "body": "Walkie-talkie talks no longer have silent holes between and inside words: the browser's own noise filter was cutting into voices in a busy room, so the walkie now uses the plain microphone with its own gentle noise handling. If your microphone picks up nothing (for example another app is using it), you are told and nothing empty is sent.",
+            "roles": [
+                "educator",
+                "centre_director",
+                "home_visitor",
+                "agency_admin",
+                "platform_admin"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-04",
+            "icon": "✓",
+            "title": "See when your walkie-talkie message was sent and received",
+            "body": "After you let go, the line under the talk button shows Sending…, ✓ Sent, then ✓✓ Received by 2 of 3 (tap Who to see who) and Heard. With no connection it says Waiting to send and sends by itself when you are back online (Cancel if you change your mind); if it cannot go, Not sent with Retry. Your talks in Recent talks show the same.",
+            "roles": [
+                "educator",
+                "centre_director",
+                "home_visitor",
+                "agency_admin",
+                "platform_admin"
+            ]
+        },
+        {
             "type": "new",
             "date": "2026-12-04",
             "icon": "📋",
