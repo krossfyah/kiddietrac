@@ -839,3 +839,15 @@ screen complaints
 job kt:ab-incident-deadlines
 job kt:ai-privacy-check
 job kt:teams-transcripts
+# 2026-12-05: provincial compliance (Alberta round 3, Nova Scotia phases 1-2): licensing notices, Alberta funding claims
+# + platform rates, Nova Scotia funding and staffing, NS incident deadlines and subsidy reminder jobs. Regulatory duties
+# of the province an agency is in, gated by its jurisdiction profile, not sold separately. Core.
+route platform/ab-funding-settings
+route director/licensing-notices
+route director/ab-funding
+route director/ns-funding
+screen ab-funding
+screen ns-funding
+screen licensing-notices
+job kt:ns-incident-deadlines
+job kt:ns-subsidy-reminder

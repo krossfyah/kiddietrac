@@ -1884,6 +1884,7 @@ final class PermissionRoutes
         'home-visits' => 'home_visits.file',
         'household' => 'credentials.own',
         'hr' => 'hr.manage',
+        'adp' => 'hr.manage',   // Settings -> ADP (2026-12-05): same right as the HR ADP export
         'hr-absence' => 'hr.manage',
         'hr-documents' => 'hr.manage',
         'hr-hiring' => 'hr.manage',
