@@ -407,6 +407,9 @@ post director/complaints/{id}/notes | Added a step to a complaint
 post director/licensing-notices | Recorded a licensing notice
 post director/licensing-notices/{id}/send | Sent a licensing notice on
 post director/licensing-notices/{id}/delivery | Noted how a licensing notice was given
+post director/ab-funding/registered-hours | Set a child's registered hours for the Affordability Grant
+post director/ab-funding/claim/entered | Marked an Affordability Grant claim as entered in the licensing portal
+put platform/ab-funding-settings | Changed the Alberta funding rates and caps
 post director/incidents/{id}/email | Emailed an incident report
 post director/incidents/{id}/notes | Added a note to an incident report
 post director/incidents/{id}/notify-parent | Told the parent about an incident

@@ -427,6 +427,10 @@ final class Jurisdictions
                    agency receiving it; parents by email or text when a portal is used; the agency keeps proof it was sent. */
                 'licensing_notices' => ['educators_days' => 2, 'parents_days' => 3,
                     'rule' => 'Educators within 2 days and parents within 3 days of receiving it, with a copy of any report; keep proof it was sent - FDH Standards 6D and 7D'],
+                /* Affordability Grant monthly claims + ECE Workforce Supports hours (2026-12-04): the rates, caps and thresholds
+                   are the platform setting 'ab_affordability' (App\Support\AlbertaAffordability), not here, so a platform admin
+                   can correct them without a deploy. Present = the Funding claims screen shows for the agency. */
+                'affordability' => ['claims' => 'Child Care Licensing Portal', 'records_years_after_agreement' => 6],
                 'privacy_note' => 'Alberta PIPA s.13.1: tell families about service providers outside Canada.',
                 'terms' => ['registry' => 'Alberta ECE certificate number', 'registry_needs_level' => true, 'subsidy' => 'Affordability grant', 'quality_rating' => null],
             ],

@@ -4,6 +4,17 @@
         {
             "type": "new",
             "date": "2026-12-05",
+            "icon": "🧾",
+            "title": "Alberta funding claims",
+            "body": "Alberta agencies: a monthly Affordability Grant claim sheet - age category, registered hours, attendance and parent fees against the flat-fee limits - ready to enter in the licensing portal (PDF or spreadsheet), plus the Workforce Supports hours. Mark a month as entered and the record is kept for six years.",
+            "roles": [
+                "agency_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-05",
             "icon": "🧑‍🏫",
             "title": "Alberta staff on duty",
             "body": "Alberta agencies: staff records show each person’s ECE level and certificate number, record checks are checked against the start date and renewed every 3 years, and Room ratios warns when the staff on duty at a facility lack Level 2, a Level 3 supervisor or first aid.",

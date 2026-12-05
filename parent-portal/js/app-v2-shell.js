@@ -450,6 +450,22 @@
           }
         } catch (e) {}
       }
+      /* ALBERTA FUNDING CLAIMS (2026-12-04): the same rule as licensing notices - shown only where /director/ab-funding answers
+         enabled for the agency in view (every other route is 404 outside Alberta). */
+      if (window.__ktAbfGate !== _hccAg_v) {
+        window.__ktAbfGate = _hccAg_v;
+        try {
+          if (!document.getElementById('kt-abf-gate')) {
+            var _abfSt = document.createElement('style'); _abfSt.id = 'kt-abf-gate';
+            _abfSt.textContent = 'body:not(.kt-abf-on) [data-hash="ab-funding"], body:not(.kt-abf-on) [href="#ab-funding"] { display:none !important; }';
+            document.head.appendChild(_abfSt);
+          }
+          document.body.classList.remove('kt-abf-on');
+          if (_hccAg_v && window.KT && KT.Api && KT.Api.get) {
+            KT.Api.get('/director/ab-funding').then(function (d) { if (d && d.enabled && window.__ktAbfGate === _hccAg_v) document.body.classList.add('kt-abf-on'); }).catch(function () {});
+          }
+        } catch (e) {}
+      }
       var overviewItems = [{ hash: 'dashboard', label: 'Agency overview', icon: '🏠' }, { hash: 'admin-centres', label: 'Centres', icon: '🏫' }, { hash: 'provider-day', label: 'Daily Overview', icon: '🗓️' }, { hash: 'provider-map', label: 'Provider map', icon: '🗺️' }];
       if (!isPlatformAdmin_v22p34) overviewItems.push({ hash: 'agencies', label: 'My agency', icon: '🏢' });   // an agency admin sees only their own (2026-10-05)
       // A Reseller works as agency admin inside the agencies it owns; its own section leads (2026-10-21).
@@ -554,6 +570,7 @@
           { hash: 'cwelcc',             label: 'Subsidies',           icon: '💵' },
           // Ontario OCCMS reporting (2026-10-13): hidden unless an Ontario agency (screen-subsidy-roa.js).
           { hash: 'subsidy-roa',        label: 'OCCMS reporting',     icon: '🏷️' },
+          { hash: 'ab-funding',         label: 'Funding claims',      icon: '🧾' },   // Alberta Affordability Grant + Workforce hours (2026-12-04)
           { hash: 'retention',          label: 'Retention',          icon: '📊' },
           { hash: 'anomalies',          label: 'Anomalies',          icon: '🔍' },
         ]},
@@ -804,6 +821,7 @@
           { hash: 'cwelcc',            label: 'Subsidies',         icon: '💵' },
           // Ontario OCCMS reporting (2026-10-13): hidden unless an Ontario agency (screen-subsidy-roa.js).
           { hash: 'subsidy-roa',        label: 'OCCMS reporting',     icon: '🏷️' },
+          { hash: 'ab-funding',         label: 'Funding claims',      icon: '🧾' },   // Alberta Affordability Grant + Workforce hours (2026-12-04)
           { hash: 'retention',         label: 'Retention',        icon: '📊' },
           { hash: 'forecast',          label: 'Enrolment forecast',icon: '🔮' },
           { hash: 'anomalies',         label: 'Anomalies',        icon: '🔍' },
@@ -1809,6 +1827,7 @@
     'privacy-breaches': 'Tell our privacy team about a privacy breach, the same day.',
     'complaints': 'Every complaint, its follow-up and outcome; the monthly complaint record.',
     'licensing-notices': 'Notices from licensing, sent on to educators and parents, with proof of delivery.',
+    'ab-funding': 'Alberta Affordability Grant claims and Workforce Supports hours, ready for the licensing portal.',
     'platform-privacy-breaches': 'Every agency\'s privacy breaches, kept 24 months as PIPEDA requires. Platform admins only.',
     'privacy-requests': 'Requests to see, correct or delete personal information, with the 30-day deadline.',
     'signin-locks': 'Pause sign-in for a person, a centre or provider, and lift it when ready.',

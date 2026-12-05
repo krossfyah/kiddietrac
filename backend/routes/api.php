@@ -558,6 +558,9 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
 
         // v22p22: platform_admin cross-agency routes
         Route::prefix('platform')->middleware('role:platform_admin')->group(function () {
+            // Alberta funding figures (rates, caps, thresholds + whether each is confirmed), editable without a deploy (2026-12-04).
+            Route::get('/ab-funding-settings', [\App\Http\Controllers\Api\AlbertaFundingController::class, 'settingsShow']);
+            Route::put('/ab-funding-settings', [\App\Http\Controllers\Api\AlbertaFundingController::class, 'settingsUpdate']);
             Route::get('/overview', [\App\Http\Controllers\Api\PlatformController::class, 'overview']);
             // Outbound email configuration (sendmail vs Microsoft Graph) — superadmin only.
             // Usage & spend per agency + thresholds for the superadmin weekly summary (2026-10-20).
@@ -1842,6 +1845,14 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::get('/licensing-notices/{id}',                [\App\Http\Controllers\Api\LicensingNoticeController::class, 'show'])->whereNumber('id');
             Route::post('/licensing-notices/{id}/send',          [\App\Http\Controllers\Api\LicensingNoticeController::class, 'send'])->whereNumber('id')->middleware('throttle:20,1,r-licnotice');
             Route::post('/licensing-notices/{id}/delivery',      [\App\Http\Controllers\Api\LicensingNoticeController::class, 'delivery'])->whereNumber('id');
+            // Alberta funding claims (2026-12-04): Affordability Grant claim sheet + Workforce Supports hours, exported for the licensing portal.
+            Route::get('/ab-funding',                            [\App\Http\Controllers\Api\AlbertaFundingController::class, 'index']);
+            Route::get('/ab-funding/claim',                      [\App\Http\Controllers\Api\AlbertaFundingController::class, 'claim']);
+            Route::get('/ab-funding/claim/export',               [\App\Http\Controllers\Api\AlbertaFundingController::class, 'export']);
+            Route::post('/ab-funding/registered-hours',          [\App\Http\Controllers\Api\AlbertaFundingController::class, 'setHours'])->middleware('throttle:120,1,r-abfund');
+            Route::post('/ab-funding/claim/entered',             [\App\Http\Controllers\Api\AlbertaFundingController::class, 'markEntered'])->middleware('throttle:30,1,r-abfund');
+            Route::get('/ab-funding/workforce',                  [\App\Http\Controllers\Api\AlbertaFundingController::class, 'workforce']);
+            Route::get('/ab-funding/workforce/export',           [\App\Http\Controllers\Api\AlbertaFundingController::class, 'workforceExport']);
             Route::get('/licensing-notices/{id}/proof',          [\App\Http\Controllers\Api\LicensingNoticeController::class, 'proof'])->whereNumber('id');
 
             // v21: AI Lesson Plan Generator

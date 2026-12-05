@@ -166,6 +166,13 @@ final class PermissionRoutes
         'POST api/v1/director/licensing-notices' => 'licensing.notices',
         'POST api/v1/director/licensing-notices/{id}/send' => 'licensing.notices',
         'POST api/v1/director/licensing-notices/{id}/delivery' => 'licensing.notices',
+        'GET api/v1/director/ab-funding' => 'funding.manage',
+        'GET api/v1/director/ab-funding/claim' => 'funding.manage',
+        'GET api/v1/director/ab-funding/claim/export' => 'funding.manage',
+        'POST api/v1/director/ab-funding/registered-hours' => 'funding.manage',
+        'POST api/v1/director/ab-funding/claim/entered' => 'funding.manage',
+        'GET api/v1/director/ab-funding/workforce' => 'funding.manage',
+        'GET api/v1/director/ab-funding/workforce/export' => 'funding.manage',
         'GET api/v1/director/incidents/{id}/alberta' => 'incidents.view',
         'GET api/v1/director/incidents/{id}/alberta-report.pdf' => 'incidents.view',
         'GET api/v1/director/incidents/{id}/alberta-notice.pdf' => 'incidents.view',
@@ -1336,6 +1343,7 @@ final class PermissionRoutes
         'GET api/v1/media/f' => true,
         'GET api/v1/meetings/rsvp/{attendee}/{response}' => true,
         'GET api/v1/platform/agencies' => true,
+        'GET api/v1/platform/ab-funding-settings' => true,
         'GET api/v1/platform/ai' => true,
         'GET api/v1/platform/ai/breakdown' => true,
         'GET api/v1/platform/ai/users/{id}/calls' => true,
@@ -1735,6 +1743,7 @@ final class PermissionRoutes
         'POST api/v1/walkie/device/nudge-busy' => true,
         'POST api/v1/zumrails/webhook' => true,
         'PUT api/v1/login' => true,
+        'PUT api/v1/platform/ab-funding-settings' => true,
         'PUT api/v1/platform/ai/off' => true,
         'PUT api/v1/platform/ai/settings' => true,
         'PUT api/v1/platform/app-versions' => true,
@@ -1824,6 +1833,7 @@ final class PermissionRoutes
         'grants' => 'fundraising.manage',
         'hazards' => 'safety.record',
         'complaints' => 'complaints.manage',   // complaints log (2026-12-04)
+        'ab-funding' => 'funding.manage',   // Alberta funding claims (2026-12-04)
         'licensing-notices' => 'licensing.notices',   // licensing notices + proof of delivery (2026-12-04)
         'hcc-forms' => 'home_visits.file',
         'hdlh-gaps' => 'observations.view',
