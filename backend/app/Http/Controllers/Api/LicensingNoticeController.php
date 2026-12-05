@@ -26,8 +26,10 @@ use Illuminate\Support\Str;
  * 'licensing_notice_educators' / '_parents'), so they also show in Announcements with their read receipts. Proof of delivery - who it reached,
  * when, whether the email went and was opened, whether they read it in the app - prints as a PDF or a spreadsheet.
  *
- * Any agency may use it; the 2- and 3-day deadlines come from the jurisdiction profile ('licensing_notices'), so only
- * agencies whose profile has them see due dates. Agency admins and centre directors (route group), custom roles by
+ * ALBERTA ONLY (Anthony, 2026-12-04): only agencies whose jurisdiction profile has 'licensing_notices' (CA-AB) reach
+ * it - every route answers 404 elsewhere, and the menu item shows only where the list answers (app-v2-shell.js gate:
+ * reader and guard move together). A platform admin follows the agency they are in. The 2- and 3-day deadlines come
+ * from that profile. Agency admins and centre directors (route group), custom roles by
  * 'licensing.notices'. A director records and sends for their own centres only; agency-wide notices are the admins'
  * (directors can read them). Nothing is deleted: these are licensing records.
  *
@@ -58,8 +60,16 @@ class LicensingNoticeController extends Controller
     {
         $agencyId = (int) $this->resolveAgencyId($request);
         abort_unless($agencyId > 0, 422, 'Choose an agency first.');
+        $rules = self::rules($agencyId);
+        abort_unless(self::applies($agencyId), 404, 'Licensing notices are for Alberta agencies.');
 
-        return [$agencyId, CentreScope::ids($request, $agencyId), AgencyTime::tz($agencyId) ?: 'America/Toronto', self::rules($agencyId)];
+        return [$agencyId, CentreScope::ids($request, $agencyId), AgencyTime::tz($agencyId) ?: 'America/Toronto', $rules];
+    }
+
+    /** Does this agency get the screen? Its jurisdiction profile has licensing-notice rules (Alberta). */
+    public static function applies(?int $agencyId): bool
+    {
+        return $agencyId > 0 && ! empty(self::rules((int) $agencyId));
     }
 
     /** The jurisdiction's deadlines: ['educators_days' => 2, 'parents_days' => 3, ...] or [] (none set). */
@@ -80,6 +90,11 @@ class LicensingNoticeController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        // Outside Alberta the list says so quietly (the menu gate asks it on every agency switch; a 404 there would
+        // surface as an error). Nothing is read; every other route is a 404.
+        if (! self::applies((int) $this->resolveAgencyId($request))) {
+            return response()->json(['enabled' => false, 'message' => 'Licensing notices are for Alberta agencies.']);
+        }
         [$agencyId, $scope, $tz, $rules] = $this->ctx($request);
         $q = DB::table('licensing_notices')->where('agency_id', $agencyId);
         if ($scope !== null) $q->where(fn ($w) => $w->whereNull('centre_id')->orWhereIn('centre_id', $scope ?: [0]));
@@ -93,6 +108,7 @@ class LicensingNoticeController extends Controller
         $centres = $open ? Live::centres(DB::table('centres'))->whereIn('centres.id', $open)->orderBy('centres.name')->get(['centres.id', 'centres.name']) : collect();
 
         return response()->json([
+            'enabled' => true,
             'notices' => $rows,
             'counts' => [
                 'total' => $rows->count(),

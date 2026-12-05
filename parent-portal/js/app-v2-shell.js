@@ -434,6 +434,22 @@
           }
         } catch (e) {}
       }
+      /* LICENSING NOTICES ARE ALBERTA'S (Anthony, 2026-12-04): hidden until the server answers the list for the agency
+         in view (it is 404 outside Alberta - the same rule as the routes). Platform admins follow that agency too. */
+      if (window.__ktLicGate !== _hccAg_v) {
+        window.__ktLicGate = _hccAg_v;
+        try {
+          if (!document.getElementById('kt-lic-gate')) {
+            var _licSt = document.createElement('style'); _licSt.id = 'kt-lic-gate';
+            _licSt.textContent = 'body:not(.kt-lic-on) [data-hash="licensing-notices"], body:not(.kt-lic-on) [href="#licensing-notices"] { display:none !important; }';
+            document.head.appendChild(_licSt);
+          }
+          document.body.classList.remove('kt-lic-on');
+          if (_hccAg_v && window.KT && KT.Api && KT.Api.get) {
+            KT.Api.get('/director/licensing-notices').then(function (d) { if (d && d.enabled && window.__ktLicGate === _hccAg_v) document.body.classList.add('kt-lic-on'); }).catch(function () {});
+          }
+        } catch (e) {}
+      }
       var overviewItems = [{ hash: 'dashboard', label: 'Agency overview', icon: '🏠' }, { hash: 'admin-centres', label: 'Centres', icon: '🏫' }, { hash: 'provider-day', label: 'Daily Overview', icon: '🗓️' }, { hash: 'provider-map', label: 'Provider map', icon: '🗺️' }];
       if (!isPlatformAdmin_v22p34) overviewItems.push({ hash: 'agencies', label: 'My agency', icon: '🏢' });   // an agency admin sees only their own (2026-10-05)
       // A Reseller works as agency admin inside the agencies it owns; its own section leads (2026-10-21).

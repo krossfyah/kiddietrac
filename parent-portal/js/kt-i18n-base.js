@@ -7398,4 +7398,6 @@ window.KT_I18N_BASE && window.KT_I18N_BASE({
     "Which program the notice concerns.": {"fr": "Le programme visé par l’avis.", "es": "El programa al que concierne el aviso.", "hi": "सूचना किस कार्यक्रम से संबंधित है।"},
     "The title and the date you received it.": {"fr": "Le titre et la date de réception.", "es": "El título y la fecha en que lo recibió.", "hi": "शीर्षक और इसे प्राप्त करने की तारीख।"},
     "Educators within 2 days and parents within 3 days of receiving it, with a copy of any report; keep proof it was sent - FDH Standards 6D and 7D.": {"fr": "Aux éducatrices dans les 2 jours et aux parents dans les 3 jours suivant sa réception, avec une copie de tout rapport; gardez la preuve de l’envoi — normes 6D et 7D.", "es": "A los educadores en 2 días y a los padres en 3 días desde que se recibe, con copia de cualquier informe; guarde el comprobante de envío — normas 6D y 7D.", "hi": "प्राप्त होने के 2 दिन में शिक्षकों को और 3 दिन में माता-पिता को, किसी भी रिपोर्ट की प्रति के साथ; भेजने का प्रमाण रखें — मानक 6D और 7D।"},
+    // Licensing notices: Alberta only (2026-12-04).
+    "Licensing notices are for Alberta agencies.": {"fr": "Les avis de délivrance de permis sont réservés aux agences de l’Alberta.", "es": "Los avisos de licencia son solo para agencias de Alberta.", "hi": "लाइसेंसिंग सूचनाएँ केवल अल्बर्टा की एजेंसियों के लिए हैं।"},
 });

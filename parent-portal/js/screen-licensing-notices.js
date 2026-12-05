@@ -222,6 +222,12 @@
         + esc((e && e.message) || 'Only agency admins and directors can open licensing notices.') + '</div></div>';
       return;
     }
+    if (!data || !data.enabled) {
+      main.innerHTML = '<div class="kt-section" data-ln-root>' + head
+        + '<div style="background:#FEF3C7;border:1px solid #FDE68A;color:#92400E;border-radius:12px;padding:14px 16px;font-size:13px;">'
+        + esc((data && data.message) || 'Licensing notices are for Alberta agencies.') + '</div></div>';
+      return;
+    }
     var list = data.notices || [], c = data.counts || {};
     var rows = list.length ? list.map(function (n) {
       return '<tr><td style="white-space:nowrap;"><b style="font-family:ui-monospace,monospace;color:#0F2540;font-size:12px;">' + esc(n.ref) + '</b><div style="font-size:12px;color:#64748B;margin-top:3px;">' + esc(day(n.received_on)) + '</div></td>'
