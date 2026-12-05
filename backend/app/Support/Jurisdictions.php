@@ -503,6 +503,10 @@ final class Jurisdictions
                     'home' => ['engine' => 'ns_fhcc', 'max' => 7, 'own_children_in_max' => true, 'own_children_in_age_limits' => true,
                         'under_3_from_total' => 4, 'max_under_3' => 3, 'max_infants_with_others' => 2, 'max_infants' => 3, 'school_age_only_max' => 9,
                         'infant_under_months' => 18, 'under_3_months' => 36,
+                        // Own children count only while they are in the home (Anthony, 2026-12-05): a recorded own child marked
+                        // away for today (at school, with family) is left out (App\Support\OwnChildren::monthsPresent).
+                        'own_children_presence' => true,
+                        'own_children_rule' => 'Your own children count toward the 7 and the age limits while they are in the home. Record a birth date for each (no names). When one is away - at school or with family - mark them away for today and they are not counted.',
                         'confirm' => 'Pre-primary children: s.34(1) gives 1:9 for school-age and pre-primary children; s.15A(3) allows 9 for school-age only. We apply 9 only when every child is in school.'],
                 ],
                 // Reg. s.50A(3): an emergency evacuation drill at least once a month, facilities and family homes.

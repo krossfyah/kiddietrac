@@ -257,8 +257,14 @@
             + '<div style="font-weight:700;font-size:13.5px;color:#0F172A;">Educator\'s own children <span style="font-weight:500;color:#64748B;">— birth dates only</span></div>'
             + (o.children.length ? o.children.map(function (c) {
                 return '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;padding:5px 0;">'
-                  + '<span>Born ' + day(c.birth_date) + '</span><span style="color:#64748B;font-size:12.5px;">' + esc(COUNTS[c.counts] || '') + '</span>'
-                  + '<button type="button" data-odel="' + c.id + '" style="margin-left:auto;' + BTN + 'background:#fff;color:#64748B;border:1px solid #E2E8F0;">Remove</button></div>';
+                  + '<span>Born ' + day(c.birth_date) + '</span><span style="color:#64748B;font-size:12.5px;">' + esc(c.note || COUNTS[c.counts] || '') + '</span>'
+                  /* Nova Scotia (2026-12-05): own children count only while home - mark one away for today. */
+                  + (d.own_children_presence ? (c.away_today
+                      ? '<span class="kt-pill kt-pill-info" style="font-size:12px;">Away today' + (c.away_today.from || c.away_today.until ? ' ' + esc((c.away_today.from || '…') + '–' + (c.away_today.until || '…')) : '') + ' — not counted</span>'
+                        + '<button type="button" data-ohome="' + c.id + '" style="' + BTN + 'background:#fff;color:#1F6080;border:1px solid #CBD5E1;">Home now</button>'
+                      : '<span class="kt-pill kt-pill-success" style="font-size:12px;">Home today — counted</span>'
+                        + '<button type="button" data-oaway="' + c.id + '" style="' + BTN + 'background:#fff;color:#1F6080;border:1px solid #CBD5E1;">Away today…</button>') : '')
+                  + '<button type="button" data-odel=""' + c.id + '" style="margin-left:auto;' + BTN + 'background:#fff;color:#64748B;border:1px solid #E2E8F0;">Remove</button></div>';
               }).join('') : '<div style="color:#64748B;font-size:13px;margin:4px 0;">None recorded.</div>')
             + '<form data-oadd="' + o.centre_id + '" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;">'
             + '<input name="birth_date" type="date" required title="Birth date" aria-label="Birth date" max="' + new Date().toISOString().slice(0, 10) + '" style="' + INPUT + '">'
@@ -320,6 +326,28 @@
           b.addEventListener('click', async function () {
             if (KT.confirm && !(await KT.confirm({ title: 'Remove this child?', description: 'For a child who moved out or was added by mistake. It is kept in the record as removed.', okLabel: 'Remove' }))) return;
             api().delete('/household-own-children/' + b.getAttribute('data-odel')).then(draw).catch(function (er) { toast('⚠️', 'Could not remove', (er && er.message) || '', '#DC2626'); });
+          });
+        });
+        body.querySelectorAll('[data-ohome]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            api().put('/household-own-children/' + b.getAttribute('data-ohome') + '/away', { away: false }).then(draw).catch(function (er) { toast('⚠️', 'Could not save', (er && er.message) || '', '#DC2626'); });
+          });
+        });
+        body.querySelectorAll('[data-oaway]').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var box = document.createElement('div');
+            box.innerHTML = '<div style="font-size:13px;color:#64748B;margin-bottom:10px;">While away (at school, with family) this child is not counted toward the home\'s limits. Leave the times empty for all day.</div>'
+              + '<label style="display:block;font-weight:700;font-size:12.5px;margin:8px 0 4px;">Left at (optional)</label><input type="time" data-af style="' + INPUT + '">'
+              + '<label style="display:block;font-weight:700;font-size:12.5px;margin:8px 0 4px;">Back at (optional)</label><input type="time" data-au style="' + INPUT + '">';
+            var save = function () {
+              var body2 = { away: true }; var f = box.querySelector('[data-af]').value; var u = box.querySelector('[data-au]').value;
+              if (f) body2.from = f; if (u) body2.until = u;
+              return api().put('/household-own-children/' + b.getAttribute('data-oaway') + '/away', body2).then(draw)
+                .catch(function (er) { toast('⚠️', 'Could not save', (er && er.message) || '', '#DC2626'); return false; });
+            };
+            if (window.KT && KT.Shell && KT.Shell.Modal) {
+              KT.Shell.Modal.open({ title: 'Away today', body: box, actions: [{ label: 'Cancel' }, { label: 'Save', primary: true, onClick: save }] });
+            } else { save(); }
           });
         });
         body.querySelectorAll('[data-kdel]').forEach(function (b) {

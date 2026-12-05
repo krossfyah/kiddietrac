@@ -170,12 +170,17 @@ final class NsRatios
             ->whereIn('role', ['educator', 'centre_director'])->pluck('user_id')->map(fn ($v) => (int) $v)->all();
         $ownFamilies = $staffIds ? DB::table('guardians')->whereIn('user_id', $staffIds)->pluck('family_id')->map(fn ($v) => (int) $v)->all() : [];
         $isOwn = fn ($a) => $a['family_id'] && in_array($a['family_id'], $ownFamilies, true);
-        $recorded = OwnChildren::months($centreId, $when);
-        $others = $recorded ? array_values(array_filter($kids, fn ($a) => ! $isOwn($a))) : $kids;
+        // Recorded own children count only while they are in the home (not marked away now) - Anthony, 2026-12-05.
+        $hasRecorded = (bool) OwnChildren::months($centreId, $when);
+        $recorded = ! empty($h['own_children_presence'])
+            ? OwnChildren::monthsPresent($centreId, $when, AgencyTime::tz((int) DB::table('centres')->where('id', $centreId)->value('agency_id')) ?: 'America/Halifax')
+            : OwnChildren::months($centreId, $when);
+        $awayN = $hasRecorded ? count(OwnChildren::months($centreId, $when)) - count($recorded) : 0;
+        $others = $hasRecorded ? array_values(array_filter($kids, fn ($a) => ! $isOwn($a))) : $kids;
         $all = array_merge(array_map(fn ($a) => ['months' => $a['months'], 'school' => $a['school']], $others),
             array_map(fn ($m) => ['months' => (int) $m, 'school' => null], $recorded));
         $total = count($all);
-        $ownN = $recorded ? count($recorded) : count(array_filter($kids, $isOwn));
+        $ownN = $hasRecorded ? count($recorded) : count(array_filter($kids, $isOwn));
         $infU = (int) ($h['infant_under_months'] ?? 18);
         $u3m = (int) ($h['under_3_months'] ?? 36);
         $infants = count(array_filter($all, fn ($a) => $a['months'] !== null && $a['months'] < $infU));
@@ -198,11 +203,11 @@ final class NsRatios
         $out['rule'] = 'jurisdiction_home';
         $out['required_educators'] = $total > 0 ? 1 : 0;
         $out['ratio_target'] = 'max ' . $max . ' (' . $maxU3 . ' under 3, ' . $maxInfOthers . ' infants)';
-        $out['reason'] = $profile['label'] . ' family child-care home: ' . $total . ' of ' . $max . ' children' . ($ownN ? ' (incl. ' . $ownN . ' of your own)' : '')
+        $out['reason'] = $profile['label'] . ' family child-care home: ' . $total . ' of ' . $max . ' children' . ($ownN ? ' (incl. ' . $ownN . ' of your own)' : '') . ($awayN ? ' - ' . $awayN . ' of your own away now, not counted' : '')
             . ', ' . $under3 . ' under 3, ' . $infants . ' infants';
-        $out['home'] = ['under_2' => $infants, 'under_3' => $under3, 'infants' => $infants, 'own_children' => $ownN, 'own_children_recorded' => count($recorded),
+        $out['home'] = ['under_2' => $infants, 'under_3' => $under3, 'infants' => $infants, 'own_children' => $ownN, 'own_children_recorded' => count($recorded) + $awayN, 'own_children_away' => $awayN,
             'counted' => $total, 'cap' => $max, 'over_cap' => (bool) $w,
-            'own_children_note' => 'Your own children count toward every limit in Nova Scotia - record their birth dates on the home profile (Household residents).',
+            'own_children_note' => 'Your own children count toward every limit in Nova Scotia while they are in the home - record their birth dates on the home profile (Household residents) and mark one away when they are at school or out.',
             'exemption_note' => $h['confirm'] ?? null];
         $out['warnings'] = $w;
         $unknown = count($kids) - count($known);

@@ -174,18 +174,15 @@ final class PermissionRoutes
         'POST api/v1/director/ab-funding/claim/entered' => 'funding.manage',
         'GET api/v1/director/ab-funding/workforce' => 'funding.manage',
         'GET api/v1/director/ab-funding/workforce/export' => 'funding.manage',
-        'GET api/v1/director/ab-funding/schedule' => 'funding.manage',
-        'POST api/v1/director/ab-funding/schedule' => 'funding.manage',
-        'POST api/v1/director/ab-funding/absences' => 'funding.manage',
-        'DELETE api/v1/director/ab-funding/absences' => 'funding.manage',
         'GET api/v1/director/incidents/{id}/alberta' => 'incidents.view',
         'GET api/v1/director/incidents/{id}/alberta-report.pdf' => 'incidents.view',
         'GET api/v1/director/incidents/{id}/alberta-notice.pdf' => 'incidents.view',
         'GET api/v1/director/incidents/{id}/ns' => 'incidents.view',   // Nova Scotia incident steps (2026-12-05)
         'GET api/v1/director/incidents/{id}/ns-summary.pdf' => 'incidents.view',
-        'POST api/v1/director/incidents/{id}/ns-sign' => 'incidents.view',
+        'POST api/v1/director/incidents/{id}/ns-sign' => 'incidents.create',   // signing = the same permission as filing (Anthony, 2026-12-05)
         'POST api/v1/household/{centre}/own-children' => 'credentials.own',
         'DELETE api/v1/household-own-children/{id}' => 'credentials.own',
+        'PUT api/v1/household-own-children/{id}/away' => 'credentials.own',   // Nova Scotia own child away today (2026-12-05)
         'POST api/v1/director/incidents/{id}/alberta' => 'incidents.review',
         'POST api/v1/director/incidents/{id}/ns' => 'incidents.review',   // Nova Scotia incident steps (2026-12-05)
         'GET api/v1/compliance/privacy-requests' => 'privacy.manage',
@@ -913,7 +910,7 @@ final class PermissionRoutes
         'POST api/v1/provider/announcements/state' => 'announcements.create',
         'POST api/v1/provider/announcements/{id}/done' => 'announcements.create',
         'POST api/v1/provider/announcements/{id}/resend' => 'announcements.create',
-        'POST api/v1/provider/incidents/{id}/ns-sign' => 'incidents.view',   // Nova Scotia: a staff member involved signs the summary report (2026-12-05)
+        'POST api/v1/provider/incidents/{id}/ns-sign' => 'incidents.create',   // Nova Scotia: a staff member involved signs the summary report (2026-12-05)
         'POST api/v1/provider/chats/{conversation}/call' => 'messages.use',
         'POST api/v1/provider/chats/{conversation}/text-email' => 'messages.use',
         'POST api/v1/provider/children/{child}/message-parents' => 'children.view',

@@ -617,18 +617,60 @@ final class StaffComplianceController extends Controller
         }
         // The educator's own children (birth dates only), per home where they count (Alberta day homes).
         $own = [];
+        $home = $p['ratios']['home'] ?? [];
+        $presence = ! empty($home['own_children_presence']);   // Nova Scotia: counted only while home (2026-12-05)
         if ($ownIds) {
             foreach (DB::table('centres')->whereIn('id', $ownIds)->orderBy('name')->get(['id', 'name']) as $c) {
-                $own[] = ['centre_id' => (int) $c->id, 'name' => $c->name, 'children' => \App\Support\OwnChildren::rows((int) $c->id, $today)];
+                $kids = \App\Support\OwnChildren::rows((int) $c->id, $today);
+                if ($presence) {
+                    $away = \App\Support\OwnChildren::awayAt((int) $c->id, $today);
+                    $u3 = (int) ($home['under_3_months'] ?? 36); $inf = (int) ($home['infant_under_months'] ?? 18);
+                    foreach ($kids as &$k) {
+                        $k['away_today'] = $away[$k['id']] ?? null;
+                        $k['note'] = $k['months'] < $inf ? 'Infant - counts toward the 7, the under-3 and the infant limits'
+                            : ($k['months'] < $u3 ? 'Under 3 - counts toward the 7 and the under-3 limit' : 'Counts toward the 7');
+                    }
+                    unset($k);
+                }
+                $own[] = ['centre_id' => (int) $c->id, 'name' => $c->name, 'children' => $kids];
             }
         }
-        $home = $p['ratios']['home'] ?? [];
 
         return response()->json(['homes' => $out, 'check_types' => $checkTypes, 'required_checks' => $p['checks_required'] ?? [],
             'note' => ! empty($p['household_checks']) ? 'Every adult who lives in the home needs the same background checks as staff.' : null,
             'own_children_homes' => $own,
-            'own_children_rule' => $own ? 'The educator\'s own children do not count toward the ' . (int) ($home['max'] ?? 6) . ' children but do count toward the age limits ('
-                . (int) ($home['max_at_or_under_36m'] ?? 3) . ' aged 36 months or younger, ' . (int) ($home['max_at_or_under_24m'] ?? 2) . ' aged 24 months or younger). Record a birth date for each — no names.' : null]);
+        ] + ($presence ? ['own_children_presence' => true] : []) + [
+            'own_children_rule' => $own && $presence && ! empty($home['own_children_rule']) ? $home['own_children_rule'] : ($own ? 'The educator\'s own children do not count toward the ' . (int) ($home['max'] ?? 6) . ' children but do count toward the age limits ('
+                . (int) ($home['max_at_or_under_36m'] ?? 3) . ' aged 36 months or younger, ' . (int) ($home['max_at_or_under_24m'] ?? 2) . ' aged 24 months or younger). Record a birth date for each — no names.' : null)]);
+    }
+
+    /**
+     * PUT /household-own-children/{id}/away { away, from?, until? } - Nova Scotia (2026-12-05): an own child is away from
+     * the home TODAY (at school, with family), all day or from / until a time, so the family home limits leave them out
+     * while they are gone. away=false puts them back home for today. Only where the profile counts own children by presence.
+     */
+    public function ownChildAway(Request $request, int $id): JsonResponse
+    {
+        $agencyId = $this->agencyId($request);
+        $r = DB::table('home_own_children')->where('id', $id)->where('agency_id', $agencyId)->whereNull('removed_at')->first();
+        abort_unless($r && in_array((int) $r->centre_id, $this->ownChildCentres($request, $agencyId), true), 404);
+        abort_unless(! empty(\App\Support\Jurisdictions::forAgency($agencyId)['ratios']['home']['own_children_presence']), 404);
+        $d = $request->validate(['away' => ['required', 'boolean'], 'from' => ['nullable', 'date_format:H:i'], 'until' => ['nullable', 'date_format:H:i']]);
+        if (! empty($d['from']) && ! empty($d['until']) && $d['until'] <= $d['from']) {
+            return response()->json(['message' => 'The return time must be after the time they left.', 'errors' => ['until' => ['Too early.']]], 422);
+        }
+        $tz = \App\Support\AgencyTime::tz($agencyId) ?: 'America/Toronto';
+        $today = \Illuminate\Support\Carbon::now($tz)->toDateString();
+        DB::table('home_own_children_away')->where('own_child_id', $id)->where('on_date', $today)->delete();
+        if ($d['away']) {
+            DB::table('home_own_children_away')->insert(['own_child_id' => $id, 'centre_id' => (int) $r->centre_id, 'agency_id' => $agencyId, 'on_date' => $today,
+                'from_time' => $d['from'] ?? null, 'until_time' => $d['until'] ?? null, 'created_by_id' => (int) $request->user()->id, 'created_at' => now()]);
+        }
+        $born = \Illuminate\Support\Carbon::parse($r->birth_date)->format('M Y');
+        $this->audit($request, $agencyId, $d['away'] ? 'household.own_child_away' : 'household.own_child_home', 'centre', (int) $r->centre_id,
+            'Educator\'s own child (born ' . $born . ') ' . ($d['away'] ? 'away from the home today' . (! empty($d['from']) || ! empty($d['until']) ? ' (' . ($d['from'] ?? '…') . '–' . ($d['until'] ?? '…') . ')' : '') : 'back in the home today'));
+
+        return response()->json(['ok' => true]);
     }
 
     /** POST /household/{centre}/own-children { birth_date } — one of the educator's own children, birth date only. */

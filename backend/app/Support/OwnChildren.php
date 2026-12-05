@@ -42,6 +42,39 @@ final class OwnChildren
             ->map(fn ($d) => (int) Carbon::parse($d)->diffInMonths($when))->values()->all();
     }
 
+    /**
+     * NOVA SCOTIA (2026-12-05, Anthony: "own children count toward the 7 ONLY when present at that time"). Ages in whole
+     * months at $when for the recorded own children who are in the home then: a child marked away for that day
+     * (home_own_children_away, optionally from / until a time of day) is left out. $tz = the agency's zone, so "today" and
+     * the times are the home's own. Alberta keeps months() - this is used only where the profile asks for presence.
+     */
+    public static function monthsPresent(int $centreId, $when = null, ?string $tz = null): array
+    {
+        $when = $when ? Carbon::parse($when) : now();
+        $local = $when->copy()->setTimezone($tz ?: 'America/Toronto');
+        $away = array_keys(self::awayAt($centreId, $local->toDateString(), $local->format('H:i:s')));
+
+        return DB::table('home_own_children')->where('centre_id', $centreId)->whereNull('removed_at')
+            ->where('birth_date', '<=', $local->toDateString())->whereNotIn('id', $away ?: [0])->pluck('birth_date')
+            ->map(fn ($d) => (int) Carbon::parse($d)->diffInMonths($when))->values()->all();
+    }
+
+    /** Own children away from the home on $date (at $time, when given): own child id => ['from' => ?H:i, 'until' => ?H:i]. */
+    public static function awayAt(int $centreId, string $date, ?string $time = null): array
+    {
+        $q = DB::table('home_own_children_away')->where('centre_id', $centreId)->where('on_date', $date);
+        if ($time !== null) {
+            $q->where(fn ($w) => $w->whereNull('from_time')->orWhere('from_time', '<=', $time))
+              ->where(fn ($w) => $w->whereNull('until_time')->orWhere('until_time', '>', $time));
+        }
+        $out = [];
+        foreach ($q->get(['own_child_id', 'from_time', 'until_time']) as $r) {
+            $out[(int) $r->own_child_id] = ['from' => $r->from_time ? substr($r->from_time, 0, 5) : null, 'until' => $r->until_time ? substr($r->until_time, 0, 5) : null];
+        }
+
+        return $out;
+    }
+
     /** The rows for a home, oldest child first, for the household screen. */
     public static function rows(int $centreId, string $today): array
     {

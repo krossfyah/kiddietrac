@@ -1862,10 +1862,6 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::post('/ab-funding/claim/entered',             [\App\Http\Controllers\Api\AlbertaFundingController::class, 'markEntered'])->middleware('throttle:30,1,r-abfund');
             Route::get('/ab-funding/workforce',                  [\App\Http\Controllers\Api\AlbertaFundingController::class, 'workforce']);
             Route::get('/ab-funding/workforce/export',           [\App\Http\Controllers\Api\AlbertaFundingController::class, 'workforceExport']);
-            Route::get('/ab-funding/schedule',                   [\App\Http\Controllers\Api\AlbertaFundingController::class, 'schedule']);
-            Route::post('/ab-funding/schedule',                  [\App\Http\Controllers\Api\AlbertaFundingController::class, 'saveSchedule'])->middleware('throttle:30,1,r-abfund');
-            Route::post('/ab-funding/absences',                  [\App\Http\Controllers\Api\AlbertaFundingController::class, 'setAbsence'])->middleware('throttle:60,1,r-abfund');
-            Route::delete('/ab-funding/absences',                [\App\Http\Controllers\Api\AlbertaFundingController::class, 'clearAbsence'])->middleware('throttle:60,1,r-abfund');
             Route::get('/licensing-notices/{id}/proof',          [\App\Http\Controllers\Api\LicensingNoticeController::class, 'proof'])->whereNumber('id');
 
             // v21: AI Lesson Plan Generator
@@ -2324,6 +2320,7 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
         // The day home educator's own children, birth dates only (Alberta, 2026-12-04; App\Support\OwnChildren).
         Route::post  ('/household/{centre}/own-children',      [\App\Http\Controllers\Api\StaffComplianceController::class, 'ownChildStore'])->whereNumber('centre');
         Route::delete('/household-own-children/{id}',          [\App\Http\Controllers\Api\StaffComplianceController::class, 'ownChildDelete'])->whereNumber('id');
+        Route::put   ('/household-own-children/{id}/away',     [\App\Http\Controllers\Api\StaffComplianceController::class, 'ownChildAway'])->whereNumber('id');   // Nova Scotia: away today (2026-12-05)
     });
 
     // Educators: their own children's emergency cards, and texting/emailing those children's
