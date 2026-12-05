@@ -560,12 +560,28 @@
           ${on ? `<button type="button" class="kt-btn kt-btn-ghost" data-rr-settings="${c.id}" style="margin-left:auto;">⚙ Ratio settings</button>` : ''}
         </div>
         ${c.ontario_rules && c.settings ? `<div style="font-size:12px;color:#64748B;margin-bottom:6px;">${esc(windowsLine(c.settings))}</div>` : ''}
+        ${mixStrip(c.staff_mix)}
         <table data-kt-no-bulk>
           <thead><tr><th>Room</th><th>Children</th><th>Staff</th><th>Why / checks</th><th>Status</th></tr></thead>
           <tbody>${list.map(roomRow).join('') || '<tr><td colspan="5" style="text-align:center;padding:24px;color:#64748B;">No active rooms.</td></tr>'}</tbody>
         </table>
       </div>`;
     };
+    /* ALBERTA STAFF ON DUTY (2026-12-04): the qualifications of the staff on duty at a facility - Level 2+ share, the
+       Level 3 supervisor, first aid. Warnings only; nothing here stops anyone. */
+    function mixStrip(m) {
+      if (!m) return '';
+      const chip = (ok, txt) => `<span class="kt-pill ${ok === null ? 'kt-pill-info' : ok ? 'kt-pill-success' : 'kt-pill-warning'}" style="white-space:normal;">${ok === false ? '⚠ ' : ok ? '✓ ' : ''}${esc(txt)}</span>`;
+      const parts = [
+        chip(null, m.on_duty + ' staff on duty'),
+        m.core ? chip(m.level2_ok, m.level2 + ' of ' + m.on_duty + ' Level 2 or higher (need ' + m.level2_need + ')') : chip(null, m.level2 + ' Level 2 or higher · outside core hours'),
+        chip(m.first_aid_ok, m.first_aid + ' with first aid (need ' + m.first_aid_need + ')'),
+        chip(m.supervisor_ok, m.supervisor ? 'Supervisor ' + m.supervisor : 'No Level ' + m.supervisor_level + ' supervisor on file'),
+      ];
+      return `<div data-ab-mix style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px;font-size:12px;">${parts.join('')}</div>`
+        + ((m.warnings || []).length ? `<div style="font-size:12px;color:#92400E;margin:0 0 8px;">${m.warnings.map(w => '⚠️ ' + esc(w)).join('<br>')}</div>` : '')
+        + (m.missing_people ? `<div style="font-size:11.5px;color:#64748B;margin:0 0 8px;">${esc(m.missing_people)}</div>` : '');
+    }
     function windowsLine(s) {
       if (!s) return '';
       const parts = ['Program ' + s.program_start + '–' + s.program_end];

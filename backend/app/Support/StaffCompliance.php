@@ -26,6 +26,12 @@ use Illuminate\Support\Facades\DB;
  * certification or check may carry `applies_to` = ['roles' => [...], 'license_types' => [...]] — it is owed only by
  * someone holding one of those roles, active, at an open centre of one of those licence types in this agency (Alberta:
  * first aid and the Child Intervention record check for day home educators). Entries without it apply to everyone.
+ *
+ * 2026-12-04 (Alberta staff on duty): a check may say `before_start_months` (dated no more than that long before the
+ * hire date, else 'stale': get a new one) and `provide_within_weeks` (with none on file, due that long after hire, then
+ * overdue); a check with `renew_years` and no expiry recorded expires that long after it was issued. A profile with
+ * `ece_levels` reports the person's certification level (the highest on file), and `terms.registry_needs_level` asks for
+ * the registry number only of someone who has a level.
  */
 final class StaffCompliance
 {
@@ -41,7 +47,30 @@ final class StaffCompliance
         $registry = $p['terms']['registry'] ?? null;
 
         return ['code' => $p['code'], 'label' => $p['label'], 'certs' => $certs, 'checks' => $checks, 'pd' => $pd, 'registry' => $registry,
+            'registry_needs_level' => ! empty($p['terms']['registry_needs_level']), 'ece_levels' => (array) ($p['ece_levels'] ?? []),
             'enabled' => (bool) ($certs || $checks || $pd || $registry)];
+    }
+
+    /**
+     * ECE certification levels of these people: user id => ['level' => 2, 'code' => 'AB_ECE_L2', 'label' => ...]. The
+     * highest active, unexpired certification of the profile's `ece_levels`; people with none are left out.
+     */
+    public static function eceLevels(int $agencyId, array $userIds, ?array $levels = null, ?string $today = null): array
+    {
+        $levels = $levels ?? (array) (Jurisdictions::forAgency($agencyId)['ece_levels'] ?? []);
+        if (! $levels || ! $userIds) return [];
+        $today = $today ?? Carbon::now(AgencyTime::tz($agencyId) ?: 'America/Toronto')->toDateString();
+        $labels = [];
+        foreach ((array) (Jurisdictions::forAgency($agencyId)['certifications'] ?? []) as $c) $labels[$c['code']] = $c['label'];
+        $out = [];
+        foreach (DB::table('staff_certifications')->whereIn('user_id', $userIds)->whereIn('cert_type', array_keys($levels))->where('active', 1)
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>=', $today))->get(['user_id', 'cert_type']) as $r) {
+            $lv = (int) $levels[$r->cert_type];
+            $u = (int) $r->user_id;
+            if (! isset($out[$u]) || $out[$u]['level'] < $lv) $out[$u] = ['level' => $lv, 'code' => $r->cert_type, 'label' => $labels[$r->cert_type] ?? ('Level ' . $lv)];
+        }
+
+        return $out;
     }
 
     /** Does a rule's `applies_to` cover this person in this agency? No `applies_to` = everyone. */
@@ -99,13 +128,32 @@ final class StaffCompliance
         foreach ($rules['checks'] as $c) {
             if (! self::appliesTo($c['applies_to'] ?? null, $agencyId, $userId)) continue;
             $rec = DB::table('background_checks')->where('user_id', $userId)->where('agency_id', $agencyId)->where('check_type', $c['code'])
-                ->orderByDesc('expires_at')->first(['issued_at', 'expires_at']);
-            $status = $rec ? (($rec->expires_at && $rec->expires_at < $today) ? 'expired' : 'done') : 'missing';
+                ->orderByDesc('issued_at')->orderByDesc('expires_at')->first(['issued_at', 'expires_at']);
+            // No expiry typed: it runs out `renew_years` after it was issued (Alberta: every 3 years).
+            $expires = $rec ? ($rec->expires_at ?: (($rec->issued_at && ! empty($c['renew_years'])) ? Carbon::parse($rec->issued_at)->addYears((int) $c['renew_years'])->toDateString() : null)) : null;
+            $status = $rec ? (($expires && $expires < $today) ? 'expired' : 'done') : 'missing';
+            $deadline = null;
+            $note = null;
+            // Dated too long before the person started: it does not count (Alberta: no more than 6 months before).
+            $months = (int) ($c['before_start_months'] ?? 0);
+            if ($rec && $status === 'done' && $months && $hire && $rec->issued_at
+                && $rec->issued_at < Carbon::parse($hire)->subMonthsNoOverflow($months)->toDateString()) {
+                $status = 'stale';
+                $note = 'Dated more than ' . $months . ' months before the start date - a new one is needed';
+            }
+            // None yet: the weeks allowed after starting (no unsupervised access to children until it is in).
+            $weeks = (int) ($c['provide_within_weeks'] ?? 0);
+            if (! $rec && $weeks) {
+                $deadline = $hire ? Carbon::parse($hire)->addWeeks($weeks)->toDateString() : null;
+                $status = ! $hire ? 'needs_hire_date' : ($deadline < $today ? 'overdue' : 'due');
+                $note = 'No unsupervised access to children until it is provided';
+            }
             $items[] = ['kind' => 'check', 'code' => $c['code'], 'label' => $c['label'], 'status' => $status,
-                'date' => $rec->issued_at ?? null, 'expires' => $rec->expires_at ?? null,
+                'date' => $rec->issued_at ?? null, 'expires' => $expires, 'deadline' => $deadline, 'note' => $note,
                 'rule' => $c['rule'] ?? ('Before day one' . (! empty($c['renew_years']) ? ', then every ' . (int) $c['renew_years'] . ' years' : ''))];
         }
-        if ($rules['registry']) {
+        $ece = ! empty($rules['ece_levels']) ? (self::eceLevels($agencyId, [$userId], $rules['ece_levels'], $today)[$userId] ?? null) : null;
+        if ($rules['registry'] && (empty($rules['registry_needs_level']) || $ece)) {
             $items[] = ['kind' => 'registry', 'code' => 'registry', 'label' => $rules['registry'], 'status' => $u->registry_number ? 'done' : 'missing',
                 'value' => $u->registry_number];
         }
@@ -120,11 +168,12 @@ final class StaffCompliance
             $pd = ['required' => $need, 'approved' => round($approved, 2), 'pending' => round($pending, 2), 'from' => $from, 'to' => $to,
                 'status' => $approved >= $need ? 'done' : ($to < $today ? 'overdue' : 'due')];
         }
-        $counts = ['overdue' => 0, 'due' => 0, 'expired' => 0, 'missing' => 0, 'done' => 0, 'needs_hire_date' => 0];
+        $counts = ['overdue' => 0, 'due' => 0, 'expired' => 0, 'missing' => 0, 'done' => 0, 'needs_hire_date' => 0, 'stale' => 0];
         foreach ($items as $i) $counts[$i['status']] = ($counts[$i['status']] ?? 0) + 1;
 
         return ['user_id' => (int) $userId, 'name' => trim(($u->first_name ?? '') . ' ' . ($u->last_name ?? '')), 'hire_date' => $hire,
-            'registry_number' => $u->registry_number, 'items' => $items, 'pd' => $pd, 'counts' => $counts, 'today' => $today];
+            'registry_number' => $u->registry_number, 'items' => $items, 'pd' => $pd, 'counts' => $counts, 'today' => $today,
+            'ece' => $ece, 'has_levels' => ! empty($rules['ece_levels'])];
     }
 
     /** Active staff of the agency (optionally only those at $centreIds). */

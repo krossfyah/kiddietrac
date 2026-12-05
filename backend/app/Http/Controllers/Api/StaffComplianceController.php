@@ -84,12 +84,13 @@ final class StaffComplianceController extends Controller
         $out = [];
         foreach (StaffCompliance::staffIds($agencyId, $s['all'] ? null : $s['centres']) as $uid) {
             $c = StaffCompliance::forUser($agencyId, $uid, $rules);
-            $out[] = ['user_id' => $uid, 'name' => $c['name'], 'hire_date' => $c['hire_date'], 'counts' => $c['counts'], 'pd' => $c['pd'],
-                'attention' => $c['counts']['overdue'] + $c['counts']['expired'] + $c['counts']['missing'] + $c['counts']['needs_hire_date']];
+            $out[] = ['user_id' => $uid, 'name' => $c['name'], 'hire_date' => $c['hire_date'], 'counts' => $c['counts'], 'pd' => $c['pd'], 'ece' => $c['ece'],
+                'attention' => $c['counts']['overdue'] + $c['counts']['expired'] + $c['counts']['missing'] + $c['counts']['needs_hire_date'] + $c['counts']['stale']];
         }
         usort($out, fn ($a, $b) => [$b['attention'], $a['name']] <=> [$a['attention'], $b['name']]);
 
-        return response()->json(['enabled' => true, 'jurisdiction' => $rules['label'], 'registry' => $rules['registry'], 'pd' => $rules['pd'], 'staff' => $out]);
+        return response()->json(['enabled' => true, 'jurisdiction' => $rules['label'], 'registry' => $rules['registry'], 'pd' => $rules['pd'],
+            'levels' => ! empty($rules['ece_levels']), 'staff' => $out]);
     }
 
     /** GET /admin/staff-compliance/{user} */

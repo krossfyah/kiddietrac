@@ -1,6 +1,17 @@
 {
-    "updated": "2026-12-04",
+    "updated": "2026-12-05",
     "entries": [
+        {
+            "type": "new",
+            "date": "2026-12-05",
+            "icon": "🧑‍🏫",
+            "title": "Alberta staff on duty",
+            "body": "Alberta agencies: staff records show each person’s ECE level and certificate number, record checks are checked against the start date and renewed every 3 years, and Room ratios warns when the staff on duty at a facility lack Level 2, a Level 3 supervisor or first aid.",
+            "roles": [
+                "agency_admin",
+                "centre_director"
+            ]
+        },
         {
             "type": "improved",
             "date": "2026-12-04",

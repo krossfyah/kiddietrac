@@ -310,7 +310,10 @@ final class Jurisdictions
                 // 6 months before starting, renewed every 3 years; new staff have 8 weeks to provide it and no unsupervised
                 // access to children until they do. Day homes: every adult 18+ living in the home too.
                 'background_checks' => [
+                    // 'before_start_months' / 'provide_within_weeks' (2026-12-04): StaffCompliance flags a check dated too long
+                    // before the hire date, and counts the 8 weeks from hire when none is on file yet.
                     ['code' => 'vss', 'label' => 'Criminal record check with vulnerable sector search', 'renew_years' => 3,
+                        'before_start_months' => 6, 'provide_within_weeks' => 8,
                         'rule' => 'Dated within 6 months before starting (8 weeks to provide it, no unsupervised access until then), then every 3 years'],
                     // Day home educators also need a Child Intervention record check (Anthony, 2026-12-04: required, tracked with
                     // expiry). 'applies_to' limits a requirement to people holding one of those roles at a home of those licence
@@ -341,6 +344,22 @@ final class Jurisdictions
                     ['code' => 'Other', 'label' => 'Other', 'within_days_of_hire' => null],
                 ],
                 'pd_hours' => null,
+                /* ECE CERTIFICATION LEVEL (2026-12-04): the highest of these certifications on file is the person's level, shown
+                   with the Alberta certificate number (terms.registry, kept in users.registry_number). The number is asked
+                   only of people with a level on file ('registry_needs_level'); Level 1 itself is the certification rule above. */
+                'ece_levels' => ['AB_ECE_L1' => 1, 'AB_ECE_L2' => 2, 'AB_ECE_L3' => 3],
+                /* STAFF ON DUTY IN A FACILITY (Schedule 1, day care programs; 2026-12-04) - warn, never block. Counted from the
+                   staff on shift or clocked in at the location right now (educators and directors):
+                     - during core hours, at least 1 in 3 of them certified Level 2 or higher;
+                     - the program supervisor (the location's director) certified Level 3;
+                     - someone with current child care first aid on duty whenever children are there;
+                     - at least 1 in 2 of them with current first aid.
+                   NEEDS CONFIRMATION: the core-hours window (09:00-16:00 here) and whether 1-in-2 first aid counts staff on
+                   duty or all staff - see 'confirm'. Day homes are not covered (one educator; Standard 6 handles them). */
+                'staff_mix' => ['only' => ['ab_centre', 'ab_osc', 'ab_preschool'], 'core_hours' => ['09:00', '16:00'],
+                    'level2_one_in' => 3, 'supervisor_level' => 3, 'first_aid_one_in' => 2, 'first_aid_always' => true,
+                    'first_aid_code' => 'First_Aid',
+                    'confirm' => 'Core hours (09:00-16:00) and the 1-in-2 first aid count are set to be confirmed against the regulation.'],
                 'immunization_schedule' => null,   // status recorded only
                 /* FDH Standards 8 / 10A, FDH Agency handbook (2021), facility handbook: the program tells the parent and the
                    agency immediately; the agency reports to Child Care Connect immediately on learning (phone/email; within
@@ -409,7 +428,7 @@ final class Jurisdictions
                 'licensing_notices' => ['educators_days' => 2, 'parents_days' => 3,
                     'rule' => 'Educators within 2 days and parents within 3 days of receiving it, with a copy of any report; keep proof it was sent - FDH Standards 6D and 7D'],
                 'privacy_note' => 'Alberta PIPA s.13.1: tell families about service providers outside Canada.',
-                'terms' => ['registry' => null, 'subsidy' => 'Affordability grant', 'quality_rating' => null],
+                'terms' => ['registry' => 'Alberta ECE certificate number', 'registry_needs_level' => true, 'subsidy' => 'Affordability grant', 'quality_rating' => null],
             ],
 
             'CA-BC' => [

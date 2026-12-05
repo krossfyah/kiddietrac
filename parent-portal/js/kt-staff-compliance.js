@@ -27,6 +27,7 @@
     overdue: ['#FEF2F2', '#B91C1C', 'Overdue'], expired: ['#FEF2F2', '#B91C1C', 'Expired'], missing: ['#FEF2F2', '#B91C1C', 'Not on file'],
     needs_hire_date: ['#F1F5F9', '#475569', 'Set hire date'], pending: ['#FFFBEB', '#B45309', 'Waiting for review'],
     approved: ['#ECFDF5', '#047857', 'Approved'], rejected: ['#F1F5F9', '#64748B', 'Not approved'],
+    stale: ['#FEF2F2', '#B91C1C', 'Too old at start'],
   };
   function pill(st) { var t = TONE[st] || TONE.due; return '<span data-kt-no-tone style="display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;background:' + t[0] + ';color:' + t[1] + ';">' + t[2] + '</span>'; }
   var INPUT = 'height:32px;box-sizing:border-box;padding:0 10px;border:1px solid #CBD5E1;border-radius:8px;font-size:13px;background:#fff;';
@@ -71,7 +72,8 @@
           var when = i.status === 'done' || i.status === 'expired' ? (i.expires ? 'Valid to ' + day(i.expires) : (i.date ? 'On ' + day(i.date) : ''))
             : (i.deadline ? 'Due by ' + day(i.deadline) : (i.value || ''));
           return '<tr style="border-top:1px solid #F1F5F9;"><td style="padding:7px 8px;font-weight:600;color:#0F172A;">' + esc(i.label) + '</td>'
-            + '<td style="padding:7px 8px;color:#64748B;">' + esc(i.rule || (i.kind === 'registry' ? (i.value ? i.value : 'Add the number') : '')) + '</td>'
+            + '<td style="padding:7px 8px;color:#64748B;">' + esc(i.rule || (i.kind === 'registry' ? (i.value ? i.value : 'Add the number') : ''))
+            + (i.note ? '<div style="color:#B45309;font-size:12px;margin-top:2px;">' + esc(i.note) + '</div>' : '') + '</td>'
             + '<td style="padding:7px 8px;">' + pill(i.status) + '</td><td style="padding:7px 8px;color:#334155;white-space:nowrap;">' + esc(when) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
   }
@@ -157,7 +159,9 @@
     M.open({ title: '🎓 Training & checks', body: box, large: true, actions: [{ label: 'Close', primary: true }] });
     function draw() {
       api().get('/admin/staff-compliance/' + userId).then(function (c) {
-        box.innerHTML = '<div style="font-size:16px;font-weight:800;color:#0F172A;margin-bottom:10px;">' + esc(c.name) + '</div>'
+        box.innerHTML = '<div style="font-size:16px;font-weight:800;color:#0F172A;margin-bottom:10px;">' + esc(c.name)
+          + (c.has_levels ? ' <span data-kt-no-tone style="font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;margin-left:6px;vertical-align:middle;'
+            + (c.ece ? 'background:#EEF2FF;color:#3730A3;">' + esc(c.ece.label) : 'background:#F1F5F9;color:#64748B;">No ECE certification on file') + '</span>' : '') + '</div>'
           + '<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin-bottom:14px;">'
           + '<label style="font-size:11.5px;font-weight:700;color:#334155;">Hire date<br><input type="date" data-hire value="' + esc(c.hire_date || '') + '"' + (c.can_manage ? '' : ' disabled') + ' style="' + INPUT + 'margin-top:3px;"></label>'
           + (c.registry ? '<label style="font-size:11.5px;font-weight:700;color:#334155;">' + esc(c.registry) + '<br><input data-reg maxlength="40" value="' + esc(c.registry_number || '') + '"' + (c.can_manage ? '' : ' disabled') + ' style="' + INPUT + 'margin-top:3px;width:200px;"></label>' : '')
@@ -190,15 +194,17 @@
         + '<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;"><h3 style="margin:0;font-size:14px;font-weight:700;color:#6B7280;text-transform:uppercase;letter-spacing:1px;">🎓 Staff training &amp; checks</h3>'
         + '<span style="font-size:12px;color:#64748B;">' + esc(d.jurisdiction) + ' rules · ' + (attention ? attention + ' of ' + staff.length + ' need attention' : 'everyone is up to date') + '</span></div>'
         + '<div style="overflow-x:auto;margin-top:10px;"><table style="width:100%;border-collapse:collapse;font-size:13px;"><thead><tr style="text-align:left;color:#64748B;font-size:11px;text-transform:uppercase;letter-spacing:.4px;">'
-        + '<th style="padding:6px 8px;">Staff</th><th style="padding:6px 8px;">Hired</th><th style="padding:6px 8px;">Needs attention</th>' + (d.pd ? '<th style="padding:6px 8px;min-width:160px;">Training hours</th>' : '') + '<th></th></tr></thead><tbody>'
+        + '<th style="padding:6px 8px;">Staff</th>' + (d.levels ? '<th style="padding:6px 8px;">ECE level</th>' : '') + '<th style="padding:6px 8px;">Hired</th><th style="padding:6px 8px;">Needs attention</th>' + (d.pd ? '<th style="padding:6px 8px;min-width:160px;">Training hours</th>' : '') + '<th></th></tr></thead><tbody>'
         + staff.map(function (s) {
             var c = s.counts || {}, parts = [];
             if (c.overdue) parts.push(pill('overdue').replace('Overdue', c.overdue + ' overdue'));
             if (c.expired) parts.push(pill('expired').replace('Expired', c.expired + ' expired'));
             if (c.missing) parts.push(pill('missing').replace('Not on file', c.missing + ' not on file'));
+            if (c.stale) parts.push(pill('stale'));
             if (c.needs_hire_date) parts.push(pill('needs_hire_date'));
             if (c.due) parts.push(pill('due').replace('Due', c.due + ' due'));
             return '<tr style="border-top:1px solid #F1F5F9;"><td style="padding:7px 8px;font-weight:600;color:#0F172A;">' + esc(s.name) + '</td>'
+              + (d.levels ? '<td style="padding:7px 8px;color:#334155;white-space:nowrap;">' + (s.ece ? 'Level ' + esc(s.ece.level) : '<span style="color:#94A3B8;">—</span>') + '</td>' : '')
               + '<td style="padding:7px 8px;color:#334155;white-space:nowrap;">' + (s.hire_date ? day(s.hire_date) : '<span style="color:#94A3B8;">—</span>') + '</td>'
               + '<td style="padding:7px 8px;">' + (parts.length ? parts.join(' ') : pill('done')) + '</td>'
               + (d.pd ? '<td style="padding:7px 8px;">' + (s.pd ? pdBar(s.pd).replace(/<div style="font-size:13px[^>]*>[\s\S]*?<\/div>/, '<div style="font-size:12px;color:#334155;margin-bottom:3px;">' + s.pd.approved + ' / ' + s.pd.required + ' h</div>') : '') + '</td>' : '')
