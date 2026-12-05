@@ -736,6 +736,8 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::get('/centres', [\App\Http\Controllers\Api\HccFormController::class, 'centres']);
             // Alberta day homes: each home's monitoring cycle - visits, safety inspections, yearly assessment (2026-12-04).
             Route::get('/ab-cycle', [\App\Http\Controllers\Api\HccFormController::class, 'abCycle']);
+            // Nova Scotia family homes: consultant visits, assessments, substitute days, 65-hour week, play group (2026-12-05).
+            Route::get('/ns-cycle', [\App\Http\Controllers\Api\HccFormController::class, 'nsCycle']);
             Route::get('/', [\App\Http\Controllers\Api\HccFormController::class, 'index']);
             Route::post('/', [\App\Http\Controllers\Api\HccFormController::class, 'store']);
             Route::patch('/{id}', [\App\Http\Controllers\Api\HccFormController::class, 'update'])->where('id','[0-9]+');
@@ -1481,6 +1483,9 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::get('/withdrawals', [\App\Http\Controllers\Api\WithdrawalController::class, 'mine']);
             Route::get('/children/{child}', [ChildController::class, 'show']);
             Route::get('/children/{child}/timeline', [DailyEventController::class, 'timeline']);
+            // Nova Scotia infant / toddler daily record: the parent's comments and questions (2026-12-05).
+            Route::get('/children/{child}/ns-daily', [\App\Http\Controllers\Api\NsRecordsController::class, 'parentDaily'])->whereNumber('child');
+            Route::post('/children/{child}/ns-daily', [\App\Http\Controllers\Api\NsRecordsController::class, 'parentComment'])->whereNumber('child')->middleware('throttle:20,1,r-nsdaily');
             Route::get('/children/{child}/digest/{date}', [DailyEventController::class, 'digest']);
             Route::get('/children/{child}/invoices', [InvoiceController::class, 'forChild']);
             // Account ledger + billing stats for the parent's Billing screen (2026-10-28).
@@ -1878,6 +1883,25 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::get('/ns-funding/subsidy/export',             [\App\Http\Controllers\Api\NovaScotiaFundingController::class, 'subsidyExport']);
             Route::post('/ns-funding/subsidy/child',             [\App\Http\Controllers\Api\NovaScotiaFundingController::class, 'subsidyChild'])->middleware('throttle:120,1,r-nsfund');
             Route::post('/ns-funding/subsidy/submitted',         [\App\Http\Controllers\Api\NovaScotiaFundingController::class, 'subsidySubmitted'])->middleware('throttle:30,1,r-nsfund');
+            // NOVA SCOTIA RECORDS (2026-12-05, Phase 3): parent committee, postings, child files, infant / toddler daily record, family home grants.
+            Route::get('/ns-records',                            [\App\Http\Controllers\Api\NsRecordsController::class, 'index']);
+            Route::get('/ns-records/committee',                  [\App\Http\Controllers\Api\NsRecordsController::class, 'committee']);
+            Route::post('/ns-records/committee/members',         [\App\Http\Controllers\Api\NsRecordsController::class, 'saveMember'])->middleware('throttle:60,1,r-nsrec-mem');
+            Route::put('/ns-records/committee/members/{id}',     [\App\Http\Controllers\Api\NsRecordsController::class, 'updateMember'])->whereNumber('id')->middleware('throttle:60,1,r-nsrec-mem');
+            Route::delete('/ns-records/committee/members/{id}',  [\App\Http\Controllers\Api\NsRecordsController::class, 'removeMember'])->whereNumber('id')->middleware('throttle:60,1,r-nsrec-mem');
+            Route::post('/ns-records/committee/meetings',        [\App\Http\Controllers\Api\NsRecordsController::class, 'saveMeeting'])->middleware('throttle:30,1,r-nsrec-meet');
+            Route::delete('/ns-records/committee/meetings/{id}', [\App\Http\Controllers\Api\NsRecordsController::class, 'removeMeeting'])->whereNumber('id')->middleware('throttle:30,1,r-nsrec-meet');
+            Route::post('/ns-records/committee/meetings/{id}/minutes', [\App\Http\Controllers\Api\NsRecordsController::class, 'uploadMinutes'])->whereNumber('id')->middleware('throttle:20,1,r-nsrec-min');
+            Route::get('/ns-records/committee/meetings/{id}/minutes',  [\App\Http\Controllers\Api\NsRecordsController::class, 'downloadMinutes'])->whereNumber('id');
+            Route::get('/ns-records/postings',                   [\App\Http\Controllers\Api\NsRecordsController::class, 'postings']);
+            Route::post('/ns-records/postings',                  [\App\Http\Controllers\Api\NsRecordsController::class, 'savePosting'])->middleware('throttle:120,1,r-nsrec-post');
+            Route::get('/ns-records/child-files',                [\App\Http\Controllers\Api\NsRecordsController::class, 'childFiles']);
+            Route::post('/ns-records/child-files',               [\App\Http\Controllers\Api\NsRecordsController::class, 'saveChildFile'])->middleware('throttle:240,1,r-nsrec-file');
+            Route::get('/ns-records/daily',                      [\App\Http\Controllers\Api\NsRecordsController::class, 'daily']);
+            Route::post('/ns-records/daily/reply',               [\App\Http\Controllers\Api\NsRecordsController::class, 'dailyReply'])->middleware('throttle:60,1,r-nsrec-daily');
+            Route::get('/ns-records/grants',                     [\App\Http\Controllers\Api\NsRecordsController::class, 'grants']);
+            Route::post('/ns-records/grants/home',               [\App\Http\Controllers\Api\NsRecordsController::class, 'saveHomeGrant'])->middleware('throttle:60,1,r-nsrec-grant');
+            Route::post('/ns-records/grants/rate',               [\App\Http\Controllers\Api\NsRecordsController::class, 'saveRate'])->middleware('throttle:30,1,r-nsrec-rate');
             Route::get('/licensing-notices/{id}/proof',          [\App\Http\Controllers\Api\LicensingNoticeController::class, 'proof'])->whereNumber('id');
 
             // v21: AI Lesson Plan Generator

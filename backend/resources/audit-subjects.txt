@@ -140,6 +140,9 @@ director/incidents/{id}/close#id | incidents
 director/incidents/{id}/alberta#id | incidents
 director/incidents/{id}/ns#id | incidents
 director/incidents/{id}/ns-sign#id | incidents
+director/ns-records/committee/members/{id}#id | ns_committee_members.name
+director/ns-records/committee/meetings/{id}#id | ns_committee_meetings.held_on
+director/ns-records/committee/meetings/{id}/minutes#id | ns_committee_meetings.held_on
 director/incidents/{id}/ns-summary.pdf#id | incidents
 director/complaints/{id}#id | complaints
 director/complaints/{id}/notes#id | complaints

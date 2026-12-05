@@ -183,7 +183,7 @@ final class NsFunding
     {
         $out = [];
         foreach ((array) ($p['qig']['periods'] ?? []) as $year) {
-            foreach ((array) $year['list'] as $i => [$f, $t]) $out[] = ['n' => $i + 1, 'year' => $year['year'], 'from' => $f, 'to' => $t, 'confirmed' => (bool) ($year['confirmed'] ?? false)];
+            foreach ((array) $year['list'] as $i => [$f, $t]) $out[] = ['n' => $i + 1, 'year' => $year['year'], 'from' => $f, 'to' => $t, 'confirmed' => (bool) ($year['confirmed'] ?? false), 'numbered' => (bool) ($year['numbering_confirmed'] ?? false)];
         }
 
         return $out;
@@ -322,7 +322,7 @@ final class NsFunding
             'fee_reduction_total' => $funded ? round(array_sum(array_map(fn ($r) => (float) ($r['reduction'] ?? 0), $feeRows)), 2) : null,
             'staff' => $staff, 'wage_estimate_total' => round($fundTotal, 2),
             'rates' => ['fee_reduction' => $feeTable, 'qig' => $rates],
-            'unconfirmed' => array_values(array_merge(($feeTable['confirmed'] ?? false) ? [] : ['Fee reduction rates'], (array) ($rates['unconfirmed'] ?? []), $period['confirmed'] ? [] : ['Reporting period dates'])),
+            'unconfirmed' => array_values(array_merge(($feeTable['confirmed'] ?? false) ? [] : ['Fee reduction rates'], (array) ($rates['unconfirmed'] ?? []), $period['confirmed'] ? [] : ['Reporting period dates'], ($period['numbered'] ?? false) ? [] : ['Reporting period numbering (1 to 27 here) against the online claim form'])),
             'notes' => (array) ($p['qig']['notes'] ?? []),
         ];
     }

@@ -67,6 +67,14 @@
     ab_initial_screening: { icon: '🪪', c: '#7C3AED', short: 'Initial screening' },
     ab_annual_assessment: { icon: '🎯', c: '#047857', short: 'Yearly assessment' },
     ab_contact: { icon: '📞', c: '#0891A6', short: 'Contact' },
+    // Nova Scotia family home agencies (2026-12-05, App\Support\NsFamilyHome).
+    ns_consultant_visit: { icon: '🏡', c: '#1F6080', short: 'Consultant visit' },
+    ns_provider_assessment: { icon: '🎯', c: '#047857', short: 'Yearly assessment' },
+    ns_play_group: { icon: '🧸', c: '#7C3AED', short: 'Play group' },
+    ns_inspection_report: { icon: '📄', c: '#475569', short: 'Inspection report' },
+    ns_substitute_care: { icon: '🔁', c: '#B45309', short: 'Substitute care' },
+    ns_visitor_declaration: { icon: '🪪', c: '#0891A6', short: 'Visitor declaration' },
+    ns_overnight_approval: { icon: '🌙', c: '#1E3A8A', short: 'Overnight approval' },
   };
   function shortOf(r) { var m = FORM_META[r.form_type]; return r.form_short || (m && m.short) || 'Form'; }
   function tintOf(type) { return (FORM_META[type] && FORM_META[type].c) || '#1F6080'; }
@@ -118,6 +126,79 @@
     t.appendChild(tb);
     box.appendChild(scrollWrap(t));
     return box;
+  }
+  /* NOVA SCOTIA FAMILY HOMES (2026-12-05): the agency's monitoring cycle - a consultant visit every 30 days, the yearly
+     assessment, the Visitor Declaration, inspection reports kept, substitute-care days against 20 a year, the overnight
+     approval in force and children over 65 hours this week - plus the monthly play group. Its own panel: the Alberta
+     one above is unchanged. */
+  function nsCyclePanel(d) {
+    var homes = (d && d.homes) || [];
+    var box = el('div', { 'data-ns-cycle': '1', style: 'background:#fff;border:1px solid #E7EDF3;border-radius:14px;padding:14px 16px;margin:0 0 18px;' });
+    box.appendChild(el('div', { style: 'font-size:15px;font-weight:800;color:#0f172a;' }, ['Family home monitoring']));
+    box.appendChild(el('div', { style: 'font-size:12.5px;color:#64748B;margin:2px 0 10px;' }, [d.note || '']));
+    var pg = d.play_group;
+    if (pg) {
+      var pst = STATE[pg.state] || STATE.ok;
+      var pl = el('div', { style: 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12.5px;color:#334155;margin:0 0 10px;' });
+      pl.appendChild(el('b', {}, ['🧸 ', el('span', {}, ['Play group'])]));
+      pl.appendChild(el('span', { style: 'font-size:10.5px;font-weight:700;color:' + pst[1] + ';background:' + pst[2] + ';border-radius:20px;padding:2px 8px;' }, [pg.this_month ? 'Up to date' : (pg.state === 'due_soon' ? 'Due soon' : 'Not yet this month')]));
+      pl.appendChild(el('span', {}, [el('span', {}, ['This month']), ': ' + pg.this_month + ' · ', el('span', {}, ['Last']), ': ' + (pg.last ? fmtDate(pg.last) : '—')]));
+      if (pg.last_month_missed) pl.appendChild(el('span', { style: 'color:#BE4038;font-weight:700;' }, ['None recorded last month']));
+      pl.appendChild(el('a', { href: '#inspection-form?type=ns_play_group', style: 'font-weight:700;color:#1F6080;text-decoration:none;' }, ['+ Record one']));
+      box.appendChild(pl);
+    }
+    if (!homes.length) {
+      box.appendChild(el('div', { style: 'padding:14px;text-align:center;color:#64748B;background:#F8FAFC;border:1px dashed #CBD5E1;border-radius:10px;font-size:13px;' },
+        ['No family homes to show. A family home consultant sees the homes they are assigned to.']));
+      return box;
+    }
+    var cols = ['ns_consultant_visit', 'ns_provider_assessment', 'ns_visitor_declaration', 'ns_inspection_report', 'ns_substitute_care', 'ns_overnight_approval', 'week_hours'];
+    var first = homes[0].items || {};
+    var t = el('table', { class: 'kt-table', 'data-kt-no-kebab': '1', 'data-kt-no-controls': '1', 'data-kt-no-filter': '1', style: 'width:100%;border-collapse:collapse;font-size:12.5px;' });
+    var hr = el('tr', { style: 'background:#F1F5F9;' });
+    var TH = 'text-align:left;padding:9px 10px;font-size:11px;color:#64748B;text-transform:uppercase;letter-spacing:.4px;';
+    hr.appendChild(el('th', { style: TH }, ['Family home']));
+    cols.forEach(function (k) {
+      var it = first[k] || {};
+      hr.appendChild(el('th', { title: it.rule || '', style: TH }, [k === 'week_hours' ? 'Hours this week' : ((FORM_META[k] || {}).short || k)]));
+    });
+    t.appendChild(el('thead', {}, [hr]));
+    var tb = el('tbody');
+    homes.forEach(function (h) {
+      var tr = el('tr', { style: 'border-top:1px solid #EEF2F6;' });
+      tr.appendChild(el('td', { style: 'padding:9px 10px;font-weight:700;color:#0f172a;' }, [h.name]));
+      cols.forEach(function (k) {
+        var it = (h.items || {})[k]; var td = el('td', { style: 'padding:9px 10px;vertical-align:top;' });
+        if (!it) { td.appendChild(document.createTextNode('—')); tr.appendChild(td); return; }
+        var st = STATE[it.state] || STATE.ok;
+        var badge = st[0];
+        if (k === 'ns_substitute_care') badge = it.state === 'overdue' ? 'Over the limit' : (it.state === 'due_soon' ? 'Near the limit' : 'Within the limit');
+        if (k === 'week_hours') badge = it.state === 'overdue' ? 'Over 65 hours' : (it.state === 'due_soon' ? 'Near 65 hours' : 'Within 65 hours');
+        if (k === 'ns_overnight_approval') badge = it.approved ? 'Approved' : '';
+        if (badge) td.appendChild(el('span', { style: 'display:inline-block;font-size:10.5px;font-weight:700;color:' + (k === 'ns_overnight_approval' ? '#047857' : st[1]) + ';background:' + (k === 'ns_overnight_approval' ? '#D1FAE5' : st[2]) + ';border-radius:20px;padding:2px 8px;' }, [badge]));
+        var lines = [];
+        if (k === 'ns_substitute_care') lines.push(el('div', { style: 'color:#334155;margin-top:3px;' }, [String(it.days_year || 0) + ' ', el('span', {}, ['of']), ' ' + it.limit + ' ', el('span', {}, ['days this year'])]));
+        if (k === 'ns_overnight_approval') lines.push(el('div', { style: 'color:#64748B;margin-top:3px;' }, [it.approved ? (it.until ? el('span', {}, [el('span', {}, ['Until']), ': ' + fmtDate(it.until)]) : el('span', {}, ['Until withdrawn'])) : el('span', {}, ['Not approved'])]));
+        if (k === 'week_hours') {
+          (it.over || []).concat(it.near || []).slice(0, 4).forEach(function (c) { lines.push(el('div', { style: 'color:' + (c.hours > it.cap ? '#BE4038' : '#92600A') + ';' }, [c.name + ': ' + c.hours + ' h'])); });
+          if (!(it.over || []).length && !(it.near || []).length) lines.push(el('div', { style: 'color:#64748B;margin-top:3px;' }, ['—']));
+        } else {
+          if (k === 'ns_inspection_report') lines.push(el('div', { style: 'color:#334155;margin-top:3px;' }, [String(it.count || 0) + ' ', el('span', {}, ['on file'])]));
+          lines.push(el('div', { style: 'color:#64748B;' }, [el('span', {}, ['Last']), ': ' + (it.last ? fmtDate(it.last) : '—')]));
+          if (it.next_due) lines.push(el('div', { style: 'color:' + (it.state === 'overdue' ? '#BE4038' : '#64748B') + ';font-weight:' + (it.state === 'ok' ? '400' : '700') + ';' }, [el('span', {}, [it.state === 'overdue' ? 'Was due' : 'Next due']), ': ' + fmtDate(it.next_due)]));
+        }
+        lines.forEach(function (n) { td.appendChild(n); });
+        if (k !== 'week_hours') td.appendChild(el('a', { href: '#inspection-form?type=' + k + '&centre=' + h.centre_id, style: 'display:inline-block;margin-top:4px;font-size:12px;font-weight:700;color:#1F6080;text-decoration:none;' }, ['+ File one']));
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    box.appendChild(scrollWrap(t));
+    return box;
+  }
+  function loadNsCycle(host) {
+    Api.get('/inspection-forms/ns-cycle').then(function (d) { if (d && d.enabled) { clear(host); host.appendChild(nsCyclePanel(d)); } }).catch(function () {});
   }
   function loadCycle(host) {
     Api.get('/inspection-forms/ab-cycle').then(function (d) { if (d && d.enabled) { clear(host); host.appendChild(cyclePanel(d)); } }).catch(function () {});
@@ -645,6 +726,9 @@
     if (forms.some(function (f) { return /^ab_/.test(f.key); })) {
       var cyc = el('div', {}); wrap.appendChild(cyc); loadCycle(cyc);
     }
+    if (forms.some(function (f) { return /^ns_/.test(f.key); })) {
+      var nsCyc = el('div', {}); wrap.appendChild(nsCyc); loadNsCycle(nsCyc);
+    }
     var grid = el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-bottom:22px;' });
     forms.forEach(function (f) {
       var mm = meta[f.key] || { icon: '📝', c: '#1F6080', sub: '' };
@@ -704,6 +788,7 @@
     wrap.appendChild(newBar);
 
     var cycHost = el('div', {}); wrap.appendChild(cycHost); loadCycle(cycHost);
+    var nsCycHost = el('div', {}); wrap.appendChild(nsCycHost); loadNsCycle(nsCycHost);
     var types = [];
     all.forEach(function (r) { if (types.indexOf(r.form_type) === -1) types.push(r.form_type); });
     var isDesktop = window.matchMedia && window.matchMedia('(min-width:701px)').matches;

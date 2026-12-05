@@ -3024,8 +3024,20 @@ final class InvoiceController extends Controller
         $subtotal = (float) $enrollment->monthly_fee;
         $subsidyAmount = $sa ? min($sa['amount'], $subtotal) : 0;
         $total = $subtotal - $subsidyAmount;
+        /* NOVA SCOTIA FEE REDUCTION (2026-12-05): a funded centre's estimate carries the same reduction the raised invoice
+           will - one calculation, NsFunding::feeReductionLines, capped at what is left after subsidy. Nothing elsewhere. */
+        $ns = [];
+        $nsCentre = (int) (DB::table('rooms')->where('id', $enrollment->room_id)->value('centre_id') ?: 0);
+        if ($nsCentre && \App\Support\NsFunding::funded($nsCentre)) {
+            $mStart = \App\Support\AgencyTime::todayDate()->startOfMonth();
+            $nsAmt = 0.0; $nsDesc = [];
+            foreach (\App\Support\NsFunding::feeReductionLines($nsCentre, [(object) ['child_id' => $childId]], $mStart, $mStart->copy()->endOfMonth(), [$childId => $total]) as $x) {
+                $nsAmt += -(float) $x['amount']; $nsDesc[] = $x['description'];
+            }
+            if ($nsAmt > 0) { $total = round($total - $nsAmt, 2); $ns = ['fee_reduction_amount' => round($nsAmt, 2), 'fee_reduction_label' => implode('; ', $nsDesc)]; }
+        }
 
-        return [
+        return $ns + [
             'id' => null,
             'invoice_number' => 'Estimated — '.now()->format('F Y'),
             'issue_date' => \App\Support\AgencyTime::todayDate()->startOfMonth()->toDateString(),

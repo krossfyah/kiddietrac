@@ -553,10 +553,75 @@ final class Jurisdictions
                 'ece_levels' => ['NS_ECE_L1' => 1, 'NS_ECE_L2' => 2, 'NS_ECE_L3' => 3],
                 // s.38: 30 hours in every 3 years from the classification date (Classification Services). Phase 2 (2026-12-05):
                 // counted in rolling 3-year cycles from the date of the person's classification (StaffCompliance::forUser);
-                // unclassified staff have no PD requirement. Family home providers: 5 hours a year (Section E 10.1) - not yet counted.
+                // unclassified staff have no PD requirement. Family home providers: 5 hours a year (Section E 10.1) - Phase 3 (2026-12-05):
+                // 'provider' below, counted per calendar year for a care provider in a family home (App\Support\NsFamilyHome::isProvider).
                 'pd_hours' => ['hours' => 30, 'cycle_years' => 3, 'cycle_from' => 'classification',
-                    'classification_codes' => ['NS_ECE_L1', 'NS_ECE_L2', 'NS_ECE_L3', 'NS_SCHOOL_AGE'], 'label' => '30 hours every 3 years from the classification date'],
+                    'classification_codes' => ['NS_ECE_L1', 'NS_ECE_L2', 'NS_ECE_L3', 'NS_SCHOOL_AGE'], 'label' => '30 hours every 3 years from the classification date',
+                    'provider' => ['hours' => 5, 'year_starts_month' => 1, 'label' => '5 hours of workshops a year (family home care provider, Section E 10.1)']],
                 'pd_rule' => ['hours' => 30, 'years' => 3, 'from' => 'classification', 'provider_hours_per_year' => 5, 'enforced' => true],
+                /* FAMILY HOME AGENCIES (Phase 3, 2026-12-05; App\Support\NsFamilyHome). Ministerial Requirements for Family Home
+                   Child-Care (Section E, May 2021). The checklists ride the inspection-forms machinery; the cycle shows on the
+                   Inspection forms screen and kt:ns-incident-deadlines rings when one is due. */
+                'monitoring' => ['only' => ['ns_fh_home'], 'due_soon_days' => 7, 'substitute_days_per_year' => 20, 'week_hours_cap' => 65,
+                    'forms' => [
+                        'ns_consultant_visit' => ['every_days' => 30, 'label' => 'Consultant visit',
+                            'rule' => 'At least once every 30 days, documented and kept at the agency; the latest report posted in the home — Section E 7.2, Section G 4.2(vi)'],
+                        'ns_provider_assessment' => ['every_months' => 12, 'label' => 'Yearly assessment',
+                            'rule' => 'Each care provider and home assessed every year — Section E 7.1, Reg. 14(b)'],
+                        'ns_visitor_declaration' => ['once' => true, 'label' => 'Visitor declaration',
+                            'rule' => 'The care provider\'s signed Visitor Declaration on file — Section E 11, Appendix A'],
+                        'ns_inspection_report' => ['log' => true, 'label' => 'Inspection reports',
+                            'rule' => 'Every Licensing Officer report kept while the agency manages the home, and posted in the home — Section E 5.4-5.5'],
+                        'ns_substitute_care' => ['log' => true, 'label' => 'Substitute care',
+                            'rule' => 'No more than 20 days a year; substitute 18+, records checks, First Aid and infant CPR; parents told in advance — Section E 8'],
+                        'ns_overnight_approval' => ['log' => true, 'label' => 'Overnight approval',
+                            'rule' => 'Extended hours or overnight care only with the agency\'s advance approval — Section E 9.3'],
+                        'ns_play_group' => ['agency_wide' => true, 'label' => 'Play group',
+                            'rule' => 'A play group every month at an agency approved play space; adults, children and activities recorded — Section E 4'],
+                    ]],
+                /* FAMILY HOME GRANTS (Phase 3): estimates for the agency's records. The Infant Toddler Grant is per enrolled child
+                   0-35 months per day; the daily rate is the agency's to enter until the Department's figure is confirmed here. */
+                'home_grants' => [
+                    'infant_toddler' => ['rate' => null, 'max_age_months' => 35,
+                        'note' => 'Daily rate to be confirmed with the Department (the province announced $10 a day per infant space for centre and home operators in February 2023). Enter your agency\'s rate.'],
+                    'notes' => ['Classification grant: by the care provider\'s classification level - record the amount from your agreement.',
+                        'Retirement and benefits: record whether the care provider is enrolled.'],
+                ],
+                /* POSTINGS (Section G 4.2): what must be posted in a visible place at each facility and family home. */
+                'postings' => ['items' => [
+                    'act_regs' => ['label' => 'The Early Learning and Child Care Act and Regulations', 'ref' => '4.2(i)'],
+                    'licence' => ['label' => 'The licence for the facility or agency', 'ref' => '4.2(ii)'],
+                    'handbook' => ['label' => 'The parent handbook', 'ref' => '4.2(iii)'],
+                    'committee' => ['label' => 'Parent committee members and the most recent minutes', 'ref' => '4.2(iv)'],
+                    'inspection' => ['label' => 'The report of the most recent Department inspection', 'ref' => '4.2(v)'],
+                    'consultant_visit' => ['label' => 'The report of the most recent family home consultant visit', 'ref' => '4.2(vi)', 'homes_only' => true],
+                    'behaviour' => ['label' => 'The behaviour guidance policy', 'ref' => '4.2(vii)'],
+                    'menu' => ['label' => 'The current menu', 'ref' => '4.2(viii)'],
+                    'daily_program' => ['label' => 'The daily program plan and routine', 'ref' => '4.2(ix)'],
+                    'sticker' => ['label' => 'The licensing sticker', 'ref' => '4.2(x)'],
+                    'funding_notice' => ['label' => 'Notification of funding provided to the licensee by the Department', 'ref' => '4.2(xi)'],
+                    'minister' => ['label' => 'Anything else the Minister has asked for in writing', 'ref' => '4.2(xii)'],
+                ]],
+                /* PARENT COMMITTEE (Section G 4.5-4.8, Reg. 47(3)). */
+                'committee' => ['min_members' => 5, 'min_parents' => 3, 'meetings_per_year' => 2,
+                    'rule' => 'At least 5 members: 3 or more parents of enrolled children, a licensee representative (at every meeting), a staff member or care provider; parents are the majority. At least 2 meetings a year; the latest minutes posted. Remote meetings are fine if parents can also meet in person.'],
+                /* CHILD FILES (Reg. 30, Licensee Manual A72-A74): complete before the first day. Some items are read from the
+                   child's record; the rest are ticked. The development report: every 6 months (documentation shared with parents). */
+                'child_file' => ['dev_report_months' => 6, 'items' => [
+                    'application' => ['label' => 'Application for enrolment, signed', 'auto_from' => 'date of birth and a parent on file'],
+                    'physician' => ['label' => 'Physician', 'auto_from' => 'doctor on the child\'s record'],
+                    'emergency' => ['label' => 'Emergency contacts', 'auto_from' => 'family emergency contacts'],
+                    'pickup' => ['label' => 'People the child may be released to', 'auto_from' => 'authorised pick-ups'],
+                    'health' => ['label' => 'Health questionnaire'],
+                    'immunization' => ['label' => 'Immunization dates (or the parent\'s response)', 'auto_from' => 'immunization records'],
+                    'consents' => ['label' => 'Consents: emergency treatment, outings, transport, walks'],
+                    'special' => ['label' => 'Special requirements (feeding, diet, rest, exercise) - or none'],
+                    'handbook_received' => ['label' => 'Parent received the handbook'],
+                ]],
+                /* INFANT AND TODDLER DAILY RECORDS (Section G 5.1-5.2): the day's record with room for the parent's comments and
+                   questions, available every day, kept at least 6 months. */
+                'daily_record' => ['keep_months' => 6, 'max_age_months' => 35,
+                    'rule' => 'A daily record for each infant and toddler, with space for the parent to comment and ask questions, available every day and kept at least 6 months — Section G 5.1'],
                 /* STAFF MIX (Phase 2, App\Support\NsStaffMix - warn only): Reg. 36(4)-(5) two thirds classified, 40(1)-(4) director
                    and acting director qualifications, 35(2)-(3) director or acting director present during operating hours. */
                 'ns_staff_mix' => ['only' => ['ns_centre_full', 'ns_centre_part', 'ns_school_age', 'ns_centre'], 'classified_share' => 0.66,
@@ -579,16 +644,18 @@ final class Jurisdictions
                                 'director' => [1 => [19.14, 20.19, 21.30, 22.42, 23.59], 2 => [20.13, 21.27, 22.45, 23.66, 24.91], 3 => [19.25, 20.42, 21.64, 22.91, 24.19]],
                                 'assistant_director' => [1 => [17.93, 18.90, 19.91, 20.94, 21.98], 2 => [18.90, 19.95, 21.03, 22.14, 23.28], 3 => [18.12, 19.22, 20.33, 21.50, 22.68]],
                                 'entry_level' => 5.64, 'untrained' => 5.37, 'app_premium' => 1.73,
-                                'unconfirmed' => ['Entry-level / untrained hourly funding rates (the guide\'s table layout is unclear about which figure is which)']],
+                                'unconfirmed' => ['Entry-level / untrained hourly funding rates (the guide\'s table layout is unclear about which figure is which)',
+                                    'The order of the Level 2 and Level 3 rate rows (Level 3 shows lower than Level 2 in the guide\'s table)']],
                             ['from' => '2026-10-01', 'to' => '2027-03-31', 'confirmed' => true, 'source' => 'QIG Operator Guide 2026/27, Appendix C (October 1, 2026 entry-level / untrained rates)',
                                 'ece' => [1 => [16.70, 17.60, 18.51, 19.45, 20.40], 2 => [17.70, 18.65, 19.64, 20.65, 21.68], 3 => [17.04, 18.04, 19.05, 20.09, 21.17]],
                                 'director' => [1 => [19.14, 20.19, 21.30, 22.42, 23.59], 2 => [20.13, 21.27, 22.45, 23.66, 24.91], 3 => [19.25, 20.42, 21.64, 22.91, 24.19]],
                                 'assistant_director' => [1 => [17.93, 18.90, 19.91, 20.94, 21.98], 2 => [18.90, 19.95, 21.03, 22.14, 23.28], 3 => [18.12, 19.22, 20.33, 21.50, 22.68]],
                                 'entry_level' => 5.70, 'untrained' => 5.42, 'app_premium' => 1.73,
-                                'unconfirmed' => ['Entry-level / untrained hourly funding rates (the guide\'s table layout is unclear about which figure is which)']],
+                                'unconfirmed' => ['Entry-level / untrained hourly funding rates (the guide\'s table layout is unclear about which figure is which)',
+                                    'The order of the Level 2 and Level 3 rate rows (Level 3 shows lower than Level 2 in the guide\'s table)']],
                         ],
                         'periods' => [
-                            ['year' => '2026/27', 'confirmed' => true, 'list' => [
+                            ['year' => '2026/27', 'confirmed' => true, 'numbering_confirmed' => false, 'list' => [
                                 ['2026-04-01', '2026-04-10'], ['2026-04-13', '2026-04-24'], ['2026-04-27', '2026-05-08'], ['2026-05-11', '2026-05-22'],
                                 ['2026-05-25', '2026-06-05'], ['2026-06-08', '2026-06-19'], ['2026-06-22', '2026-07-03'], ['2026-07-06', '2026-07-17'],
                                 ['2026-07-20', '2026-07-31'], ['2026-08-03', '2026-08-14'], ['2026-08-17', '2026-08-28'], ['2026-08-31', '2026-09-11'],

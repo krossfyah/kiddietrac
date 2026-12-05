@@ -89,6 +89,10 @@ final class Sensitive
             'translated_body' => 'text',
             'attachments'     => 'json',
         ],
+        // Nova Scotia infant / toddler daily record: parents' comments and staff answers (2026-12-05).
+        'ns_daily_comments' => [
+            'body' => 'text',
+        ],
         'staff_messages' => [
             'body'        => 'text',
             'attachments' => 'text',

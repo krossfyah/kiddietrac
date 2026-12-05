@@ -19,6 +19,11 @@ use Illuminate\Support\Facades\DB;
  * or less are left and once more when overdue. Notable situations have no clock and ring nothing.
  * incident_deadline_alerts keeps each (incident, 'ns_'.step, stage) to one bell. Test agencies get nothing.
  * Runs in kt:minute. --dry lists what it would send and sends nothing.
+ *
+ * FAMILY HOME MONITORING (Phase 3, 2026-12-05; App\Support\NsFamilyHome): a consultant visit (every 30 days) or the yearly
+ * assessment due within the profile's due_soon_days, and again when overdue; substitute care over 20 days this year; a child
+ * over 65 hours this week; no play group yet this month near its end. The home's consultants, its directors and the agency
+ * admins get one bell per (home, item, due date, stage) - ab_monitoring_alerts (form keys ns_*). After 8 a.m. local.
  */
 class NsIncidentDeadlinesCommand extends Command
 {
@@ -73,6 +78,53 @@ class NsIncidentDeadlinesCommand extends Command
                     }
                     if ($rows) { Notify::write($rows); $sent += count($rows); }
                 }
+            }
+        }
+        // FAMILY HOME MONITORING (Phase 3, 2026-12-05) - see the class note.
+        foreach ($agencyIds as $agencyId) {
+            if (! \App\Support\NsFamilyHome::applies($agencyId)) continue;
+            $quiet = TestAgency::blocks($agencyId, null);
+            $tz = \App\Support\AgencyTime::tz($agencyId) ?: 'America/Halifax';
+            if (Carbon::now($tz)->hour < 8) continue;
+            $cyc = \App\Support\NsFamilyHome::cycle($agencyId);
+            $todo = [];
+            foreach ($cyc['homes'] as $home) {
+                foreach ($home['items'] as $it) {
+                    if (! in_array($it['state'], ['due_soon', 'overdue'], true)) continue;
+                    if (! empty($it['next_due'])) {
+                        $due = $it['next_due'];
+                        $body = ($it['state'] === 'overdue' ? 'Was due ' : 'Due by ') . Carbon::parse($due, $tz)->format('D j M') . '. Last one: '
+                            . ($it['last'] ? Carbon::parse($it['last'], $tz)->format('j M Y') : 'none on file') . '. ' . $it['rule'];
+                    } elseif ($it['key'] === 'ns_substitute_care' && $it['state'] === 'overdue') {
+                        $due = Carbon::now($tz)->format('Y') . '-12-31';
+                        $body = $it['days_year'] . ' days of substitute care this year - the limit is ' . $it['limit'] . '. ' . $it['rule'];
+                    } elseif ($it['key'] === 'week_hours' && $it['state'] === 'overdue') {
+                        $due = Carbon::now($tz)->startOfWeek(Carbon::MONDAY)->toDateString();
+                        $body = implode(', ', array_map(fn ($k) => $k['name'] . ' ' . $k['hours'] . ' h', $it['over'])) . ' this week. ' . $it['rule'];
+                    } else {
+                        continue;
+                    }
+                    $todo[] = [$home['centre_id'], $home['name'], $it['key'], $it['label'], $it['state'], $due, $body];
+                }
+            }
+            $pg = $cyc['play_group'] ?? null;
+            if ($pg && $pg['state'] === 'due_soon' && ! empty($pg['next_due'])) {
+                $todo[] = [0, 'the agency', 'ns_play_group', $pg['label'], 'due_soon', $pg['next_due'], 'No play group recorded yet this month. ' . $pg['rule']];
+            }
+            foreach ($todo as [$centreId, $name, $key, $label, $stage, $due, $body]) {
+                $k = ['centre_id' => $centreId, 'form_type' => $key, 'due_on' => $due, 'stage' => $stage];
+                if (DB::table('ab_monitoring_alerts')->where($k)->exists()) continue;
+                $to = $centreId ? \App\Support\AlbertaFdhForms::recipients($agencyId, $centreId) : AlbertaIncidents::recipients($agencyId, null);
+                $this->line(($dry ? '[dry] ' : '') . ($quiet ? '[test agency: silent] ' : '') . "monitoring {$centreId} {$key} {$stage} due {$due} -> " . count($to) . ' people');
+                if ($dry || $quiet) continue;
+                DB::table('ab_monitoring_alerts')->insertOrIgnore($k + ['agency_id' => $agencyId, 'sent_at' => now()]);
+                $title = ($stage === 'overdue' ? '🏡 Overdue: ' : '🏡 Due soon: ') . $label . ' — ' . $name;
+                $rows = [];
+                foreach ($to as $uid) {
+                    $rows[] = ['agency_id' => $agencyId, 'user_id' => $uid, 'type' => 'general', 'title' => mb_substr($title, 0, 190), 'body' => mb_substr($body, 0, 250),
+                        'data' => json_encode(['link' => '#inspection-forms', 'centre_id' => $centreId ?: null, 'agency_id' => $agencyId]), 'created_at' => now()];
+                }
+                if ($rows) { Notify::write($rows); $sent += count($rows); }
             }
         }
         if ($sent) $this->info("{$sent} bell(s) sent");

@@ -47,6 +47,7 @@ final class HccFormSchemas
     {
         $out = in_array((int) $agencyId, [2, 6], true) ? self::keys() : [];
         if (AlbertaFdhForms::applies($agencyId)) $out = array_merge($out, AlbertaFdhForms::KEYS);
+        if (NsFamilyHome::applies($agencyId)) $out = array_merge($out, NsFamilyHome::KEYS);   // Nova Scotia family homes (2026-12-05)
 
         return $out;
     }
@@ -54,6 +55,7 @@ final class HccFormSchemas
     public static function label(string $key): string
     {
         if ($ab = AlbertaFdhForms::label($key)) return $ab;
+        if ($ns = NsFamilyHome::label($key)) return $ns;
         return [
             'monthly_monitoring'  => 'Monthly Home Visitor Monitoring & Inspection Report',
             'quarterly_checklist' => 'Standard Home Visitor Checklist (Quarterly Inspection)',
@@ -65,7 +67,7 @@ final class HccFormSchemas
         return [
             'monthly_monitoring'  => self::monthly(),
             'quarterly_checklist' => self::quarterly(),
-        ] + AlbertaFdhForms::schemas();
+        ] + AlbertaFdhForms::schemas() + NsFamilyHome::schemas();
     }
 
     public static function get(string $key): ?array

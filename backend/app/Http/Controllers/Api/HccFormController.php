@@ -75,7 +75,7 @@ class HccFormController extends Controller
     private function enabled(Request $request): bool
     {
         $a = (int) $this->agencyId($request);
-        return in_array($a, self::ALLOWED_AGENCIES, true) || \App\Support\AlbertaFdhForms::applies($a);
+        return in_array($a, self::ALLOWED_AGENCIES, true) || \App\Support\AlbertaFdhForms::applies($a) || \App\Support\NsFamilyHome::applies($a);
     }
 
     private function isReviewer(Request $request): bool
@@ -109,9 +109,9 @@ class HccFormController extends Controller
             return response()->json(['enabled' => false, 'forms' => []]);
         }
         $out = [];
-        $rules = (array) (\App\Support\AlbertaFdhForms::rules()['forms'] ?? []);
+        $rules = (array) (\App\Support\AlbertaFdhForms::rules()['forms'] ?? []) + (array) (\App\Support\NsFamilyHome::rules()['forms'] ?? []);
         foreach (HccFormSchemas::keysFor($this->agencyId($request)) as $k) {
-            $out[] = ['key' => $k, 'label' => HccFormSchemas::label($k), 'short' => \App\Support\AlbertaFdhForms::short($k), 'rule' => $rules[$k]['rule'] ?? null];
+            $out[] = ['key' => $k, 'label' => HccFormSchemas::label($k), 'short' => \App\Support\AlbertaFdhForms::short($k) ?? \App\Support\NsFamilyHome::short($k), 'rule' => $rules[$k]['rule'] ?? null];
         }
         return response()->json(['enabled' => true, 'forms' => $out, 'alberta' => \App\Support\AlbertaFdhForms::applies($this->agencyId($request))]);
     }
@@ -169,7 +169,7 @@ class HccFormController extends Controller
                 'id'             => (int) $r->id,
                 'form_type'      => $r->form_type,
                 'form_label'     => HccFormSchemas::label($r->form_type),
-                'form_short'     => \App\Support\AlbertaFdhForms::short($r->form_type),
+                'form_short'     => \App\Support\AlbertaFdhForms::short($r->form_type) ?? \App\Support\NsFamilyHome::short($r->form_type),
                 'provider_name'  => $r->provider_name,
                 'centre_name'    => $r->centre_name,
                 'visit_date'     => $r->visit_date,
@@ -367,6 +367,26 @@ class HccFormController extends Controller
         return response()->json(['enabled' => true, 'homes' => \App\Support\AlbertaFdhForms::cycle($agencyId, $only),
             'due_soon_days' => (int) ($rules['due_soon_days'] ?? 14), 'today' => Carbon::now($tz)->toDateString(),
             'note' => 'Our own checklists, built from the Alberta Family Day Home Standards Manual — not the ministry\'s forms.']);
+    }
+
+    /** GET /inspection-forms/ns-cycle - Nova Scotia family homes: each home's monitoring cycle + the play group (2026-12-05). */
+    public function nsCycle(Request $request): JsonResponse
+    {
+        $agencyId = (int) $this->agencyId($request);
+        if (! $agencyId || ! \App\Support\NsFamilyHome::applies($agencyId)) return response()->json(['enabled' => false, 'homes' => []]);
+        $names = \App\Support\AgencyRole::names($request);
+        if ($this->isReviewer($request)) {
+            $only = $this->directorScope($request, $agencyId);
+        } elseif (in_array('home_visitor', $names, true)) {
+            $only = \App\Support\NsFamilyHome::consultantHomes($agencyId, (int) $request->user()->id);
+        } else {
+            $only = [];
+        }
+        $c = \App\Support\NsFamilyHome::cycle($agencyId, $only);
+        // The play group is agency-wide: shown to agency-wide reviewers and consultants, not a director of one home.
+        if ($only !== null && ! in_array('home_visitor', $names, true)) $c['play_group'] = null;
+
+        return response()->json(['enabled' => true] + $c + ['note' => 'Our own checklists, built from the Nova Scotia Ministerial Requirements for Family Home Child-Care - not the Department\'s forms.']);
     }
 
     /** GET /inspection-forms/{id} — metadata + answers (for re-fill) + audit history. */

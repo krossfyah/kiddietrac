@@ -179,16 +179,20 @@ final class StaffCompliance
         $pd = null;
         /* NOVA SCOTIA (2026-12-05): 'cycle_years' = rolling cycles from the person's classification date (30 h in 3 years);
            with no classification on file there is no requirement. Every other profile keeps its training year. */
-        $cycle = ! empty($rules['pd']['cycle_years']) ? self::classificationCycle($userId, $rules['pd'], $today) : null;
-        if ($rules['pd'] && (empty($rules['pd']['cycle_years']) || $cycle)) {
-            [$from, $to] = $cycle ?: self::trainingYear($rules['pd'], $today);
+        /* Phase 3 (2026-12-05): a care provider in a Nova Scotia family home needs 5 hours of workshops a calendar year
+           (Section E 10.1) - 'provider' replaces the classification cycle for them. */
+        $prov = ! empty($rules['pd']['provider']) && NsFamilyHome::isProvider($agencyId, $userId) ? (array) $rules['pd']['provider'] : null;
+        $cycle = ! $prov && ! empty($rules['pd']['cycle_years']) ? self::classificationCycle($userId, $rules['pd'], $today) : null;
+        if ($rules['pd'] && ($prov || empty($rules['pd']['cycle_years']) || $cycle)) {
+            [$from, $to] = $prov ? self::trainingYear($prov, $today) : ($cycle ?: self::trainingYear($rules['pd'], $today));
             $q = DB::table('pd_hours')->where('user_id', $userId)->where('agency_id', $agencyId)->whereNull('deleted_at')->whereBetween('taken_on', [$from, $to]);
             $approved = (float) (clone $q)->where('status', 'approved')->sum('hours');
             $pending = (float) (clone $q)->where('status', 'pending')->sum('hours');
-            $need = (float) ($rules['pd']['hours'] ?? 0);
+            $need = (float) ($prov ? ($prov['hours'] ?? 0) : ($rules['pd']['hours'] ?? 0));
             $pd = ['required' => $need, 'approved' => round($approved, 2), 'pending' => round($pending, 2), 'from' => $from, 'to' => $to,
                 'status' => $approved >= $need ? 'done' : ($to < $today ? 'overdue' : 'due')];
             if ($cycle) $pd['cycle'] = (string) ($rules['pd']['label'] ?? 'Classification cycle');
+            if ($prov) $pd['cycle'] = (string) ($prov['label'] ?? 'Care provider: hours a year');
         }
         $counts = ['overdue' => 0, 'due' => 0, 'expired' => 0, 'missing' => 0, 'done' => 0, 'needs_hire_date' => 0, 'stale' => 0];
         foreach ($items as $i) $counts[$i['status']] = ($counts[$i['status']] ?? 0) + 1;

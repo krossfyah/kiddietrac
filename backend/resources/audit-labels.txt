@@ -421,6 +421,17 @@ post director/ns-funding/qig/staff | Set a staff member's QIG position and wage-
 post director/ns-funding/qig/submitted | Marked a QIG worksheet as submitted
 post director/ns-funding/subsidy/child | Changed a child's Child Care Subsidy claim details
 post director/ns-funding/subsidy/submitted | Marked a Child Care Subsidy claim as submitted
+post director/ns-records/committee/members | Added a parent committee member
+put director/ns-records/committee/members/{id} | Changed a parent committee member
+delete director/ns-records/committee/members/{id} | Recorded a parent committee member stepping down
+post director/ns-records/committee/meetings | Recorded a parent committee meeting
+delete director/ns-records/committee/meetings/{id} | Removed a parent committee meeting with no minutes
+post director/ns-records/committee/meetings/{id}/minutes | Filed the minutes of a parent committee meeting
+post director/ns-records/postings | Recorded when a required notice was posted at a location
+post director/ns-records/child-files | Ticked an item in a child's file checklist
+post director/ns-records/daily/reply | Answered a parent on an infant or toddler daily record
+post director/ns-records/grants/home | Changed a family home's grant details
+post director/ns-records/grants/rate | Set the agency's Infant Toddler Grant daily rate
 put platform/ab-funding-settings | Changed the Alberta funding rates and caps
 post director/incidents/{id}/email | Emailed an incident report
 post director/incidents/{id}/notes | Added a note to an incident report
@@ -708,6 +719,7 @@ post parent/chats/{conversation}/typing | Typing a message
 post parent/checkin/scan | Checked in or out with One-Tap (scanned the centre's QR code)
 post parent/children/{child}/immunization-records | Uploaded an immunization record
 post parent/children/{child}/medications | Asked for a medication to be given
+post parent/children/{child}/ns-daily | Commented on a child's daily record
 post parent/edocuments/{id}/sign | Signed a document
 post parent/family-contacts | Added a family contact
 patch parent/family-contacts/{ec} | Updated a family contact

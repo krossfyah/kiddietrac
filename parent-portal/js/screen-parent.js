@@ -799,6 +799,7 @@
 
     const timelineCard = Dom.el('div', { class: 'card' });
     main.appendChild(timelineCard);
+    { const _nsd = Dom.el('div'); main.appendChild(_nsd); ktNsDailyCard(_nsd, child, state.date); }   // Nova Scotia infant / toddler (2026-12-05)
     timelineCard.appendChild(Dom.el('h3', { style: 'margin:0 0 10px;background:linear-gradient(135deg,#EAF3FB,#F3F0FF);border:1px solid rgba(31,96,128,.10);padding:9px 13px;border-radius:10px;font-size:15px;color:#1F6080;' }, '🕒 Timeline'));
     timelineCard.appendChild(Dom.el('p', { style: 'color: var(--ink-600); margin: 0 0 16px 0; font-size: 13px;' }, 'Every moment logged by the educators'));
     // .kt-today-timeline flows the rows into TWO columns on a wide screen (see
@@ -3131,6 +3132,10 @@
           breakdown.appendChild(Dom.el('div', { style: 'color: var(--ink-600);' }, 'Subsidy'));
           breakdown.appendChild(Dom.el('div', { style: 'text-align: right; color: var(--brand-green);' }, '−$' + inv.subsidy_amount.toFixed(2)));
         }
+        if (inv.fee_reduction_amount > 0) {   // Nova Scotia fee reduction on the estimate (2026-12-05)
+          breakdown.appendChild(Dom.el('div', { style: 'color: var(--ink-600);', title: inv.fee_reduction_label || '' }, 'Nova Scotia fee reduction'));
+          breakdown.appendChild(Dom.el('div', { style: 'text-align: right; color: var(--brand-green);' }, '−$' + Number(inv.fee_reduction_amount).toFixed(2)));
+        }
         breakdown.appendChild(Dom.el('div', { style: 'font-weight: 700; font-size: 16px; border-top: 1px solid var(--ink-200); padding-top: 8px;' }, 'Your portion'));
         breakdown.appendChild(Dom.el('div', { style: 'text-align: right; font-weight: 700; font-size: 16px; border-top: 1px solid var(--ink-200); padding-top: 8px; color: var(--brand-blue);' }, '$' + inv.total.toFixed(2)));
         card.appendChild(breakdown);
@@ -3602,6 +3607,7 @@
     const menuBody = Dom.el('div', { style: 'font-size:13px;color:var(--ink-500);' }, 'Loading…');
     menuCard.appendChild(menuBody);
     wrap.appendChild(menuCard);
+    { const _nsd = Dom.el('div', { style: 'margin-bottom:16px;' }); wrap.appendChild(_nsd); ktNsDailyCard(_nsd, child, state.date); }   // Nova Scotia infant / toddler (2026-12-05)
     (async () => {
       try {
         const d = new Date(); const dow = (d.getDay() + 6) % 7; d.setDate(d.getDate() - dow);
@@ -3830,6 +3836,10 @@
         if (inv.subsidy_amount > 0) {
           bd.appendChild(Dom.el('div', { style: 'color:var(--ink-600);' }, 'Subsidy'));
           bd.appendChild(Dom.el('div', { style: 'text-align:right;color:var(--brand-green);' }, '−$' + inv.subsidy_amount.toFixed(2)));
+        }
+        if (inv.fee_reduction_amount > 0) {   // Nova Scotia fee reduction on the estimate (2026-12-05)
+          bd.appendChild(Dom.el('div', { style: 'color:var(--ink-600);', title: inv.fee_reduction_label || '' }, 'Nova Scotia fee reduction'));
+          bd.appendChild(Dom.el('div', { style: 'text-align:right;color:var(--brand-green);' }, '−$' + Number(inv.fee_reduction_amount).toFixed(2)));
         }
         bd.appendChild(Dom.el('div', { style: 'font-weight:800;border-top:1px solid var(--ink-200);padding-top:7px;' }, 'Your portion'));
         bd.appendChild(Dom.el('div', { style: 'text-align:right;font-weight:800;border-top:1px solid var(--ink-200);padding-top:7px;color:var(--brand-blue);' }, '$' + inv.total.toFixed(2)));
@@ -4073,6 +4083,7 @@
     bd.appendChild(Dom.el('div', { style: 'font-weight:800;font-size:13px;color:var(--ink-700);margin-bottom:10px;text-transform:uppercase;letter-spacing:.4px;' }, 'Breakdown'));
     const rows = [['Subtotal', money(inv.subtotal)]];
     if (inv.subsidy_amount > 0) rows.push(['Subsidy', '−' + money(inv.subsidy_amount)]);
+    if (inv.fee_reduction_amount > 0) rows.push(['Nova Scotia fee reduction', '−' + money(inv.fee_reduction_amount)]);
     if (inv.discount_amount > 0) rows.push(['Discount', '−' + money(inv.discount_amount)]);
     rows.push(['Total', money(inv.total)]);
     if (inv.amount_paid > 0) rows.push(['Paid', '−' + money(inv.amount_paid)]);
@@ -4233,6 +4244,47 @@
     for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
     return pal[h % pal.length];
   }
+  /* NOVA SCOTIA DAILY RECORD (2026-12-05, Section G 5.1): for an infant or toddler, room under the day's record for the
+     parent's comments, questions and special instructions for today; the educators' answers show here too. The API
+     answers enabled only for a Nova Scotia child under 3, so nothing renders anywhere else. */
+  function ktNsDailyCard(host, child, date) {
+    if (!host || !child || !child.id) return;
+    var q = date ? ('?date=' + encodeURIComponent(date)) : '';
+    Api.get('/parent/children/' + child.id + '/ns-daily' + q).then(function (d) {
+      if (!d || !d.enabled) return;
+      Dom.clear(host);
+      var cardEl = Dom.el('div', { class: 'card', 'data-ns-daily': '1', style: 'margin-top:16px;' });
+      cardEl.appendChild(Dom.el('h3', { style: 'margin:0 0 6px;font-size:15px;color:#1F6080;' }, '💬 Notes for the educators'));
+      cardEl.appendChild(Dom.el('p', { style: 'color:var(--ink-600);margin:0 0 10px;font-size:13px;' }, 'Comments, questions or special instructions for today. The educators see them on the daily record.'));
+      var list = Dom.el('div', { style: 'display:flex;flex-direction:column;gap:6px;margin:0 0 10px;' });
+      (d.comments || []).forEach(function (c) {
+        var mine = c.kind === 'parent';
+        list.appendChild(Dom.el('div', { style: 'padding:8px 11px;border-radius:10px;font-size:13.5px;line-height:1.45;background:' + (mine ? '#EAF3FB' : '#F0FDF4') + ';' }, [
+          Dom.el('div', { style: 'font-size:11px;font-weight:700;color:var(--ink-500);margin-bottom:2px;' }, mine ? 'You' : ((c.by || 'Educator') + ' · educator')),
+          Dom.el('div', {}, c.body || ''),
+        ]));
+      });
+      if (!(d.comments || []).length) list.appendChild(Dom.el('div', { style: 'font-size:13px;color:var(--ink-500);' }, 'Nothing yet today.'));
+      cardEl.appendChild(list);
+      if (d.can_comment) {
+        var ta = Dom.el('textarea', { rows: 2, maxlength: 1000, placeholder: 'Add a comment or question', style: 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--ink-200);border-radius:10px;font:inherit;font-size:14px;resize:vertical;' });
+        var btn = Dom.el('button', { type: 'button', class: 'btn btn-primary', style: 'margin-top:8px;' }, 'Send');
+        btn.onclick = function () {
+          var body = (ta.value || '').trim();
+          if (!body) return;
+          btn.disabled = true;
+          Api.post('/parent/children/' + child.id + '/ns-daily', { body: body }).then(function () {
+            ktToast('✅', 'Sent to the educators');
+            ktNsDailyCard(host, child, date);
+          }).catch(function (e) { btn.disabled = false; ktToast('⚠️', (e && e.message) || 'Could not send. Try again.'); });
+        };
+        cardEl.appendChild(ta);
+        cardEl.appendChild(btn);
+      }
+      host.appendChild(cardEl);
+    }).catch(function () {});
+  }
+
   function ktToast(icon, msg) {
     try { if (window.KT && KT.toast) return KT.toast(icon, msg, '', '#159FB4'); } catch (e) {}
     const t = Dom.el('div', { style: 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:14000;background:#0D1B2A;color:#fff;padding:11px 18px;border-radius:24px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:88%;text-align:center;' }, (icon ? icon + ' ' : '') + msg);

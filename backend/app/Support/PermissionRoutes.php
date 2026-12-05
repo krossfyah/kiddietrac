@@ -190,6 +190,24 @@ final class PermissionRoutes
         'GET api/v1/director/ns-funding/subsidy/export' => 'funding.manage',
         'POST api/v1/director/ns-funding/subsidy/child' => 'funding.manage',
         'POST api/v1/director/ns-funding/subsidy/submitted' => 'funding.manage',
+        'GET api/v1/director/ns-records' => 'licensing.notices',   // Nova Scotia records (2026-12-05)
+        'GET api/v1/director/ns-records/committee' => 'licensing.notices',
+        'POST api/v1/director/ns-records/committee/members' => 'licensing.notices',
+        'PUT api/v1/director/ns-records/committee/members/{id}' => 'licensing.notices',
+        'DELETE api/v1/director/ns-records/committee/members/{id}' => 'licensing.notices',
+        'POST api/v1/director/ns-records/committee/meetings' => 'licensing.notices',
+        'DELETE api/v1/director/ns-records/committee/meetings/{id}' => 'licensing.notices',
+        'POST api/v1/director/ns-records/committee/meetings/{id}/minutes' => 'licensing.notices',
+        'GET api/v1/director/ns-records/committee/meetings/{id}/minutes' => 'licensing.notices',
+        'GET api/v1/director/ns-records/postings' => 'licensing.notices',
+        'POST api/v1/director/ns-records/postings' => 'licensing.notices',
+        'GET api/v1/director/ns-records/child-files' => 'children.view',
+        'POST api/v1/director/ns-records/child-files' => 'families.edit',
+        'GET api/v1/director/ns-records/daily' => 'care_logs.view',
+        'POST api/v1/director/ns-records/daily/reply' => 'care_logs.manage',
+        'GET api/v1/director/ns-records/grants' => 'funding.manage',
+        'POST api/v1/director/ns-records/grants/home' => 'funding.manage',
+        'POST api/v1/director/ns-records/grants/rate' => 'funding.manage',
         'GET api/v1/director/incidents/{id}/alberta' => 'incidents.view',
         'GET api/v1/director/incidents/{id}/alberta-report.pdf' => 'incidents.view',
         'GET api/v1/director/incidents/{id}/alberta-notice.pdf' => 'incidents.view',
@@ -258,6 +276,7 @@ final class PermissionRoutes
         'GET api/v1/household' => 'credentials.own',
         // Alberta day homes: each home's monitoring cycle, beside the inspection forms (2026-12-04).
         'GET api/v1/inspection-forms/ab-cycle' => 'home_visits.file',
+        'GET api/v1/inspection-forms/ns-cycle' => 'home_visits.file',   // Nova Scotia family homes (2026-12-05)
         'GET api/v1/hr/absence' => 'hr.manage',
         'GET api/v1/hr/applications/{id}' => 'hr.manage',
         'GET api/v1/hr/applications/{id}/file/{kind}' => 'hr.manage',
@@ -409,6 +428,8 @@ final class PermissionRoutes
         'GET api/v1/parent-issues/{id}' => 'parent_issues.manage',
         'GET api/v1/parent/absences' => 'own_children.view',
         'GET api/v1/parent/children/{child}/ledger' => 'own_invoices.view',
+        'GET api/v1/parent/children/{child}/ns-daily' => 'own_children.view',   // Nova Scotia infant / toddler daily record (2026-12-05)
+        'POST api/v1/parent/children/{child}/ns-daily' => 'own_children.view',
         'GET api/v1/parent/etransfer-requests' => 'own_invoices.view',
         'GET api/v1/parent/family-contacts' => 'own_children.view',
         'GET api/v1/parent/files' => 'own_children.view',
@@ -1876,6 +1897,7 @@ final class PermissionRoutes
         'complaints' => 'complaints.manage',   // complaints log (2026-12-04)
         'ab-funding' => 'funding.manage',   // Alberta funding claims (2026-12-04)
         'ns-funding' => 'funding.manage',   // Nova Scotia funding and staffing (2026-12-05)
+        'ns-records' => 'licensing.notices',   // Nova Scotia records: committee, postings, child files, daily records, home grants (2026-12-05)
         'licensing-notices' => 'licensing.notices',   // licensing notices + proof of delivery (2026-12-04)
         'hcc-forms' => 'home_visits.file',
         'hdlh-gaps' => 'observations.view',

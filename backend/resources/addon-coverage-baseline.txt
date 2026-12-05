@@ -846,8 +846,10 @@ route platform/ab-funding-settings
 route director/licensing-notices
 route director/ab-funding
 route director/ns-funding
+route director/ns-records
 screen ab-funding
 screen ns-funding
+screen ns-records
 screen licensing-notices
 job kt:ns-incident-deadlines
 job kt:ns-subsidy-reminder
