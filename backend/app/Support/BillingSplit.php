@@ -32,7 +32,7 @@ final class BillingSplit
     public const MODES = ['single', 'even', 'percent', 'fixed', 'by_type', 'by_child'];
 
     /** Line types that are care itself (and its subsidy / discounts). Everything else is "fees & extras". */
-    public const TUITION_TYPES = ['tuition', 'care', 'childcare', 'base', 'subsidy', 'copay', 'co_pay', 'discount', 'credit', 'sibling_discount', 'cwelcc'];
+    public const TUITION_TYPES = ['tuition', 'care', 'childcare', 'base', 'subsidy', 'copay', 'co_pay', 'discount', 'credit', 'sibling_discount', 'cwelcc', 'fee_reduction'];   // fee_reduction: Nova Scotia (2026-12-05)
 
     // ---------------------------------------------------------------------------------------------------------------
     // Settings

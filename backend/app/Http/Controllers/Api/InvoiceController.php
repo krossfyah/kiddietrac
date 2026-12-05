@@ -1838,6 +1838,10 @@ final class InvoiceController extends Controller
                 'message' => 'That invoice is void. Raise a new one rather than adding to it.',
             ], 422);
         }
+        /* Nova Scotia (2026-12-05): no waitlist or registration fee at a funded centre. */
+        $nsWhat = (string) $data['description'] . ' ' . (string) ($data['line_type'] ?? '');
+        if ((float) $data['amount'] > 0 && preg_match('/regist|wait[\s-]?list/i', $nsWhat)
+            && ($no = \App\Support\NsFunding::refuse((int) DB::table('centres')->where('id', (int) $invoice->centre_id)->value('agency_id'), (int) $invoice->centre_id, preg_match('/wait/i', $nsWhat) ? 'waitlist' : 'registration'))) return $no;
 
         /* A child id from another family would print a stranger's child on this
            family's invoice. Scoped rather than trusted. */

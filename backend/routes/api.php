@@ -1866,6 +1866,18 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::post('/ab-funding/schedule',                  [\App\Http\Controllers\Api\AlbertaFundingController::class, 'saveSchedule'])->middleware('throttle:30,1,r-abfund');
             Route::post('/ab-funding/absences',                  [\App\Http\Controllers\Api\AlbertaFundingController::class, 'setAbsence'])->middleware('throttle:60,1,r-abfund');
             Route::delete('/ab-funding/absences',                [\App\Http\Controllers\Api\AlbertaFundingController::class, 'clearAbsence'])->middleware('throttle:60,1,r-abfund');
+            // NOVA SCOTIA CENTRES (2026-12-05, Phase 2): funded-centre fee reduction, acting director, QIG worksheet, subsidy claim.
+            Route::get('/ns-funding',                            [\App\Http\Controllers\Api\NovaScotiaFundingController::class, 'index']);
+            Route::post('/ns-funding/centre',                    [\App\Http\Controllers\Api\NovaScotiaFundingController::class, 'saveCentre'])->middleware('throttle:30,1,r-nsfund');
+            Route::post('/ns-funding/staffing',                  [\App\Http\Controllers\Api\NovaScotiaFundingController::class, 'saveStaffing'])->middleware('throttle:30,1,r-nsfund');
+            Route::get('/ns-funding/qig',                        [\App\Http\Controllers\Api\NovaScotiaFundingController::class, 'qig']);
+            Route::get('/ns-funding/qig/export',                 [\App\Http\Controllers\Api\NovaScotiaFundingController::class, 'qigExport']);
+            Route::post('/ns-funding/qig/staff',                 [\App\Http\Controllers\Api\NovaScotiaFundingController::class, 'qigStaff'])->middleware('throttle:120,1,r-nsfund');
+            Route::post('/ns-funding/qig/submitted',             [\App\Http\Controllers\Api\NovaScotiaFundingController::class, 'qigSubmitted'])->middleware('throttle:30,1,r-nsfund');
+            Route::get('/ns-funding/subsidy',                    [\App\Http\Controllers\Api\NovaScotiaFundingController::class, 'subsidy']);
+            Route::get('/ns-funding/subsidy/export',             [\App\Http\Controllers\Api\NovaScotiaFundingController::class, 'subsidyExport']);
+            Route::post('/ns-funding/subsidy/child',             [\App\Http\Controllers\Api\NovaScotiaFundingController::class, 'subsidyChild'])->middleware('throttle:120,1,r-nsfund');
+            Route::post('/ns-funding/subsidy/submitted',         [\App\Http\Controllers\Api\NovaScotiaFundingController::class, 'subsidySubmitted'])->middleware('throttle:30,1,r-nsfund');
             Route::get('/licensing-notices/{id}/proof',          [\App\Http\Controllers\Api\LicensingNoticeController::class, 'proof'])->whereNumber('id');
 
             // v21: AI Lesson Plan Generator

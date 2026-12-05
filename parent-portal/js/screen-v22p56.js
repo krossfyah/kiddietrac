@@ -572,7 +572,8 @@
     function mixStrip(m) {
       if (!m) return '';
       const chip = (ok, txt) => `<span class="kt-pill ${ok === null ? 'kt-pill-info' : ok ? 'kt-pill-success' : 'kt-pill-warning'}" style="white-space:normal;">${ok === false ? '⚠ ' : ok ? '✓ ' : ''}${esc(txt)}</span>`;
-      const parts = [
+      /* Nova Scotia (2026-12-05): the server sends its own chips (NsStaffMix); Alberta's shape below is unchanged. */
+      const parts = m.chips ? m.chips.map(c => chip(c.ok, c.text)) : [
         chip(null, m.on_duty + ' staff on duty'),
         m.core ? chip(m.level2_ok, m.level2 + ' of ' + m.on_duty + ' Level 2 or higher (need ' + m.level2_need + ')') : chip(null, m.level2 + ' Level 2 or higher · outside core hours'),
         chip(m.first_aid_ok, m.first_aid + ' with first aid (need ' + m.first_aid_need + ')'),

@@ -84,6 +84,7 @@ final class FamilyInvoice
             $subsidyLeft[$cid] = $sa ? min($amt, $childFee[$cid]) : 0.0;
             $subsidyLabel[$cid] = $sa ? $sa['label'] : null;
         }
+        $subsidyFull = $subsidyLeft;   // per child, before the tuition lines draw it down (Nova Scotia fee reduction cap)
 
         foreach ($childEnrollments as $en) {
             $amount = $fee($en->monthly_fee);
@@ -132,6 +133,16 @@ final class FamilyInvoice
                     'amount' => -$disc,
                 ];
             }
+        }
+
+        /* NOVA SCOTIA FEE REDUCTION (2026-12-05): a funded Nova Scotia centre's province reduction, its own line per child,
+           capped at what is left of that child's fee after subsidy and sibling discount. NsFunding returns [] for every
+           other centre before reading anything else, so no other invoice changes. */
+        if (NsFunding::funded($centreId)) {
+            $nsCap = [];
+            foreach ($childFee as $cid => $f) $nsCap[$cid] = $f - ($subsidyFull[$cid] ?? 0);
+            foreach ($discountLines as $dl) $nsCap[$dl['child_id']] = ($nsCap[$dl['child_id']] ?? 0) + (float) $dl['amount'];
+            foreach (NsFunding::feeReductionLines($centreId, $childEnrollments, $periodStart, $periodEnd, $nsCap) as $x) $extraLines[] = $x;
         }
 
         $extraTotal = 0.0;

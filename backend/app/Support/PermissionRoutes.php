@@ -178,6 +178,18 @@ final class PermissionRoutes
         'POST api/v1/director/ab-funding/schedule' => 'funding.manage',
         'POST api/v1/director/ab-funding/absences' => 'funding.manage',
         'DELETE api/v1/director/ab-funding/absences' => 'funding.manage',
+        // Nova Scotia centres: funding and staffing (2026-12-05)
+        'GET api/v1/director/ns-funding' => 'funding.manage',
+        'POST api/v1/director/ns-funding/centre' => 'funding.manage',
+        'POST api/v1/director/ns-funding/staffing' => 'funding.manage',
+        'GET api/v1/director/ns-funding/qig' => 'funding.manage',
+        'GET api/v1/director/ns-funding/qig/export' => 'funding.manage',
+        'POST api/v1/director/ns-funding/qig/staff' => 'funding.manage',
+        'POST api/v1/director/ns-funding/qig/submitted' => 'funding.manage',
+        'GET api/v1/director/ns-funding/subsidy' => 'funding.manage',
+        'GET api/v1/director/ns-funding/subsidy/export' => 'funding.manage',
+        'POST api/v1/director/ns-funding/subsidy/child' => 'funding.manage',
+        'POST api/v1/director/ns-funding/subsidy/submitted' => 'funding.manage',
         'GET api/v1/director/incidents/{id}/alberta' => 'incidents.view',
         'GET api/v1/director/incidents/{id}/alberta-report.pdf' => 'incidents.view',
         'GET api/v1/director/incidents/{id}/alberta-notice.pdf' => 'incidents.view',
@@ -1863,6 +1875,7 @@ final class PermissionRoutes
         'hazards' => 'safety.record',
         'complaints' => 'complaints.manage',   // complaints log (2026-12-04)
         'ab-funding' => 'funding.manage',   // Alberta funding claims (2026-12-04)
+        'ns-funding' => 'funding.manage',   // Nova Scotia funding and staffing (2026-12-05)
         'licensing-notices' => 'licensing.notices',   // licensing notices + proof of delivery (2026-12-04)
         'hcc-forms' => 'home_visits.file',
         'hdlh-gaps' => 'observations.view',

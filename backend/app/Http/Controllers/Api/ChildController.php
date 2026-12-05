@@ -526,6 +526,12 @@ final class ChildController extends Controller
             \App\Http\Controllers\Concerns\EnrolmentGuard::assert((int) $enrollment->child_id, (int) ($data['room_id'] ?? $enrollment->room_id));
         }
 
+        /* NOVA SCOTIA (2026-12-05): a funded centre may not raise a family's fee (QIG fee rules). */
+        if (array_key_exists('monthly_fee', $data) && (float) $data['monthly_fee'] > (float) $enrollment->monthly_fee) {
+            $nsCentre = (int) DB::table('rooms')->where('id', (int) ($data['room_id'] ?? $enrollment->room_id))->value('centre_id');
+            if ($nsCentre && ($no = \App\Support\NsFunding::refuse((int) DB::table('centres')->where('id', $nsCentre)->value('agency_id'), $nsCentre, 'increase'))) return $no;
+        }
+
         DB::table('enrollments')->where('id', $enrollmentId)->update($data);
 
         return response()->json(['message' => 'Enrollment updated']);

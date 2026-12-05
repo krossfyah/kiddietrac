@@ -415,6 +415,12 @@ post director/ab-funding/claim/entered | Marked an Affordability Grant claim as 
 post director/ab-funding/schedule | Saved a location's Schedule A childcare fees
 post director/ab-funding/absences | Recorded an approved absence for the Affordability Grant
 delete director/ab-funding/absences | Removed an approved absence for the Affordability Grant
+post director/ns-funding/centre | Changed a Nova Scotia location's funded-centre settings
+post director/ns-funding/staffing | Designated a Nova Scotia location's acting director
+post director/ns-funding/qig/staff | Set a staff member's QIG position and wage-scale step
+post director/ns-funding/qig/submitted | Marked a QIG worksheet as submitted
+post director/ns-funding/subsidy/child | Changed a child's Child Care Subsidy claim details
+post director/ns-funding/subsidy/submitted | Marked a Child Care Subsidy claim as submitted
 put platform/ab-funding-settings | Changed the Alberta funding rates and caps
 post director/incidents/{id}/email | Emailed an incident report
 post director/incidents/{id}/notes | Added a note to an incident report

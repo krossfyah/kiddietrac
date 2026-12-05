@@ -466,6 +466,21 @@
           }
         } catch (e) {}
       }
+      /* NOVA SCOTIA FUNDING (2026-12-05): the same rule - shown only where /director/ns-funding answers enabled. */
+      if (window.__ktNsfGate !== _hccAg_v) {
+        window.__ktNsfGate = _hccAg_v;
+        try {
+          if (!document.getElementById('kt-nsf-gate')) {
+            var _nsfSt = document.createElement('style'); _nsfSt.id = 'kt-nsf-gate';
+            _nsfSt.textContent = 'body:not(.kt-nsf-on) [data-hash="ns-funding"], body:not(.kt-nsf-on) [href="#ns-funding"] { display:none !important; }';
+            document.head.appendChild(_nsfSt);
+          }
+          document.body.classList.remove('kt-nsf-on');
+          if (_hccAg_v && window.KT && KT.Api && KT.Api.get) {
+            KT.Api.get('/director/ns-funding').then(function (d) { if (d && d.enabled && window.__ktNsfGate === _hccAg_v) document.body.classList.add('kt-nsf-on'); }).catch(function () {});
+          }
+        } catch (e) {}
+      }
       var overviewItems = [{ hash: 'dashboard', label: 'Agency overview', icon: '🏠' }, { hash: 'admin-centres', label: 'Centres', icon: '🏫' }, { hash: 'provider-day', label: 'Daily Overview', icon: '🗓️' }, { hash: 'provider-map', label: 'Provider map', icon: '🗺️' }];
       if (!isPlatformAdmin_v22p34) overviewItems.push({ hash: 'agencies', label: 'My agency', icon: '🏢' });   // an agency admin sees only their own (2026-10-05)
       // A Reseller works as agency admin inside the agencies it owns; its own section leads (2026-10-21).
@@ -571,6 +586,7 @@
           // Ontario OCCMS reporting (2026-10-13): hidden unless an Ontario agency (screen-subsidy-roa.js).
           { hash: 'subsidy-roa',        label: 'OCCMS reporting',     icon: '🏷️' },
           { hash: 'ab-funding',         label: 'Funding claims',      icon: '🧾' },   // Alberta Affordability Grant + Workforce hours (2026-12-04)
+          { hash: 'ns-funding',         label: 'Funding and staffing', icon: '🧾' },   // Nova Scotia fee reduction, QIG, subsidy claim (2026-12-05)
           { hash: 'retention',          label: 'Retention',          icon: '📊' },
           { hash: 'anomalies',          label: 'Anomalies',          icon: '🔍' },
         ]},
@@ -823,6 +839,7 @@
           // Ontario OCCMS reporting (2026-10-13): hidden unless an Ontario agency (screen-subsidy-roa.js).
           { hash: 'subsidy-roa',        label: 'OCCMS reporting',     icon: '🏷️' },
           { hash: 'ab-funding',         label: 'Funding claims',      icon: '🧾' },   // Alberta Affordability Grant + Workforce hours (2026-12-04)
+          { hash: 'ns-funding',         label: 'Funding and staffing', icon: '🧾' },   // Nova Scotia fee reduction, QIG, subsidy claim (2026-12-05)
           { hash: 'retention',         label: 'Retention',        icon: '📊' },
           { hash: 'forecast',          label: 'Enrolment forecast',icon: '🔮' },
           { hash: 'anomalies',         label: 'Anomalies',        icon: '🔍' },
@@ -1829,6 +1846,7 @@
     'complaints': 'Every complaint, its follow-up and outcome; the monthly complaint record.',
     'licensing-notices': 'Notices from licensing, sent on to educators and parents, with proof of delivery.',
     'ab-funding': 'Alberta Affordability Grant claims and Workforce Supports hours, ready for the licensing portal.',
+    'ns-funding': 'Nova Scotia fee reductions at funded centres, the acting director, the QIG worksheet and the monthly subsidy claim.',
     'platform-privacy-breaches': 'Every agency\'s privacy breaches, kept 24 months as PIPEDA requires. Platform admins only.',
     'privacy-requests': 'Requests to see, correct or delete personal information, with the 30-day deadline.',
     'signin-locks': 'Pause sign-in for a person, a centre or provider, and lift it when ready.',

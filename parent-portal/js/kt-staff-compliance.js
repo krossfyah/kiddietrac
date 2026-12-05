@@ -346,7 +346,7 @@
                 .catch(function (er) { toast('⚠️', 'Could not save', (er && er.message) || '', '#DC2626'); return false; });
             };
             if (window.KT && KT.Shell && KT.Shell.Modal) {
-              KT.Shell.Modal.open({ title: 'Away today', body: box, actions: [{ label: 'Cancel' }, { label: 'Save', primary: true, onClick: save }] });
+              KT.Shell.Modal.open({ title: 'Away today', body: box, actions: [{ label: 'Cancel' }, { label: 'Save', primary: true, busyLabel: 'Saving…', handler: save }] });
             } else { save(); }
           });
         });

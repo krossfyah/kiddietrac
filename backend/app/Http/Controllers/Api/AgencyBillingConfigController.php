@@ -182,6 +182,8 @@ final class AgencyBillingConfigController extends Controller
         $settings = [];
         if ($row && $row->settings) { $x = json_decode($row->settings, true); if (is_array($x)) $settings = $x; }
         $bs = $settings['billing_setup'] ?? [];
+        // Nova Scotia (2026-12-05): funded centres may not charge a registration fee - a new or higher one is refused.
+        if ((float) ($d['registration_fee'] ?? 0) > (float) ($bs['registration_fee'] ?? 0) && ($no = \App\Support\NsFunding::refuse((int) $agencyId, null, 'registration'))) return $no;
         foreach (['default_billing_frequency', 'deposit_amount', 'registration_fee', 'invoice_issue_lead_days', 'autopay_default', 'autopay_required', 'card_surcharge_percent', 'eft_surcharge_percent', 'accepted_payment_methods', 'interac_email', 'interac_requests', 'invoice_show_card', 'announce_invoices', 'due_window_days', 'tuition_notice_days', 'vacation_credit_mode', 'vacation_credit_value', 'reenrol_reminder_days'] as $k) {
             if (array_key_exists($k, $d)) $bs[$k] = in_array($k, ['invoice_show_card', 'announce_invoices'], true) ? (bool) $d[$k] : $d[$k];
         }

@@ -97,6 +97,24 @@ final class StaffCompliance
         return [$start->toDateString(), $start->copy()->addYear()->subDay()->toDateString()];
     }
 
+    /**
+     * Nova Scotia PD cycle (2026-12-05): [from, to] of the rolling cycle of $pd['cycle_years'] years that holds $today,
+     * counted from the person's classification date (the earliest issue date of an active classification certificate in
+     * $pd['classification_codes']). Null when none is on file.
+     */
+    public static function classificationCycle(int $userId, array $pd, string $today): ?array
+    {
+        $d = DB::table('staff_certifications')->where('user_id', $userId)->whereIn('cert_type', (array) ($pd['classification_codes'] ?? []))
+            ->where('active', 1)->whereNotNull('issued_at')->min('issued_at');
+        if (! $d) return null;
+        $y = max(1, (int) $pd['cycle_years']);
+        $start = Carbon::parse($d)->startOfDay();
+        $t = Carbon::parse($today);
+        for ($i = 0; $i < 40 && $start->copy()->addYears($y)->lte($t); $i++) $start->addYears($y);
+
+        return [$start->toDateString(), $start->copy()->addYears($y)->subDay()->toDateString()];
+    }
+
     public static function forUser(int $agencyId, int $userId, ?array $rules = null): array
     {
         $rules = $rules ?? self::rules($agencyId);
@@ -159,14 +177,18 @@ final class StaffCompliance
         }
 
         $pd = null;
-        if ($rules['pd']) {
-            [$from, $to] = self::trainingYear($rules['pd'], $today);
+        /* NOVA SCOTIA (2026-12-05): 'cycle_years' = rolling cycles from the person's classification date (30 h in 3 years);
+           with no classification on file there is no requirement. Every other profile keeps its training year. */
+        $cycle = ! empty($rules['pd']['cycle_years']) ? self::classificationCycle($userId, $rules['pd'], $today) : null;
+        if ($rules['pd'] && (empty($rules['pd']['cycle_years']) || $cycle)) {
+            [$from, $to] = $cycle ?: self::trainingYear($rules['pd'], $today);
             $q = DB::table('pd_hours')->where('user_id', $userId)->where('agency_id', $agencyId)->whereNull('deleted_at')->whereBetween('taken_on', [$from, $to]);
             $approved = (float) (clone $q)->where('status', 'approved')->sum('hours');
             $pending = (float) (clone $q)->where('status', 'pending')->sum('hours');
             $need = (float) ($rules['pd']['hours'] ?? 0);
             $pd = ['required' => $need, 'approved' => round($approved, 2), 'pending' => round($pending, 2), 'from' => $from, 'to' => $to,
                 'status' => $approved >= $need ? 'done' : ($to < $today ? 'overdue' : 'due')];
+            if ($cycle) $pd['cycle'] = (string) ($rules['pd']['label'] ?? 'Classification cycle');
         }
         $counts = ['overdue' => 0, 'due' => 0, 'expired' => 0, 'missing' => 0, 'done' => 0, 'needs_hire_date' => 0, 'stale' => 0];
         foreach ($items as $i) $counts[$i['status']] = ($counts[$i['status']] ?? 0) + 1;

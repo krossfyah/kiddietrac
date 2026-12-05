@@ -4,6 +4,32 @@
         {
             "type": "new",
             "date": "2026-12-05",
+            "icon": "🧾",
+            "title": "Nova Scotia funding and staffing",
+            "body": "Nova Scotia centres: mark a location as a funded centre and its invoices show the province's daily fee reduction for each child, while new registration or waitlist fees and fee increases are refused there. The same screen builds the QIG worksheet for each 2-week reporting period and the monthly Child Care Subsidy claim (due by the 15th), and records the acting director; Room ratios now checks that two thirds of staff are classified and that the director or acting director is on duty.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-05",
+            "icon": "🏡",
+            "title": "Own children counted only when home",
+            "body": "In a Nova Scotia family child-care home your own children count toward the 7 only while they are home. On Household residents, mark one away for today (all day or between times) when they are at school or out, and the limits leave them out.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director",
+                "educator",
+                "home_visitor"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-05",
             "icon": "🔌",
             "title": "Send hours straight to ADP",
             "body": "Works with ADP®: connect KiddieTrac to ADP Workforce Now® (US or Canada) and send a locked pay period's hours straight into a payroll batch, with each person's result from ADP. It stays off until you add your ADP API Central details and pass a connection test (Settings → ADP; sending is in HR → Payroll → ADP export). RUN Powered by ADP® keeps using the file.",

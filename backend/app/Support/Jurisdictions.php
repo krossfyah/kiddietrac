@@ -551,10 +551,65 @@ final class Jurisdictions
                     ['code' => 'Other', 'label' => 'Other', 'within_days_of_hire' => null],
                 ],
                 'ece_levels' => ['NS_ECE_L1' => 1, 'NS_ECE_L2' => 2, 'NS_ECE_L3' => 3],
-                // s.38: 30 hours in every 3 years from the classification date (Classification Services). Phase 2 builds the
-                // rolling 3-year count; recorded only until then. Family home providers: 5 hours a year (Section E 10.1).
-                'pd_hours' => null,
-                'pd_rule' => ['hours' => 30, 'years' => 3, 'from' => 'classification', 'provider_hours_per_year' => 5, 'enforced' => false],
+                // s.38: 30 hours in every 3 years from the classification date (Classification Services). Phase 2 (2026-12-05):
+                // counted in rolling 3-year cycles from the date of the person's classification (StaffCompliance::forUser);
+                // unclassified staff have no PD requirement. Family home providers: 5 hours a year (Section E 10.1) - not yet counted.
+                'pd_hours' => ['hours' => 30, 'cycle_years' => 3, 'cycle_from' => 'classification',
+                    'classification_codes' => ['NS_ECE_L1', 'NS_ECE_L2', 'NS_ECE_L3', 'NS_SCHOOL_AGE'], 'label' => '30 hours every 3 years from the classification date'],
+                'pd_rule' => ['hours' => 30, 'years' => 3, 'from' => 'classification', 'provider_hours_per_year' => 5, 'enforced' => true],
+                /* STAFF MIX (Phase 2, App\Support\NsStaffMix - warn only): Reg. 36(4)-(5) two thirds classified, 40(1)-(4) director
+                   and acting director qualifications, 35(2)-(3) director or acting director present during operating hours. */
+                'ns_staff_mix' => ['only' => ['ns_centre_full', 'ns_centre_part', 'ns_school_age', 'ns_centre'], 'classified_share' => 0.66,
+                    'director_level' => 2, 'acting_long_weeks' => 3, 'school_age_code' => 'NS_SCHOOL_AGE',
+                    'confirm' => 'The Licensee Manual\'s "In Practice" note asks Level 2 or 3 of an acting director who started after May 1, 2012; the regulation (s.40(3)) says Level 1 for under 3 weeks. We check the regulation.'],
+                /* FUNDING (Phase 2, App\Support\NsFunding). Every figure has an effective date; 'confirmed' = checked against the
+                   published source named. Source: QIG Operator Guide (EECD, 2026/27 edition) - Fee Reduction Rates (effective
+                   December 31, 2022), Appendix C funding rates (April 1, 2026 - March 31, 2027), Appendix D reporting periods;
+                   Child Care Subsidy Program Terms and Conditions v4.0. */
+                'ns_funding' => [
+                    'fee_reduction' => [
+                        ['from' => '2022-12-31', 'confirmed' => true, 'source' => 'QIG Operator Guide 2026/27, Fee Reduction Rates effective December 31, 2022',
+                            'rates' => ['infant' => 23.00, 'toddler' => 18.25, 'preschool_part' => 4.50, 'preschool_full' => 18.25,
+                                'school_age_full' => 10.00, 'school_age_before_after' => 6.00, 'school_age_after' => 4.50, 'school_age_before' => 3.00]],
+                    ],
+                    'qig' => [
+                        'rates' => [
+                            ['from' => '2026-04-01', 'to' => '2026-09-30', 'confirmed' => true, 'source' => 'QIG Operator Guide 2026/27, Appendix C',
+                                'ece' => [1 => [16.70, 17.60, 18.51, 19.45, 20.40], 2 => [17.70, 18.65, 19.64, 20.65, 21.68], 3 => [17.04, 18.04, 19.05, 20.09, 21.17]],
+                                'director' => [1 => [19.14, 20.19, 21.30, 22.42, 23.59], 2 => [20.13, 21.27, 22.45, 23.66, 24.91], 3 => [19.25, 20.42, 21.64, 22.91, 24.19]],
+                                'assistant_director' => [1 => [17.93, 18.90, 19.91, 20.94, 21.98], 2 => [18.90, 19.95, 21.03, 22.14, 23.28], 3 => [18.12, 19.22, 20.33, 21.50, 22.68]],
+                                'entry_level' => 5.64, 'untrained' => 5.37, 'app_premium' => 1.73,
+                                'unconfirmed' => ['Entry-level / untrained hourly funding rates (the guide\'s table layout is unclear about which figure is which)']],
+                            ['from' => '2026-10-01', 'to' => '2027-03-31', 'confirmed' => true, 'source' => 'QIG Operator Guide 2026/27, Appendix C (October 1, 2026 entry-level / untrained rates)',
+                                'ece' => [1 => [16.70, 17.60, 18.51, 19.45, 20.40], 2 => [17.70, 18.65, 19.64, 20.65, 21.68], 3 => [17.04, 18.04, 19.05, 20.09, 21.17]],
+                                'director' => [1 => [19.14, 20.19, 21.30, 22.42, 23.59], 2 => [20.13, 21.27, 22.45, 23.66, 24.91], 3 => [19.25, 20.42, 21.64, 22.91, 24.19]],
+                                'assistant_director' => [1 => [17.93, 18.90, 19.91, 20.94, 21.98], 2 => [18.90, 19.95, 21.03, 22.14, 23.28], 3 => [18.12, 19.22, 20.33, 21.50, 22.68]],
+                                'entry_level' => 5.70, 'untrained' => 5.42, 'app_premium' => 1.73,
+                                'unconfirmed' => ['Entry-level / untrained hourly funding rates (the guide\'s table layout is unclear about which figure is which)']],
+                        ],
+                        'periods' => [
+                            ['year' => '2026/27', 'confirmed' => true, 'list' => [
+                                ['2026-04-01', '2026-04-10'], ['2026-04-13', '2026-04-24'], ['2026-04-27', '2026-05-08'], ['2026-05-11', '2026-05-22'],
+                                ['2026-05-25', '2026-06-05'], ['2026-06-08', '2026-06-19'], ['2026-06-22', '2026-07-03'], ['2026-07-06', '2026-07-17'],
+                                ['2026-07-20', '2026-07-31'], ['2026-08-03', '2026-08-14'], ['2026-08-17', '2026-08-28'], ['2026-08-31', '2026-09-11'],
+                                ['2026-09-14', '2026-09-25'], ['2026-09-28', '2026-10-09'], ['2026-10-12', '2026-10-23'], ['2026-10-26', '2026-11-06'],
+                                ['2026-11-09', '2026-11-20'], ['2026-11-23', '2026-12-04'], ['2026-12-07', '2026-12-18'], ['2026-12-21', '2027-01-01'],
+                                ['2027-01-04', '2027-01-15'], ['2027-01-18', '2027-01-29'], ['2027-02-01', '2027-02-12'], ['2027-02-15', '2027-02-26'],
+                                ['2027-03-01', '2027-03-12'], ['2027-03-15', '2027-03-26'], ['2027-03-29', '2027-03-31'],
+                            ]],
+                        ],
+                        'notes' => [
+                            'Funding is paid only when the employee is paid the full wage-scale rate (Appendix A); overtime premiums are not funded.',
+                            'Director / assistant director hours: up to 100% of operating hours a week (24 children and under: shared, out-of-ratio up to 50% to 20 h; 25 and over: 80 h combined, out-of-ratio up to 40 h).',
+                            'Any one person is funded for no more than the greater of the centre\'s operating hours or 30 hours a week.',
+                            'Hours of staff funded by the Inclusion Support Grant are not claimed on QIG.',
+                        ],
+                    ],
+                    'subsidy' => ['confirmed' => true, 'source' => 'Child Care Subsidy Program Terms and Conditions, version 4.0',
+                        'sick_max' => 5, 'absent_max' => 3, 'vacation_per_year' => 15, 'vacation_first_year_per_month' => 1.25, 'vacation_shared_custody_extra' => 5,
+                        'fiscal_year_starts_month' => 4, 'claim_due_day' => 15, 'reminder_day' => 10,
+                        'per_diem_max' => ['infant' => 22.00, 'toddler' => 20.00, 'preschool' => 19.00, 'school_age' => 17.70]],
+                ],
                 'immunization_schedule' => null,
                 /* INCIDENTS (Reg. s.30, 30A, 30B; Licensee Manual A66-A70). App\Support\NovaScotiaIncidents holds the steps.
                    - Notable situation (bites, minor falls, scrapes, communicable disease): medical help + parents told at once;

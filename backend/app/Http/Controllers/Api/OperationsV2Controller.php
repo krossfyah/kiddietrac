@@ -451,7 +451,7 @@ final class OperationsV2Controller extends Controller
             'ontario_rules' => $code === 'CA-ON' && $c->license_type === 'on_centre',
             'settings' => $code === 'CA-ON' ? \App\Support\OntarioRatios::settings($c) : null,
             // Alberta facilities: qualifications of the staff on duty (warn only, App\Support\AlbertaStaffMix).
-            'staff_mix' => \App\Support\AlbertaStaffMix::forCentre((int) $agencyId, $c),
+            'staff_mix' => \App\Support\AlbertaStaffMix::forCentre((int) $agencyId, $c) ?? \App\Support\NsStaffMix::forCentre((int) $agencyId, $c),   // Nova Scotia (2026-12-05)
         ])->values();
 
         return response()->json([

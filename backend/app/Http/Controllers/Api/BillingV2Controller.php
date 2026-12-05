@@ -289,6 +289,7 @@ final class BillingV2Controller extends Controller
     {
         [$agencyId, $d, $centreId, $err] = $this->increaseInput($request, null);
         if ($err) return $err;
+        if ($no = \App\Support\NsFunding::refuse((int) $agencyId, $centreId ? (int) $centreId : null, 'increase')) return $no;   // Nova Scotia funded centres (2026-12-05)
         $id = DB::table('tuition_increases')->insertGetId([
             'agency_id' => $agencyId,
             'centre_id' => $centreId,
