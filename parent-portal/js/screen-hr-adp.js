@@ -59,21 +59,32 @@
     document.head.appendChild(s);
   }
 
-  var S = { view: 'export', from: null, to: null, skips: {}, preview: null };
+  var S = { view: 'export', from: null, to: null, skips: {}, preview: null, admin: null, conn: null, openSend: null, wasLive: null };
 
   function has(k) { return k === 'adp'; }
 
   function draw(k, host) {
     css();
+    // Phase B: directors see the tab too, with only "Sent to ADP" (their centres' people); everything else is admin-only.
+    if (S.admin == null) {
+      host.innerHTML = '<div class="hr-sub" style="padding:10px 2px;">Loading…</div>';
+      conn(true).then(function (c) { S.admin = !!c.is_admin; if (host.isConnected) draw(k, host); }, function () { S.admin = true; if (host.isConnected) draw(k, host); });
+      return;
+    }
+    if (!S.admin) S.view = 'sends';
     host.innerHTML = '<div class="kt-card" style="padding:12px 14px;" data-kt-nogrid>'
       + '<div class="adp-seg" role="group" aria-label="ADP export">'
-      + seg('export', 'Export') + seg('people', 'Employee numbers') + seg('settings', 'ADP settings') + '</div><div data-adp-body></div></div>';
+      + (S.admin ? seg('export', 'Export') + seg('sends', 'Sent to ADP') + seg('people', 'Employee numbers') + seg('workers', 'ADP workers') + seg('settings', 'ADP settings') + seg('connection', 'ADP connection')
+        : seg('sends', 'Sent to ADP')) + '</div><div data-adp-body></div></div>';
     host.querySelectorAll('[data-seg]').forEach(function (b) {
       b.addEventListener('click', function () { S.view = b.getAttribute('data-seg'); draw(k, host); });
     });
     var body = host.querySelector('[data-adp-body]');
     if (S.view === 'people') return drawPeople(body);
     if (S.view === 'settings') return drawSettings(body);
+    if (S.view === 'sends') return drawSends(body);
+    if (S.view === 'workers') return drawWorkers(body);
+    if (S.view === 'connection') return drawConnection(body);
     return drawExport(body);
   }
   function seg(k, label) { return '<button type="button" class="hr-b" data-seg="' + k + '" aria-pressed="' + (S.view === k) + '" data-kt-iconized="1">' + esc(label) + '</button>'; }
@@ -141,12 +152,14 @@
         : (r.ready ? '<div class="adp-ok">✅ Everything checks out. Make the file, then import it in ADP (Workforce Now: Process &rarr; Payroll &rarr; Import Paydata).</div>' : ''))
       + (rows.length ? table(['Person', 'File #', 'Co code', { t: 'Reg hours', r: 1 }, { t: 'O/T hours', r: 1 }, 'Leave (code hours)', { t: 'Reimbursements', r: 1 }, 'Status', ''], rows, ' data-kt-list data-kt-no-controls')
         : '<div class="hr-sub" style="margin:10px 0;">No clock-ins, paid overtime, paid leave or claims in this period.</div>')
-      + '<div style="display:flex;justify-content:flex-end;margin-top:10px;"><button type="button" class="hr-b p" data-make' + (r.ready ? '' : ' disabled') + ' data-kt-iconized="1">Make ADP file</button></div>';
+      + '<div style="display:flex;justify-content:flex-end;margin-top:10px;"><button type="button" class="hr-b p" data-make' + (r.ready ? '' : ' disabled') + ' data-kt-iconized="1">Make ADP file</button></div>'
+      + '<div data-adp-api></div>';   // Phase B: Send straight to ADP
     box.querySelectorAll('[data-goset]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); S.view = 'settings'; redraw(body); }); });
     box.querySelectorAll('[data-num]').forEach(function (b) { b.addEventListener('click', function () { var p = find(r, +b.getAttribute('data-num')); editNumber(p.user_id, p.name, { file_number: p.file_number, company_code: null }, function () { check(body); }); }); });
     box.querySelectorAll('[data-skip]').forEach(function (b) { b.addEventListener('click', function () { var p = find(r, +b.getAttribute('data-skip')); skip(p, body); }); });
     box.querySelectorAll('[data-back]').forEach(function (b) { b.addEventListener('click', function () { delete S.skips[b.getAttribute('data-back')]; check(body); }); });
     var mk = box.querySelector('[data-make]'); if (mk) mk.addEventListener('click', function () { make(body, mk, !!prev.length); });
+    if (r.product !== 'run') apiPanel(body, box);   // Phase B
   }
   function tile(k, v) { return '<div><span>' + esc(k) + '</span><b data-no-i18n>' + esc(v) + '</b></div>'; }
   function find(r, id) { return (r.people || []).filter(function (p) { return p.user_id === id; })[0] || { user_id: id, name: '' }; }
@@ -207,12 +220,12 @@
     var list = r.rows || [];
     var rows = list.map(function (x) {
       return '<tr>' + td('<b>' + esc(span(x.from, x.to)) + '</b>' + (x.repeat_of_id ? '<div class="hr-sub">Made again</div>' : ''), false, true) + td(x.product_label)
-        + td('<span data-no-i18n>' + esc(x.file_name) + '</span>', false, true) + td(String(x.people), true) + td(String(x.rows), true)
+        + td((x.channel === 'api' ? pill('#EFF6FF', '#1D4ED8', 'Sent via API') : pill('#F1F5F9', '#475569', 'File')) + '<div class="hr-sub" data-no-i18n>' + esc(x.file_name) + '</div>', false, true) + td(String(x.people), true) + td(String(x.rows), true)
         + td(hrs((x.totals || {}).reg_hours) + ' / ' + hrs((x.totals || {}).ot_hours), true) + td(esc(x.by) + '<div class="hr-sub">' + esc(when(x.at)) + '</div>', false, true)
         + '<td style="text-align:center;white-space:nowrap;"><button type="button" data-view="' + x.id + '" title="View">👁️ View</button><button type="button" data-dl="' + x.id + '" title="Download">📥 Download</button></td></tr>';
     });
-    host.innerHTML = '<b style="font-size:14px;">Files made</b>'
-      + (rows.length ? table(['Pay period', 'ADP product', 'File', { t: 'People', r: 1 }, { t: 'Lines', r: 1 }, { t: 'Reg / O/T hours', r: 1 }, 'Made by', ''], rows, ' data-kt-list data-kt-no-controls')
+    host.innerHTML = '<b style="font-size:14px;">Files made and sends</b>'
+      + (rows.length ? table(['Pay period', 'ADP product', 'How', { t: 'People', r: 1 }, { t: 'Lines', r: 1 }, { t: 'Reg / O/T hours', r: 1 }, 'Made by', ''], rows, ' data-kt-list data-kt-no-controls')
         : '<div class="hr-sub" style="margin-top:6px;">No ADP files yet.</div>');
     var by = {}; list.forEach(function (x) { by[x.id] = x; });
     host.querySelectorAll('[data-dl]').forEach(function (b) { b.addEventListener('click', function () { download(by[b.getAttribute('data-dl')]); }); });
@@ -324,6 +337,288 @@
       Object.keys(r.run_fields).forEach(function (k) { o.run_headers[k] = v('run:' + k) || r.run_fields[k]; });
       msg(body, '');
       Api.put('/hr/adp/settings', o).then(function () { toast('✅', 'ADP settings saved', '', '#16A34A'); drawSettings(body); }, function (e) { msg(body, errMsg(e)); });
+    });
+  }
+
+  // ══ PHASE B (2026-12-04): Works with ADP® — the direct ADP Workforce Now® connection ══════════════════
+  // Server: App\Http\Controllers\Api\HrAdpApiController (rules in App\Support\HrAdpApi + HrAdpSend).
+  function key() { var s = ''; for (var i = 0; i < 24; i++) s += 'abcdefghijklmnopqrstuvwxyz0123456789'.charAt(Math.floor(Math.random() * 36)); return 'k' + Date.now().toString(36) + '-' + s.slice(0, 16); }
+  function statusPill(st) {
+    var m = { accepted: ['#ECFDF5', '#047857', 'Accepted'], rejected: ['#FEF2F2', '#B91C1C', 'Not accepted'], held: ['#FEF3C7', '#92400E', 'Not sent'], unknown: ['#FEF3C7', '#92400E', 'Check in ADP'],
+      pending: ['#EFF6FF', '#1D4ED8', 'Waiting'], sending: ['#EFF6FF', '#1D4ED8', 'Sending'], queued: ['#EFF6FF', '#1D4ED8', 'Queued'], running: ['#EFF6FF', '#1D4ED8', 'Sending'],
+      done: ['#ECFDF5', '#047857', 'All accepted'], partial: ['#FEF3C7', '#92400E', 'Needs attention'], failed: ['#FEF2F2', '#B91C1C', 'Not sent'] };
+    var x = m[st] || ['#F1F5F9', '#475569', st]; return pill(x[0], x[1], x[2]);
+  }
+  function linesText(ls) {
+    return (ls || []).map(function (l) { return '<span style="white-space:nowrap;">' + esc(l.code) + ' ' + (l.amount != null ? esc(money(l.amount)) : esc(hrs(l.hours)) + ' h') + '</span>'; }).join('<br>');
+  }
+  function fileText(f, cb) { var r = new FileReader(); r.onload = function () { cb(String(r.result || '')); }; r.onerror = function () { cb(''); }; r.readAsText(f); }
+
+  async function conn(force) {
+    if (S.conn && !force) return S.conn;
+    S.conn = await Api.get('/hr/adp/connection');
+    return S.conn;
+  }
+
+  // ── Send panel under the Export check ─────────────────────────────────
+  async function apiPanel(body, box) {
+    var host = box.querySelector('[data-adp-api]');
+    if (!host) return;
+    var c;
+    try { c = await conn(); } catch (e) { return; }
+    if (!host.isConnected) return;
+    if (!c.connection.connected || c.product === 'run') {
+      host.innerHTML = c.product === 'run' ? '' : '<div class="hr-sub" style="margin-top:8px;">Works with ADP®: connect KiddieTrac to ADP Workforce Now® (ADP connection) to send these hours straight into a payroll batch instead of importing a file.</div>';
+      return;
+    }
+    host.innerHTML = '<div class="hr-sub" style="padding:8px 2px;">Checking against ADP…</div>';
+    var r;
+    try { r = await Api.get('/hr/adp/send-check?' + query()); } catch (e) { host.innerHTML = '<div class="hr-note">' + esc(errMsg(e)) + '</div>'; return; }
+    if (!host.isConnected) return;
+    var a = r.api || {}, items = [];
+    (a.problems || []).forEach(function (p) { items.push('🔌 ' + esc(p.text)); });
+    var names = {}; (r.people || []).forEach(function (p) { names[p.user_id] = p.name; });
+    Object.keys(a.people || {}).forEach(function (uid) { (a.people[uid] || []).forEach(function (q) { items.push('👤 <b>' + esc(names[uid] || '') + '</b>: ' + esc(q.text)); }); });
+    var env = c.connection.environment === 'sandbox' ? ' (ADP sandbox)' : '';
+    host.innerHTML = '<div style="margin-top:14px;border-top:1px solid #E2E8F0;padding-top:10px;"><b style="font-size:14px;">Send straight to ADP' + esc(env) + '</b>'
+      + (items.length ? '<div class="adp-fix"><b>Before sending, fix these too (' + items.length + ')</b><ul style="margin:6px 0 0;padding-left:18px;">' + items.map(function (f) { return '<li>' + f + '</li>'; }).join('') + '</ul></div>'
+        : (r.ready && a.ready ? '<div class="adp-ok">✅ Every person is matched to an active ADP worker and every code is set. The hours go into batch <b data-no-i18n>' + esc(r.batch_id) + '</b>, one person at a time; you see each person\'s answer from ADP.</div>' : ''))
+      + (r.busy ? '<div class="adp-fix">⏳ A send to ADP is running now. Wait for it to finish.</div>' : '')
+      + '<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;"><button type="button" class="hr-b" data-goworkers data-kt-iconized="1">ADP workers</button>'
+      + '<button type="button" class="hr-b p" data-send' + (r.ready && a.ready && !r.busy ? '' : ' disabled') + ' data-kt-iconized="1">Send to ADP</button></div></div>';
+    host.querySelector('[data-goworkers]').addEventListener('click', function () { S.view = 'workers'; redraw(body); });
+    var sb = host.querySelector('[data-send]');
+    if (sb) sb.addEventListener('click', function () { confirmSend(body, r, sb); });
+  }
+
+  function confirmSend(body, r, btn) {
+    var t = r.totals || {}, k = key();
+    var cos = {}; (r.people || []).forEach(function (p) { if (p.skipped == null && p.company_code) cos[p.company_code] = 1; });
+    var box = el('<div><div class="adp-tot">' + tile('People', String(t.people || 0)) + tile('Regular hours', hrs(t.reg_hours)) + tile('O/T hours', hrs(t.ot_hours))
+      + tile('Leave hours', hrs(t.leave_hours)) + tile('Reimbursements', money(t.claims)) + '</div>'
+      + '<div class="hr-kv"><span>Pay period</span><b data-no-i18n>' + esc(span(r.from, r.to)) + '</b></div><div class="hr-kv"><span>Batch ID</span><b data-no-i18n>' + esc(r.batch_id) + '</b></div>'
+      + '<div class="hr-kv"><span>Company code</span><b data-no-i18n>' + esc(Object.keys(cos).join(', ')) + '</b></div>'
+      + '<div class="hr-sub" style="margin-top:8px;">The hours are added to the batch in ADP Workforce Now®. Check the batch in ADP before you run payroll. Anyone ADP does not accept is listed with ADP\'s reason, and you can fix and resend just those people.</div></div>');
+    var go = function (confirmRepeat) {
+      btn.disabled = true;
+      Api.post('/hr/adp/sends', { from: S.from, to: S.to, skips: S.skips, send_key: k, confirm_repeat: !!confirmRepeat }).then(function (x) {
+        toast('📤', 'Sending to ADP', span(x.send.from, x.send.to), '#2563EB');
+        S.skips = {}; S.openSend = x.send.id; S.view = 'sends'; redraw(body);
+      }, function (e) {
+        btn.disabled = false;
+        if (e && e.status === 409 && e.data && e.data.repeat) {
+          var b2 = el('<div><div class="adp-fix" style="margin:0;">⚠️ ' + esc(e.data.message) + '</div><div class="hr-sub" style="margin-top:8px;">Only send it again if the earlier hours never reached ADP, or you removed them from the batch in ADP.</div></div>');
+          modal({ title: 'Send this period again?', body: b2, actions: [{ label: 'Cancel' }, { label: 'Send again', primary: true, handler: function () { later(function () { go(true); }); } }] });
+          return;
+        }
+        toast('⚠️', 'Not sent', errMsg(e), '#B45309');
+      });
+    };
+    modal({ title: 'Send these hours to ADP?', body: box, actions: [{ label: 'Cancel' }, { label: 'Send to ADP', primary: true, handler: function () { later(function () { go(false); }); } }] });
+  }
+
+  // ── Sent to ADP (history + one send's results) ────────────────────────
+  async function drawSends(body) {
+    body.innerHTML = '<div class="hr-sub" style="padding:10px 2px;">Loading…</div>';
+    var r;
+    try { r = await Api.get('/hr/adp/sends'); } catch (e) { body.innerHTML = '<div class="hr-note">' + esc(errMsg(e)) + '</div>'; return; }
+    if (!body.isConnected) return;
+    var list = r.rows || [];
+    var rows = list.map(function (x) {
+      var p = x.progress ? ' <span class="hr-sub">' + esc(x.progress.done + ' / ' + x.progress.of) + '</span>' : '';
+      return '<tr>' + td('<b>' + esc(span(x.from, x.to)) + '</b>' + (x.kind === 'resend' ? '<div class="hr-sub">Resend of rejected rows</div>' : '') + (x.auto ? '<div class="hr-sub">Sent automatically</div>' : ''), false, true)
+        + td('<span data-no-i18n>' + esc(x.batch_id || '') + '</span>', false, true) + td(statusPill(x.status) + p, false, true)
+        + td(String(x.accepted) + ' / ' + String(x.total), true) + td(String(x.rejected + x.held), true) + td(String(x.unknown), true)
+        + td(esc(x.by) + '<div class="hr-sub">' + esc(when(x.at)) + '</div>', false, true)
+        + '<td style="text-align:center;white-space:nowrap;"><button type="button" data-open="' + x.id + '" title="View">👁️ View</button></td></tr>';
+    });
+    body.innerHTML = (r.is_admin ? '' : '<div class="hr-sub" style="margin-bottom:8px;">The results for the people at your centres. Sending is done by an agency admin.</div>')
+      + (rows.length ? table(['Pay period', 'Batch', 'Status', { t: 'Accepted', r: 1 }, { t: 'Not sent', r: 1 }, { t: 'To check', r: 1 }, 'Sent by', ''], rows, ' data-kt-list data-kt-no-controls')
+        : '<div class="hr-sub">Nothing has been sent to ADP through the connection yet.</div>')
+      + '<div data-adp-send style="margin-top:14px;"></div>';
+    body.querySelectorAll('[data-open]').forEach(function (b) { b.addEventListener('click', function () { S.openSend = +b.getAttribute('data-open'); showSend(body); }); });
+    if (S.openSend) showSend(body);
+  }
+
+  async function showSend(body) {
+    var host = body.querySelector('[data-adp-send]');
+    if (!host || !S.openSend) return;
+    var id = S.openSend, r;
+    try { r = await Api.get('/hr/adp/sends/' + id); } catch (e) { host.innerHTML = '<div class="hr-note">' + esc(errMsg(e)) + '</div>'; return; }
+    if (!host.isConnected || S.openSend !== id) return;
+    var s = r.send, live = s.status === 'queued' || s.status === 'running';
+    var rows = (r.rows || []).map(function (x) {
+      var acts = r.is_admin && x.status === 'unknown' ? '<button type="button" data-yes="' + x.id + '" title="It is in ADP">✅ It is in ADP</button><button type="button" data-no="' + x.id + '" title="It is not in ADP">↩️ It is not in ADP</button>' : '';
+      return '<tr>' + td('<b>' + esc(x.name) + '</b>', false, true) + td('<span data-no-i18n>' + esc(x.file_number || '—') + '</span>', false, true) + td(x.company_code || '—')
+        + td(linesText(x.lines), false, true) + td(statusPill(x.status), false, true) + td(esc(x.message || '') + (x.request_id ? '<div class="hr-sub adp-mono" title="KiddieTrac request ID">' + esc(x.request_id) + '</div>' : ''), false, true)
+        + '<td style="text-align:center;white-space:nowrap;">' + acts + '</td></tr>';
+    });
+    var fixable = r.is_admin && !live && (s.rejected + s.held) > 0;
+    host.innerHTML = '<div class="kt-card" style="padding:12px 14px;" data-kt-nogrid><div class="hr-bar" style="margin:0 0 6px;"><b style="font-size:14px;">' + esc(span(s.from, s.to)) + ' · batch <span data-no-i18n>' + esc(s.batch_id || '') + '</span></b><span style="flex:1"></span>' + statusPill(s.status) + '</div>'
+      + (live && s.progress ? '<div class="hr-sub">Sending… ' + esc(s.progress.done + ' of ' + s.progress.of) + ' done. You can leave this screen; the sender gets a notice when it finishes.</div>' : '')
+      + (s.message ? '<div class="adp-fix">' + esc(s.message) + '</div>' : '')
+      + (s.unknown ? '<div class="adp-fix">⚠️ ' + esc(s.unknown) + ' person(s) may or may not have reached ADP. Open the batch in ADP Workforce Now® and check; then mark each one here. KiddieTrac never sends them again by itself.</div>' : '')
+      + table(['Person', 'File #', 'Co code', 'Sent', 'Result', 'ADP says', ''], rows, ' data-kt-list data-kt-no-controls')
+      + (fixable ? '<div style="display:flex;justify-content:flex-end;margin-top:10px;"><button type="button" class="hr-b p" data-resend data-kt-iconized="1">Fix and resend rejected rows only</button></div>' : '') + '</div>';
+    host.querySelectorAll('[data-yes],[data-no]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var yes = b.hasAttribute('data-yes'), rid = b.getAttribute(yes ? 'data-yes' : 'data-no');
+        Api.post('/hr/adp/send-rows/' + rid + '/resolve', { arrived: yes }).then(function () { toast('✅', 'Marked', '', '#16A34A'); showSend(body); }, function (e) { toast('⚠️', 'Not marked', errMsg(e), '#B45309'); });
+      });
+    });
+    var rb = host.querySelector('[data-resend]');
+    if (rb) rb.addEventListener('click', function () {
+      var k = key();
+      var b2 = el('<div><div class="hr-sub">Only the people ADP did not accept (or KiddieTrac held back) are sent again, into the same batch, with today\'s numbers and matches. Fix their File #, codes or matches first. Nobody ADP accepted is sent twice.</div></div>');
+      modal({ title: 'Resend the rejected rows?', body: b2, actions: [{ label: 'Cancel' }, { label: 'Resend', primary: true, handler: function () {
+        Api.post('/hr/adp/sends/' + s.id + '/resend', { send_key: k }).then(function (x) { later(closeModal); S.openSend = x.send.id; drawSends(body); }, function (e) { toast('⚠️', 'Not resent', errMsg(e), '#B45309'); });
+        return false;
+      } }] });
+    });
+    if (live) setTimeout(function () { if (host.isConnected && S.openSend === id) { if (s.status !== 'queued' && s.status !== 'running') drawSends(body); else showSend(body); } }, 3000);
+    else if (S.wasLive === id) { S.wasLive = null; drawSends(body); return; }
+    if (live) S.wasLive = id;
+  }
+
+  // ── ADP workers (matching) ────────────────────────────────────────────
+  async function drawWorkers(body) {
+    body.innerHTML = '<div class="hr-sub" style="padding:10px 2px;">Loading…</div>';
+    var r;
+    try { r = await Api.get('/hr/adp/workers'); } catch (e) { body.innerHTML = '<div class="hr-note">' + esc(errMsg(e)) + '</div>'; return; }
+    if (!body.isConnected) return;
+    var pull = r.pull || {}, busy = pull.status === 'queued' || pull.status === 'running';
+    var age = r.age_secs == null ? 'never read' : (r.age_secs < 3600 ? Math.max(1, Math.round(r.age_secs / 60)) + ' min ago' : Math.round(r.age_secs / 3600) + ' h ago');
+    var head = '<div class="hr-bar" style="margin:0 0 8px;flex-wrap:wrap;gap:8px;"><div class="hr-sub">ADP worker list: <b data-no-i18n>' + esc(r.workers || 0) + '</b> worker(s), read ' + esc(age)
+      + '. KiddieTrac only reads from ADP; it never changes anyone in ADP.</div><span style="flex:1"></span>'
+      + '<button type="button" class="hr-b" data-pull' + (r.connected && !busy ? '' : ' disabled') + ' data-kt-iconized="1">' + (busy ? 'Reading from ADP…' : 'Refresh from ADP') + '</button></div>'
+      + (pull.status === 'failed' ? '<div class="adp-fix">' + esc(pull.message || '') + '</div>' : '')
+      + (!r.connected ? '<div class="hr-note">Connect to ADP first (ADP connection).</div>' : '');
+    var adpOnly = r.adp_only || [];
+    var rows = (r.rows || []).map(function (p) {
+      var w = p.worker, st;
+      if (w) st = (p.problems || []).length ? pill('#FEF3C7', '#92400E', 'Check') : pill('#ECFDF5', '#047857', p.how === 'confirmed' ? 'Confirmed' : 'Matched by File #');
+      else st = p.suggestion ? pill('#EFF6FF', '#1D4ED8', 'Suggested') : pill('#F1F5F9', '#475569', 'Not in ADP');
+      var acts = (p.suggestion ? '<button type="button" data-ok="' + p.user_id + '" title="Confirm the match">✅ Confirm match</button>' : '')
+        + (adpOnly.length ? '<button type="button" data-pick="' + p.user_id + '" title="Choose the ADP worker">🔗 Choose the ADP worker</button>' : '')
+        + (p.how === 'confirmed' ? '<button type="button" data-unlink="' + p.user_id + '" title="Unlink">⛓️ Unlink</button>' : '');
+      var adp = w ? esc(w.name) + '<div class="hr-sub"><span data-no-i18n>' + esc((w.file_number || '—') + ' · ' + (w.company_code || '—')) + '</span> · ' + esc(w.status || '') + '</div>'
+        : (p.suggestion ? '<span class="hr-sub">' + esc(p.suggestion.name) + ' (<span data-no-i18n>' + esc(p.suggestion.file_number || '—') + '</span>): same name and e-mail</span>' : '—');
+      return '<tr>' + td('<b>' + esc(p.name) + '</b><div class="hr-sub" data-no-i18n>' + esc((p.file_number || '—') + ' · ' + (p.company_code || '—')) + '</div>', false, true)
+        + td(adp, false, true) + td(st + ((p.problems || []).length ? '<div class="hr-sub">' + p.problems.map(function (q) { return esc(q.text); }).join('<br>') + '</div>' : ''), false, true)
+        + '<td style="text-align:center;white-space:nowrap;">' + acts + '</td></tr>';
+    });
+    var simple = function (title, list, fn) { return list.length ? '<div style="margin-top:12px;"><b style="font-size:14px;">' + esc(title) + ' (' + list.length + ')</b><ul style="margin:6px 0 0;padding-left:18px;font-size:13px;">' + list.map(fn).join('') + '</ul></div>' : ''; };
+    body.innerHTML = head + (rows.length ? table(['KiddieTrac person (File # · company)', 'ADP worker', 'Match', ''], rows, ' data-kt-list') : '')
+      + simple('In ADP, not in KiddieTrac', adpOnly, function (w) { return '<li>' + esc(w.name) + ' <span class="hr-sub" data-no-i18n>' + esc((w.file_number || '—') + ' · ' + (w.company_code || '—')) + '</span></li>'; })
+      + simple('In KiddieTrac, not found in ADP', r.kt_only || [], function (p) { return '<li>' + esc(p.name) + (p.suggestion ? ' <span class="hr-sub">(suggested match above)</span>' : '') + '</li>'; })
+      + simple('Terminated in ADP but still on staff here', r.terminated || [], function (p) { return '<li>' + esc(p.name) + '</li>'; })
+      + '<div class="hr-sub" style="margin-top:10px;">A match by File # is used as is. A suggested match (same first and last name and the same e-mail address) is never used until you confirm it.</div>';
+    var pb = body.querySelector('[data-pull]');
+    if (pb) pb.addEventListener('click', function () { pb.disabled = true; Api.post('/hr/adp/workers/refresh', {}).then(function () { later(function () { drawWorkers(body); }); }, function (e) { pb.disabled = false; toast('⚠️', 'Not refreshed', errMsg(e), '#B45309'); }); });
+    if (busy) setTimeout(function () { if (body.isConnected && S.view === 'workers') drawWorkers(body); }, 3000);
+    var by = {}; (r.rows || []).forEach(function (p) { by[p.user_id] = p; });
+    var link = function (uid, w) { Api.put('/hr/adp/workers/' + uid + '/link', { associate_oid: w.associate_oid, file_number: w.file_number }).then(function () { toast('✅', 'Matched', w.name, '#16A34A'); drawWorkers(body); }, function (e) { toast('⚠️', 'Not matched', errMsg(e), '#B45309'); }); };
+    body.querySelectorAll('[data-ok]').forEach(function (b) { b.addEventListener('click', function () { var p = by[b.getAttribute('data-ok')]; link(p.user_id, p.suggestion); }); });
+    body.querySelectorAll('[data-unlink]').forEach(function (b) { b.addEventListener('click', function () { Api.delete('/hr/adp/workers/' + b.getAttribute('data-unlink') + '/link').then(function () { drawWorkers(body); }, function (e) { toast('⚠️', 'Not unlinked', errMsg(e), '#B45309'); }); }); });
+    body.querySelectorAll('[data-pick]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var p = by[b.getAttribute('data-pick')];
+        var box = el('<div><div class="hr-sub" style="margin-bottom:8px;">' + esc(p.name) + ': which ADP worker is this? Only ADP workers not yet matched are listed.</div>'
+          + '<select class="hr-i" data-f="w" style="width:100%;">' + adpOnly.map(function (w, i) { return '<option value="' + i + '">' + esc(w.name + ' · ' + (w.file_number || '—') + ' · ' + (w.company_code || '—')) + '</option>'; }).join('') + '</select></div>');
+        modal({ title: 'Choose the ADP worker', body: box, actions: [{ label: 'Cancel' }, { label: 'Match', primary: true, handler: function () { link(p.user_id, adpOnly[+box.querySelector('[data-f="w"]').value]); } }] });
+      });
+    });
+  }
+
+  // ── ADP connection ────────────────────────────────────────────────────
+  async function drawConnection(body) {
+    body.innerHTML = '<div class="hr-sub" style="padding:10px 2px;">Loading…</div>';
+    var r;
+    try { r = await conn(true); } catch (e) { body.innerHTML = '<div class="hr-note">' + esc(errMsg(e)) + '</div>'; return; }
+    if (!body.isConnected) return;
+    var c = r.connection;
+    var opt = function (map, v) { return Object.keys(map).map(function (k) { return '<option value="' + esc(k) + '"' + (k === v ? ' selected' : '') + '>' + esc(map[k]) + '</option>'; }).join(''); };
+    var state = c.connected ? pill('#ECFDF5', '#047857', 'Connected') : c.status === 'failed' ? pill('#FEF2F2', '#B91C1C', 'Test failed') : c.status === 'setup' ? pill('#FEF3C7', '#92400E', 'Not tested yet') : pill('#F1F5F9', '#475569', 'Not connected');
+    var certLine = c.has_certificate ? 'Certificate ends ' + day(c.cert_not_after) + (c.cert_days_left != null ? ' (' + c.cert_days_left + ' days)' : '') : 'No certificate yet';
+    body.innerHTML = '<div class="hr-sub" style="margin-bottom:10px;">Works with ADP®: send approved, locked hours straight into ADP Workforce Now® (US or Canada). You need ADP API Central for your ADP account: it gives you a client ID, a client secret and a certificate. RUN Powered by ADP® uses the file instead.'
+      + (r.product === 'run' ? ' <b>Your ADP product is set to RUN, so only the file is available.</b>' : '') + '</div>'
+      + '<div class="kt-card" style="padding:12px 14px;margin-bottom:12px;" data-kt-nogrid><div class="hr-bar" style="margin:0;"><b style="font-size:14px;">Status</b><span style="flex:1"></span>' + state + '</div>'
+      + '<div class="hr-sub" style="margin-top:6px;">' + esc(certLine) + (c.last_test_at ? ' · Last test ' + esc(when(c.last_test_at)) + ': ' + esc(c.last_test_message || '') : '') + '</div>'
+      + (c.cert_days_left != null && c.cert_days_left <= 30 ? '<div class="adp-fix">⏰ The certificate ends in ' + esc(c.cert_days_left) + ' day(s). Make a new request file, give it to ADP and upload the new certificate.</div>' : '') + '</div>'
+      // step 1
+      + '<b style="font-size:14px;">1. ADP API Central project</b><div class="adp-grid" style="margin-top:6px;">'
+      + '<div><label class="hr-l">Environment</label><select class="hr-i" data-f="environment" style="width:100%;">' + opt(c.environments, c.environment) + '</select></div>'
+      + '<div><label class="hr-l">Country</label><select class="hr-i" data-f="region" style="width:100%;">' + opt(c.regions, c.region) + '</select></div>'
+      + '<div><label class="hr-l">Client ID</label><input class="hr-i" data-f="client_id" autocomplete="off" placeholder="' + esc(c.client_id_masked ? 'Saved (' + c.client_id_masked + ')' : 'From ADP API Central') + '" style="width:100%;"></div>'
+      + '<div><label class="hr-l">Client secret</label><input class="hr-i" type="password" data-f="client_secret" autocomplete="new-password" placeholder="' + esc(c.has_secret ? 'Saved (hidden)' : 'From ADP API Central') + '" style="width:100%;"></div>'
+      + '<div><label class="hr-l">ADP code for regular hours</label><input class="hr-i" data-f="reg_code" maxlength="10" value="' + esc(c.reg_code || 'R') + '" style="width:100%;text-transform:uppercase;"></div>'
+      + '<div><label class="hr-l">ADP code for overtime hours</label><input class="hr-i" data-f="ot_code" maxlength="10" value="' + esc(c.ot_code || 'O') + '" style="width:100%;text-transform:uppercase;"></div></div>'
+      + '<div class="hr-sub" style="margin-top:4px;">Leave and reimbursement codes come from ADP settings. Saved secrets are never shown again; leave a box empty to keep what is saved.</div>'
+      + '<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:8px;"><input type="checkbox" class="kt-nosw" data-f="auto_send"' + (c.auto_send ? ' checked' : '') + '> <span>Send automatically when a whole pay period is approved and locked. Everything is checked first; if anything needs fixing, nothing is sent and the agency admins are told instead.</span></label>'
+      + '<div style="display:flex;justify-content:flex-end;margin-top:8px;"><button type="button" class="hr-b p" data-save data-kt-iconized="1">Save</button></div>'
+      // step 2
+      + '<div style="margin-top:14px;"><b style="font-size:14px;">2. Certificate</b>'
+      + '<div class="hr-sub" style="margin-top:4px;">Recommended: KiddieTrac makes the private key and keeps it on the server; you give ADP only the request file (CSR). In ADP API Central, upload the request file to your project, then download the certificate ADP issues and upload it here.</div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;"><button type="button" class="hr-b" data-csr data-kt-iconized="1">' + (c.has_csr ? 'Make a new request file' : 'Make a request file (CSR)') + '</button>'
+      + (c.has_csr ? '<button type="button" class="hr-b" data-csrdl data-kt-iconized="1">Download the request file</button>' : '') + '</div>'
+      + '<div style="margin-top:8px;"><label class="hr-l">Certificate from ADP (.pem, .crt or .cer)</label><input type="file" class="hr-i" data-f="cert" accept=".pem,.crt,.cer,.txt"></div>'
+      + '<details style="margin-top:6px;"><summary class="hr-sub" style="cursor:pointer;">I already have a certificate and its private key</summary><div class="hr-sub" style="margin:6px 0;">Only if ADP gave you a key made elsewhere. The key is stored encrypted and never shown again.</div>'
+      + '<label class="hr-l">Private key (.key or .pem, no password)</label><input type="file" class="hr-i" data-f="key" accept=".key,.pem,.txt"></details>'
+      + '<div style="display:flex;justify-content:flex-end;margin-top:8px;"><button type="button" class="hr-b" data-upload data-kt-iconized="1">Upload certificate</button></div>'
+      + (c.has_certificate ? '<div class="hr-sub">Certificate: <span data-no-i18n>' + esc(c.cert_subject || '') + '</span> · ' + (c.cert_source === 'csr' ? 'made from KiddieTrac\'s request file' : 'uploaded with its key') + '</div>' : '') + '</div>'
+      // step 3
+      + '<div style="margin-top:14px;"><b style="font-size:14px;">3. Test the connection</b><div class="hr-sub" style="margin-top:4px;">KiddieTrac signs in to ADP with the certificate and reads one worker. Nothing is sent until a test passes, and a change to the ID, secret or certificate needs a new test.</div>'
+      + '<div style="display:flex;justify-content:flex-end;margin-top:8px;gap:8px;"><button type="button" class="hr-b p" data-test' + (c.complete ? '' : ' disabled') + ' data-kt-iconized="1">Test connection</button></div><div data-testout></div></div>'
+      + '<div class="hr-sub" data-msg style="color:#B91C1C;margin-top:8px;"></div>'
+      + ((c.client_id_masked || c.has_key || c.has_certificate) ? '<div style="margin-top:16px;border-top:1px solid #E2E8F0;padding-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><span class="hr-sub">Disconnecting wipes the client ID, secret, key, request file, certificate and worker list. Sends already made stay in the history.</span><button type="button" class="hr-b" data-disc data-kt-iconized="1">Disconnect from ADP</button></div>' : '');
+    var v = function (f) { var e = body.querySelector('[data-f="' + f + '"]'); return e ? (e.type === 'checkbox' ? e.checked : String(e.value || '').trim()) : ''; };
+    var after = function (x, t) { S.conn = null; toast('✅', t, '', '#16A34A'); drawConnection(body); };
+    body.querySelector('[data-save]').addEventListener('click', function () {
+      msg(body, '');
+      var o = { environment: v('environment'), region: v('region'), reg_code: v('reg_code').toUpperCase(), ot_code: v('ot_code').toUpperCase(), auto_send: v('auto_send') };
+      if (v('client_id')) o.client_id = v('client_id');
+      var sec = body.querySelector('[data-f="client_secret"]').value; if (sec) o.client_secret = sec;
+      Api.put('/hr/adp/connection', o).then(function (x) { after(x, 'Saved'); }, function (e) { msg(body, errMsg(e)); });
+    });
+    var mk = function (confirm) {
+      Api.post('/hr/adp/connection/csr', { confirm_replace: !!confirm }).then(function (x) { after(x, 'Request file made'); }, function (e) {
+        if (e && e.status === 409 && e.data && e.data.confirm) {
+          modal({ title: 'Make a new request file?', body: el('<div class="adp-fix" style="margin:0;">⚠️ ' + esc(e.data.message) + '</div>'), actions: [{ label: 'Cancel' }, { label: 'Make a new one', primary: true, handler: function () { later(function () { mk(true); }); } }] });
+          return;
+        }
+        msg(body, errMsg(e));
+      });
+    };
+    body.querySelector('[data-csr]').addEventListener('click', function () { mk(false); });
+    var dl = body.querySelector('[data-csrdl]');
+    if (dl) dl.addEventListener('click', async function () {
+      try {
+        var blob = await KT.fetchFileBlob((KT.API_BASE || '/api/v1') + '/hr/adp/connection/csr');
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'kiddietrac-adp.csr'; document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      } catch (e) { toast('⚠️', 'Could not download', errMsg(e), '#B45309'); }
+    });
+    body.querySelector('[data-upload]').addEventListener('click', function () {
+      msg(body, '');
+      var cf = body.querySelector('[data-f="cert"]').files[0], kf = body.querySelector('[data-f="key"]').files[0];
+      if (!cf) { msg(body, 'Choose the certificate file ADP gave you.'); return; }
+      fileText(cf, function (ct) {
+        var send = function (kt) { Api.post('/hr/adp/connection/certificate', kt ? { certificate: ct, private_key: kt } : { certificate: ct }).then(function (x) { after(x, 'Certificate saved'); }, function (e) { msg(body, errMsg(e)); }); };
+        if (kf) fileText(kf, send); else send(null);
+      });
+    });
+    var tb = body.querySelector('[data-test]');
+    if (tb) tb.addEventListener('click', function () {
+      tb.disabled = true; var out = body.querySelector('[data-testout]'); out.innerHTML = '<div class="hr-sub">Testing…</div>';
+      Api.post('/hr/adp/connection/test', {}).then(function (x) {
+        S.conn = null; out.innerHTML = x.ok ? '<div class="adp-ok">✅ ' + esc(x.message) + '</div>' : '<div class="adp-fix">⚠️ ' + esc(x.message) + '</div>';
+        setTimeout(function () { if (body.isConnected) drawConnection(body); }, 1800);
+      }, function (e) { tb.disabled = false; out.innerHTML = '<div class="hr-note">' + esc(errMsg(e)) + '</div>'; });
+    });
+    var db = body.querySelector('[data-disc]');
+    if (db) db.addEventListener('click', function () {
+      modal({ title: 'Disconnect from ADP?', body: el('<div class="adp-fix" style="margin:0;">The client ID, client secret, private key, request file, certificate and ADP worker list are wiped. To connect again you need a new request file and certificate from ADP.</div>'),
+        actions: [{ label: 'Cancel' }, { label: 'Disconnect', primary: true, handler: function () { Api.delete('/hr/adp/connection').then(function (x) { after(x, 'Disconnected'); }, function (e) { toast('⚠️', 'Not disconnected', errMsg(e), '#B45309'); }); } }] });
     });
   }
 

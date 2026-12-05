@@ -1430,6 +1430,17 @@ post hr/timesheets/locks/{id}/unlock | Unlocked an approved timesheet
 put hr/adp/settings | Changed the ADP export settings
 put hr/adp/people/{id} | Changed a person's ADP employee number
 post hr/adp/exports | Made an ADP paydata file for a pay period
+put hr/adp/connection | Changed the ADP connection settings
+delete hr/adp/connection | Disconnected from ADP and wiped the ADP credentials
+post hr/adp/connection/csr | Made a new ADP certificate request file and private key
+post hr/adp/connection/certificate | Uploaded the ADP connection certificate
+post hr/adp/connection/test | Tested the ADP connection
+post hr/adp/workers/refresh | Read the worker list from ADP again
+put hr/adp/workers/{id}/link | Confirmed which ADP worker a person is
+delete hr/adp/workers/{id}/link | Unlinked a person from their ADP worker
+post hr/adp/sends | Sent a locked pay period's hours to ADP
+post hr/adp/sends/{id}/resend | Resent the rows ADP did not accept
+post hr/adp/send-rows/{id}/resolve | Marked whether a person's hours reached ADP
 post hr/open-shifts | Posted open shifts for staff to ask for
 post hr/open-shifts/{id}/cancel | Took an open shift off the board
 post hr/open-shifts/{id}/confirm | Confirmed who takes an open shift (it went on the rota)

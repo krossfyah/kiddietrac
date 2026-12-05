@@ -4,6 +4,23 @@
         {
             "type": "new",
             "date": "2026-12-05",
+            "icon": "🔌",
+            "title": "Send hours straight to ADP",
+            "body": "Works with ADP®: connect KiddieTrac to ADP Workforce Now® (US or Canada) and send a locked pay period's hours straight into a payroll batch, with each person's result from ADP. It stays off until you add your ADP API Central details and pass a connection test (HR → Payroll → ADP export → ADP connection). RUN Powered by ADP® keeps using the file.",
+            "roles": [
+                "agency_admin",
+                "platform_admin"
+            ],
+            "title_fr": "Envoyer les heures directement à ADP",
+            "body_fr": "Fonctionne avec ADP® : connectez KiddieTrac à ADP Workforce Now® (États-Unis ou Canada) et envoyez les heures d’une période de paie verrouillée directement dans un lot de paie, avec le résultat d’ADP pour chaque personne. C’est désactivé tant que vous n’avez pas saisi vos informations ADP API Central et réussi un test de connexion (RH → Paie → Exportation ADP → Connexion ADP). RUN Powered by ADP® continue d’utiliser le fichier.",
+            "title_es": "Envíe las horas directamente a ADP",
+            "body_es": "Funciona con ADP®: conecte KiddieTrac a ADP Workforce Now® (EE. UU. o Canadá) y envíe las horas de un período de pago bloqueado directamente a un lote de nómina, con el resultado de ADP para cada persona. Queda desactivado hasta que ingrese sus datos de ADP API Central y pase una prueba de conexión (RR. HH. → Nómina → Exportación a ADP → Conexión con ADP). RUN Powered by ADP® sigue usando el archivo.",
+            "title_hi": "घंटे सीधे ADP को भेजें",
+            "body_hi": "ADP® के साथ काम करता है: KiddieTrac को ADP Workforce Now® (अमेरिका या कनाडा) से कनेक्ट करें और लॉक की गई वेतन अवधि के घंटे सीधे पेरोल बैच में भेजें, हर व्यक्ति के लिए ADP के परिणाम के साथ। जब तक आप अपनी ADP API Central जानकारी नहीं डालते और कनेक्शन परीक्षण पास नहीं होता, यह बंद रहता है (HR → पेरोल → ADP निर्यात → ADP कनेक्शन)। RUN Powered by ADP® फ़ाइल का ही उपयोग करता है।"
+        },
+        {
+            "type": "new",
+            "date": "2026-12-05",
             "icon": "🧾",
             "title": "Alberta funding: estimated grant and approved absences",
             "body": "Alberta agencies: add each location’s Schedule A fees and the claim sheet shows every child’s estimated grant (the licensing portal’s figure is final). Mark a child away all month with the grant team’s approval as an approved absence, and fee checks now say what to look at.",

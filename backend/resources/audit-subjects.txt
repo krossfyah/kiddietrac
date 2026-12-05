@@ -351,6 +351,10 @@ hr/time-off/{id}/note#id | time_off_requests
 hr/timesheets/locks/{id}/unlock#id | hr_timesheet_locks
 hr/adp/people/{id}#id | users
 hr/adp/exports/{id}/download#id | hr_adp_exports.file_name
+hr/adp/workers/{id}/link#id | users
+hr/adp/sends/{id}#id | hr_adp_sends.batch_id
+hr/adp/sends/{id}/resend#id | hr_adp_sends.batch_id
+hr/adp/send-rows/{id}/resolve#id | hr_adp_send_rows.name
 immunization/schedule/{id}#id | immunization_schedule
 inspection-forms/{id}#id | hcc_inspection_forms
 inspection-forms/{id}/pdf#id | hcc_inspection_forms

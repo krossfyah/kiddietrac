@@ -52,7 +52,7 @@
       // sync: true = Pay runs from another payroll system (iLearn), read-only, only while KiddieTrac Payroll is off.
       tabs: [{ k: 'payroll', label: 'Payroll', screen: 'payroll' }, { k: 'synced', label: 'Pay runs', sync: true }, { k: 'payruns', label: 'Pay runs', pay: true }, { k: 'remit', label: 'Remittances', pay: true },
         { k: 'ytd', label: 'Opening balances', pay: true, admin: true }, { k: 'yearend', label: 'Year end', pay: true }, { k: 'claims', label: 'Claims & mileage' },
-        { k: 'adp', label: 'ADP export', admin: true }] },   // ADP export, phase A (screen-hr-adp.js, 2026-12-04)
+        { k: 'adp', label: 'ADP export' }] },   // ADP export (screen-hr-adp.js): phase A 2026-12-04; phase B 2026-12-04 directors see it too (only "Sent to ADP", their centres' people)
     { id: 'hiring', hash: 'hr-hiring', icon: '🧲', label: 'Hiring & onboarding', sub: 'Job posts, applicants and onboarding checklists.',
       tabs: [{ k: 'hiring', label: 'Hiring' }, { k: 'onboarding', label: 'Onboarding' }] },
     { id: 'performance', hash: 'hr-performance', icon: '🎯', label: 'Performance & learning', sub: 'Reviews, goals, one-to-ones and courses.',

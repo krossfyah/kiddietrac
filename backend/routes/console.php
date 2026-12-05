@@ -353,6 +353,9 @@ Schedule::command('hr:overtime-warn')->hourlyAt(25)->withoutOverlapping(30)->onO
 Schedule::command('hr:file-tasks')->hourlyAt(35)->withoutOverlapping(30)->onOneServer();
 // HR company document library (2026-11-29): review reminders to each document's owner (14 days before, on the day, weekly while overdue). Test agencies send nothing.
 Schedule::command('hr:library-reviews')->dailyAt('07:50')->timezone('America/Toronto')->withoutOverlapping(20)->onOneServer();
+// ADP phase B (2026-12-04): certificate ending in 30 / 7 days -> agency admins (bell + e-mail; test agencies nothing). Automatic send of locked periods (opt-in, pre-flight first).
+Schedule::command('hr:adp-certs')->dailyAt('07:35')->timezone('America/Toronto')->withoutOverlapping(20)->onOneServer();
+Schedule::command('hr:adp-auto')->hourlyAt(40)->withoutOverlapping(50)->onOneServer();
 // KiddieTrac HR Phase 4, batch 7 (2026-11-27): risk assessment + safety data sheet reviews, H&S duty certificates (bell + phone, once per step; test agencies send nothing).
 Schedule::command('hr:safety-remind')->dailyAt('07:45')->timezone('America/Toronto')->withoutOverlapping(20)->onOneServer();
 Schedule::command('payroll:tables-check')->dailyAt('08:10')->timezone('America/Toronto')->withoutOverlapping(10)->onOneServer();   // Payroll P1: next year's CRA / RQ tables loaded? (December only)

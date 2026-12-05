@@ -2978,6 +2978,24 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
         Route::get   ('/hr/adp/exports',                    [\App\Http\Controllers\Api\HrAdpController::class, 'index']);
         Route::post  ('/hr/adp/exports',                    [\App\Http\Controllers\Api\HrAdpController::class, 'create'])->middleware('throttle:10,1,hradpexport');
         Route::get   ('/hr/adp/exports/{id}/download',      [\App\Http\Controllers\Api\HrAdpController::class, 'download'])->whereNumber('id');
+        // ADP, phase B (2026-12-04, App\Support\HrAdpApi + HrAdpSend): the direct ADP Workforce Now connection, worker matching, sending a locked period.
+        Route::get   ('/hr/adp/connection',                 [\App\Http\Controllers\Api\HrAdpApiController::class, 'connection']);
+        Route::put   ('/hr/adp/connection',                 [\App\Http\Controllers\Api\HrAdpApiController::class, 'save']);
+        Route::delete('/hr/adp/connection',                 [\App\Http\Controllers\Api\HrAdpApiController::class, 'disconnect']);
+        Route::post  ('/hr/adp/connection/csr',             [\App\Http\Controllers\Api\HrAdpApiController::class, 'makeCsr'])->middleware('throttle:10,1,hradpcsr');
+        Route::get   ('/hr/adp/connection/csr',             [\App\Http\Controllers\Api\HrAdpApiController::class, 'csr']);
+        Route::post  ('/hr/adp/connection/certificate',     [\App\Http\Controllers\Api\HrAdpApiController::class, 'certificate'])->middleware('throttle:10,1,hradpcert');
+        Route::post  ('/hr/adp/connection/test',            [\App\Http\Controllers\Api\HrAdpApiController::class, 'test'])->middleware('throttle:6,1,hradptest');
+        Route::get   ('/hr/adp/workers',                    [\App\Http\Controllers\Api\HrAdpApiController::class, 'workers']);
+        Route::post  ('/hr/adp/workers/refresh',            [\App\Http\Controllers\Api\HrAdpApiController::class, 'refresh'])->middleware('throttle:6,1,hradppull');
+        Route::put   ('/hr/adp/workers/{id}/link',          [\App\Http\Controllers\Api\HrAdpApiController::class, 'link'])->whereNumber('id');
+        Route::delete('/hr/adp/workers/{id}/link',          [\App\Http\Controllers\Api\HrAdpApiController::class, 'unlink'])->whereNumber('id');
+        Route::get   ('/hr/adp/send-check',                 [\App\Http\Controllers\Api\HrAdpApiController::class, 'check'])->middleware('throttle:30,1,hradpcheck');
+        Route::get   ('/hr/adp/sends',                      [\App\Http\Controllers\Api\HrAdpApiController::class, 'sends']);
+        Route::post  ('/hr/adp/sends',                      [\App\Http\Controllers\Api\HrAdpApiController::class, 'send'])->middleware('throttle:6,1,hradpsend');
+        Route::get   ('/hr/adp/sends/{id}',                 [\App\Http\Controllers\Api\HrAdpApiController::class, 'show'])->whereNumber('id');
+        Route::post  ('/hr/adp/sends/{id}/resend',          [\App\Http\Controllers\Api\HrAdpApiController::class, 'resend'])->whereNumber('id')->middleware('throttle:6,1,hradpsend');
+        Route::post  ('/hr/adp/send-rows/{id}/resolve',     [\App\Http\Controllers\Api\HrAdpApiController::class, 'resolve'])->whereNumber('id');
         Route::get   ('/exports/hr-absence',                [\App\Http\Controllers\Api\HrController::class, 'exportAbsence']);
         // KiddieTrac HR Phase 3, item 9 (2026-11-26): claims, the director / admin side (own centres / the agency; nobody decides their own).
         Route::get   ('/hr/claims',                         [\App\Http\Controllers\Api\HrClaimController::class, 'index']);

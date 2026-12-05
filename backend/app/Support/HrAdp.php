@@ -444,6 +444,8 @@ class HrAdp
             'file_name' => $e->file_name, 'sha256' => $e->sha256, 'size' => (int) $e->size, 'rows' => (int) $e->row_count, 'people' => (int) $e->people,
             'totals' => json_decode((string) $e->totals, true) ?: [], 'skipped' => json_decode((string) $e->skipped, true) ?: [],
             'repeat_of_id' => $e->repeat_of_id ? (int) $e->repeat_of_id : null,
-            'by' => $names[(int) $e->created_by_id] ?? '', 'at' => (string) $e->created_at];
+            // Phase B: 'file' = a file made for import; 'api' = sent through the ADP connection (the file is the JSON that was sent).
+            'channel' => $e->channel ?? 'file', 'send_id' => isset($e->api_send_id) && $e->api_send_id ? (int) $e->api_send_id : null,
+            'by' => $names[(int) $e->created_by_id] ?? ($e->created_by_id ? '' : 'Automatic'), 'at' => (string) $e->created_at];
     }
 }

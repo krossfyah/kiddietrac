@@ -69,6 +69,8 @@ final class AddonCoverageCommand extends Command
         'hr:shift-notices' => ['hr', 'app/Console/Commands/HrShiftNoticesCommand.php'],
         'hr:file-tasks' => ['hr', 'app/Console/Commands/HrFileTasksCommand.php'],
         'hr:library-reviews' => ['hr', 'app/Console/Commands/HrLibraryReviewsCommand.php'],
+        'hr:adp-certs' => ['hr', 'app/Support/HrAdpApi.php'],   // ADP phase B: certificate ending warnings (HrAdpApi::warnExpiring asks Features)
+        'hr:adp-auto' => ['hr', 'app/Console/Commands/HrAdpAutoCommand.php'],   // ADP phase B: opt-in automatic send of locked periods
         'hr:safety-remind' => ['hr', 'app/Console/Commands/HrSafetyRemindCommand.php'],
         'payroll:tables-check' => ['hr', 'app/Console/Commands/PayrollTablesCheckCommand.php'],
         'timeoff:remind-approvers' => ['timesheets', 'app/Console/Commands/TimeOffRemindApprovers.php'],
