@@ -206,6 +206,13 @@ final class AddonCoverageCommand extends Command
         foreach ($this->fail as $f) $this->error('  ' . $f);
         foreach ($this->warn as $w) $this->line('  warn ' . $w);
         $this->line(count($this->fail) . ' failure(s).');
+        /* The daily run (--quiet-ok) used to fail with nobody told (2026-12-05). It now alerts the platform admins and
+           files a ticket like every other guard. A hand run while building something reports here only. */
+        if ($this->option('quiet-ok')) {
+            KtIntegrityCheck::alertPlatformAdmins('[KiddieTrac] Add-on coverage - ' . count($this->fail) . ' problem(s)',
+                'Every API route group, portal screen and scheduled job must belong to an add-on (EnforcePlanFeatures::MAP, FeatureFlagController::FEATURES, AddonCoverageCommand::JOBS) or be recorded as core in ' . self::BASELINE . '.',
+                ['Not classified' => array_map(fn ($f) => ['line' => $f], $this->fail)]);
+        }
 
         return self::FAILURE;
     }

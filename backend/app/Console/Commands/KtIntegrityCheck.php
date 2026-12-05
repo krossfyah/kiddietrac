@@ -138,6 +138,32 @@ class KtIntegrityCheck extends Command
             return;
         }
 
+        /* EVERY GUARD ALERT IS ALSO A TICKET (2026-12-05, Anthony: "with the emails i received such as the one just a few
+           moments ago on a permission map these types of issues should also be logged as a ticket to be looked into and
+           resolved"). The email alone was easy to lose; the ticket sits in Support tickets until someone resolves it.
+           One open ticket per check: the subject drops the changing part ("Permission map - 3 problem(s)" files as
+           "Automated check: Permission map"), so a check that keeps failing adds to its open ticket (ProblemReport
+           appends "happened again") instead of opening a new one every day. Resolve it once the check passes. */
+        $ticket = null;
+        try {
+            $name = trim((string) preg_replace('/^\[KiddieTrac\]\s*/u', '', $subject));
+            $name = trim((string) (preg_split('/\s+[-\x{2013}\x{2014}:]\s+/u', $name, 2)[0] ?? $name)) ?: 'Automated check';
+            $cmd = (string) ($_SERVER['argv'][1] ?? '');
+            $text = $lead . "\n";
+            foreach ($sections as $title => $rows) {
+                $text .= "\n" . $title . ' (' . count($rows) . "):\n";
+                foreach (array_slice($rows, 0, 80) as $r) {
+                    $r = (array) $r;
+                    $text .= '- ' . (isset($r['line']) ? $r['line'] : ('#' . ($r['id'] ?? '') . ' ' . ($r['name'] ?? '') . ' - agency ' . ($r['agency'] ?? '') . ', centre ' . ($r['centre'] ?? ''))) . "\n";
+                }
+            }
+            if (str_starts_with($cmd, 'kt:') || str_contains($cmd, ':')) $text .= "\nRepro: php8.3 artisan " . $cmd . ' --no-alert (if it takes that option)';
+            $ticket = \App\Support\ProblemReport::fileTicket('Automated check: ' . $name, $text, null, null, 'high');
+            if ($ticket) \App\Support\TicketAlerts::bell((int) $ticket, 'Automated check: ' . $name, mb_substr($lead, 0, 190));
+        } catch (Throwable $ex) {
+            Log::error('[GUARD] could not file a ticket: ' . $ex->getMessage());
+        }
+
         $e = fn ($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
         $body = '<div style="font-family:Arial,sans-serif;max-width:760px;color:#0F172A;">'
             . '<h2 style="font-size:18px;margin:0 0 8px;">' . $e($subject) . '</h2>'
@@ -150,7 +176,8 @@ class KtIntegrityCheck extends Command
             }
             $body .= '</ul>';
         }
-        $body .= '<p style="font-size:12px;color:#64748B;margin-top:18px;">Automated guard (kt:integrity-check / kt:leak-sweep). Sent to every active platform administrator.</p></div>';
+        $body .= '<p style="font-size:12px;color:#64748B;margin-top:18px;">Automated guard (kt:integrity-check / kt:leak-sweep). Sent to every active platform administrator.'
+            . ($ticket ? ' Logged as support ticket #' . (int) $ticket . ': resolve it once the check passes.' : '') . '</p></div>';
 
         try {
             Mail::html($body, function ($m) use ($to, $subject) {
