@@ -190,6 +190,9 @@ final class RatioRules
         [$have, $source] = $educators ?? self::educatorsPresent($room, $at);
         $when = $at ?: now();
 
+        // Nova Scotia locations: the regulation's own rules, warnings only (App\Support\NsRatios, 2026-12-05).
+        if (NsRatios::applies($profile, $centre)) return NsRatios::evaluate($room, $profile, $centre, $ids, (int) $have, $source, $when);
+
         $out = [
             'children_present' => $n, 'educators_present' => (int) $have, 'educator_source' => $source,
             'jurisdiction' => $profile['code'], 'rule' => 'room', 'reason' => null,

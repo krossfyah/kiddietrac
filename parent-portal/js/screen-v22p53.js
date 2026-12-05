@@ -1526,9 +1526,13 @@
   async function renderCwelcc(main) {
     let tab = 'cwelcc';
     try { tab = sessionStorage.getItem('kt_subsidy_tab') || 'cwelcc'; } catch (e) {}
+    /* A province that does not use CWELCC (Nova Scotia, 2026-12-05: profile hidden_features) sees only the provincial
+       subsidy; the CWELCC routes are a 404 there too (App\Http\Middleware\JurisdictionHides). */
+    const noCw = !!(window.KT && KT.jurisdiction && (KT.jurisdiction.hidden_features || []).indexOf('cwelcc') !== -1);
+    if (noCw) tab = 'provincial';
     main.innerHTML = `<div style="padding:24px;max-width:1800px;margin:0 auto;">
       <div class="kt-segmented" id="sub-tabs" data-kt-no-tips style="display:inline-flex;gap:6px;margin:0 0 18px;flex-wrap:wrap;">
-        <button type="button" data-sub-tab="cwelcc" data-kt-iconized="1">CWELCC</button>
+        ${noCw ? '' : '<button type="button" data-sub-tab="cwelcc" data-kt-iconized="1">CWELCC</button>'}
         <button type="button" data-sub-tab="provincial" data-kt-iconized="1">Provincial subsidy</button>
       </div>
       <div id="sub-pane"></div>
@@ -1541,7 +1545,7 @@
           + (on ? 'background:#1F6080;color:#fff;border:1px solid #1F6080;' : 'background:#fff;color:#334155;border:1px solid #CBD5E1;');
       });
       try { sessionStorage.setItem('kt_subsidy_tab', key); } catch (e) {}
-      if (key === 'provincial') renderProvincialPane(pane); else renderCwelccPane(pane);
+      if (key === 'provincial' || noCw) renderProvincialPane(pane); else renderCwelccPane(pane);
     };
     main.querySelectorAll('[data-sub-tab]').forEach((b) => b.addEventListener('click', () => paint(b.getAttribute('data-sub-tab'))));
     paint(tab === 'provincial' ? 'provincial' : 'cwelcc');

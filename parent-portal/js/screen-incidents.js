@@ -614,6 +614,7 @@
       '</div>' +
 
       '<div id="kt-ab-ccc"></div>' +
+      '<div id="kt-ns-steps"></div>' +
       sigsHtml +
       acksHtml +
       '<div id="kt-notes"></div>' +
@@ -626,6 +627,7 @@
     renderNotes(wrap.querySelector('#kt-notes'), inc, role, base, viewOnly);
     renderActions(wrap.querySelector('#kt-actions'), inc, role, base, viewOnly);
     renderAlberta(wrap.querySelector('#kt-ab-ccc'), inc, role, viewOnly);
+    renderNovaScotia(wrap.querySelector('#kt-ns-steps'), inc, role, viewOnly);
   }
 
   /* ===== ALBERTA — Child Care Connect (2026-12-04) =====
@@ -829,6 +831,231 @@
       card.appendChild(bar);
       card.appendChild(Dom.el('div', { style: 'font-size:11.5px;color:#94A3B8;margin-top:8px;' },
         'The record is KiddieTrac’s own printout of these facts, not the Government of Alberta Incident Report form.'));
+    }
+  }
+
+  /* ===== NOVA SCOTIA — notable situation / serious incident / suspected abuse (2026-12-05) =====
+     Nova Scotia agencies only (the server sends inc.nova_scotia for staff; absent elsewhere). App\Support\NovaScotiaIncidents
+     holds the rules (Regulations s.30, 30A, 30B). Directors and admins choose the category and record each step; every
+     staff member involved signs the summary report as themselves; the summary report prints one copy per child with
+     other children's names kept out. Alberta's card above is untouched. */
+  function isNovaScotiaAgency() {
+    return !!(window.KT && KT.jurisdiction && KT.jurisdiction.jurisdiction === 'CA-NS');
+  }
+  function nsCfg() {
+    return (window.KT && KT.jurisdiction && KT.jurisdiction.incident) || {};
+  }
+  async function openNsPdf(inc, btn) {
+    var was = btn ? btn.textContent : null;
+    if (btn) { btn.disabled = true; btn.textContent = 'Building…'; }
+    var inPanel = !!(window.KT && KT.openFile);
+    var win = inPanel ? null : window.open('', '_blank');
+    try {
+      var h = { Authorization: 'Bearer ' + authToken() };
+      var ag = sessionStorage.getItem('kt_active_agency_id') || localStorage.getItem('kt_active_agency_id');
+      if (ag) { h['X-Active-Agency-Id'] = ag; }
+      var r = await fetch(apiHost() + '/director/incidents/' + inc.id + '/ns-summary.pdf', { headers: h });
+      if (!r.ok) { throw new Error('HTTP ' + r.status); }
+      var b = await r.blob();
+      if (inPanel) { KT.openFile(b, { title: 'Summary report', filename: 'summary-report.pdf', label: 'Summary report' }); return; }
+      var u = URL.createObjectURL(b);
+      if (win) { win.location = u; } else { window.open(u, '_blank'); }
+      setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+    } catch (e) {
+      if (win) { win.close(); }
+      Dom.toast('Could not build the summary report (' + ((e && e.message) || 'error') + ')', 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = was; }
+    }
+  }
+
+  function renderNovaScotia(el, inc, role, viewOnly) {
+    var ns = inc && inc.nova_scotia;
+    if (!el || !ns || !ns.applies) { return; }
+    var dir = isDirector(role) && !viewOnly;
+    var staff = (isDirector(role) || isEducator(role)) && !viewOnly;
+    Dom.clear(el);
+    var card = Dom.el('div', { style: 'background:var(--kt-surface);border:1px solid var(--kt-border);border-radius:14px;padding:20px;margin-bottom:16px;' });
+    el.appendChild(card);
+    card.appendChild(Dom.el('h2', { style: 'font-family:var(--kt-font-display);font-size:16px;margin-bottom:6px;' }, 'Nova Scotia — reporting steps'));
+
+    var IN = 'width:100%;box-sizing:border-box;padding:9px 11px;border:1.5px solid #CBD5E1;border-radius:8px;font:inherit;font-size:14px;background:#fff;';
+    var LBL = 'display:block;font-weight:700;font-size:12.5px;color:#334155;margin:12px 0 5px;';
+    var cats = ns.categories || nsCfg().categories || {};
+    var types = ns.serious_types || nsCfg().serious_types || {};
+    var agencies = ns.referral_agencies || nsCfg().referral_agencies || {};
+
+    async function send(payload) {
+      var res = await Api.post('/director/incidents/' + inc.id + '/ns', payload);
+      inc.nova_scotia = (res && res.data) || inc.nova_scotia;
+      Dom.toast('Saved.', 'success');
+      renderNovaScotia(el, inc, role, viewOnly);
+    }
+    function catDialog() {
+      var box = Dom.el('div', {});
+      box.appendChild(Dom.el('div', { style: 'font-size:13px;color:#64748B;' },
+        'A serious incident must be reported to the licensee and the Department within 24 hours, and the summary report placed in the child’s file within 7 days. Suspected abuse by staff or a care provider follows the abuse protocol: report it to child protection at once.'));
+      box.appendChild(Dom.el('label', { style: LBL }, 'What kind of incident is this?'));
+      var sel = Dom.el('select', { style: IN });
+      Object.keys(cats).forEach(function (k) { var o = Dom.el('option', { value: k }, cats[k]); if (k === ns.category) { o.selected = true; } sel.appendChild(o); });
+      box.appendChild(sel);
+      var tl = Dom.el('label', { style: LBL }, 'Which serious incident?');
+      var ts = Dom.el('select', { style: IN });
+      ts.appendChild(Dom.el('option', { value: '' }, 'Choose…'));
+      Object.keys(types).forEach(function (k) { var o = Dom.el('option', { value: k }, types[k]); if (k === ns.serious_type) { o.selected = true; } ts.appendChild(o); });
+      box.appendChild(tl); box.appendChild(ts);
+      function sync() { var on = sel.value === 'serious'; tl.style.display = on ? 'block' : 'none'; ts.style.display = on ? 'block' : 'none'; }
+      sel.addEventListener('change', sync); sync();
+      Shell.Modal.open({ title: 'Kind of incident', body: box, actions: [{ label: 'Cancel' }, { label: 'Save', primary: true, onClick: async function () {
+        if (sel.value === 'serious' && !ts.value) { Dom.toast('Choose which kind of serious incident.', 'error'); return false; }
+        try { await send({ step: 'category', category: sel.value, serious_type: sel.value === 'serious' ? ts.value : null }); } catch (e) { Dom.toast((e && e.message) || 'Could not save', 'error'); return false; }
+      } }] });
+    }
+    function stepDialog(st) {
+      var box = Dom.el('div', {});
+      box.appendChild(Dom.el('div', { style: 'font-size:13px;color:#64748B;' }, st.rule || ''));
+      box.appendChild(Dom.el('label', { style: LBL }, 'When? (leave empty for now)'));
+      var at = Dom.el('input', { type: 'datetime-local', style: IN });
+      box.appendChild(at);
+      var how = null; var ref = null; var ag = null; var why = null;
+      if (st.key === 'department') {
+        box.appendChild(Dom.el('label', { style: LBL }, 'How was the Department advised?'));
+        how = Dom.el('select', { style: IN });
+        [['phone', 'Phone'], ['email', 'Email'], ['online', 'Online'], ['in_person', 'In person'], ['other', 'Other']].forEach(function (o) { how.appendChild(Dom.el('option', { value: o[0] }, o[1])); });
+        box.appendChild(how);
+        box.appendChild(Dom.el('label', { style: LBL }, 'Reference or the name of who you spoke to (optional)'));
+        ref = Dom.el('input', { type: 'text', style: IN, maxlength: '120' });
+        box.appendChild(ref);
+      }
+      if (st.key === 'referral') {
+        box.appendChild(Dom.el('label', { style: LBL }, 'Reported to'));
+        ag = Dom.el('select', { style: IN });
+        Object.keys(agencies).forEach(function (k) { ag.appendChild(Dom.el('option', { value: k }, agencies[k])); });
+        box.appendChild(ag);
+        box.appendChild(Dom.el('label', { style: LBL }, 'File number or the name of who you spoke to (optional)'));
+        ref = Dom.el('input', { type: 'text', style: IN, maxlength: '120' });
+        box.appendChild(ref);
+      }
+      if (st.key === 'parent_declined') {
+        box.appendChild(Dom.el('label', { style: LBL }, 'What happened?'));
+        why = Dom.el('textarea', { rows: '3', style: IN, placeholder: 'For example: the parent read the report but would not sign it.' });
+        box.appendChild(why);
+      }
+      Shell.Modal.open({ title: st.label, body: box, actions: [{ label: 'Cancel' }, { label: 'Record it', primary: true, onClick: async function () {
+        var p = { step: st.key };
+        if (at.value) { p.at = at.value; }
+        if (how) { p.method = how.value; }
+        if (ag) { p.agency = ag.value; }
+        if (ref) { p.reference = (ref.value || '').trim() || null; }
+        if (why) { if (!why.value.trim()) { Dom.toast('Say what happened.', 'error'); return false; } p.reason = why.value.trim(); }
+        try { await send(p); } catch (e) { Dom.toast((e && e.message) || 'Could not save', 'error'); return false; }
+      } }] });
+    }
+    function undoDialog() {
+      var done = (ns.steps || []).filter(function (x) { return x.state === 'done' && x.key !== 'parent_signed'; });
+      var undoKeys = { parents: 1, licensee: 1, department: 1, referral: 1, protocol_department: 1, staff_signed: 1, summary_filed: 1 };
+      done = done.filter(function (x) { return undoKeys[x.key]; });
+      var ps = (ns.steps || []).filter(function (x) { return x.key === 'parent_signed' && x.declined; })[0];
+      if (ps) { done.push({ key: 'parent_declined', label: 'Parent would not sign' }); }
+      if (!done.length) { Dom.toast('Nothing has been recorded yet.', 'error'); return; }
+      var box = Dom.el('div', {});
+      box.appendChild(Dom.el('label', { style: LBL + 'margin-top:0;' }, 'Which step was recorded by mistake?'));
+      var sel = Dom.el('select', { style: IN });
+      done.forEach(function (x) { sel.appendChild(Dom.el('option', { value: x.key }, x.label)); });
+      box.appendChild(sel);
+      box.appendChild(Dom.el('label', { style: LBL }, 'Why?'));
+      var why = Dom.el('textarea', { rows: '3', style: IN, placeholder: 'Recorded on the incident.' });
+      box.appendChild(why);
+      Shell.Modal.open({ title: 'Undo a step', body: box, actions: [{ label: 'Cancel' }, { label: 'Undo it', primary: true, onClick: async function () {
+        if (!why.value.trim()) { Dom.toast('Say why it is being undone.', 'error'); return false; }
+        try { await send({ step: 'undo', undo: sel.value, reason: why.value.trim() }); } catch (e) { Dom.toast((e && e.message) || 'Could not save', 'error'); return false; }
+      } }] });
+    }
+    async function signNow(btn) {
+      var sig = await askForSignature({ title: 'Sign the summary report', subtitle: 'You were involved in this incident and confirm the summary is accurate.', okLabel: 'Sign' });
+      if (!sig) { return; }
+      btn.disabled = true;
+      try {
+        var res = await Api.post(apiBase(role) + '/incidents/' + inc.id + '/ns-sign', { signature: sig });
+        inc.nova_scotia = (res && res.data) || inc.nova_scotia;
+        Dom.toast('Signed.', 'success');
+        renderNovaScotia(el, inc, role, viewOnly);
+      } catch (e) { btn.disabled = false; Dom.toast((e && e.message) || 'Could not sign', 'error'); }
+    }
+
+    card.appendChild(Dom.el('div', { style: 'font-size:14px;font-weight:700;color:#0F172A;' },
+      (cats[ns.category] || ns.category) + (ns.serious_label ? ' — ' + ns.serious_label : '')));
+    if (!ns.category_recorded) {
+      card.appendChild(Dom.el('div', { style: 'font-size:12.5px;color:#64748B;margin-top:4px;' }, 'Not chosen yet — shown as ' + (ns.category === 'serious' ? 'a serious incident because it was filed as one.' : 'a notable situation.')));
+    }
+    if (ns.category === 'abuse') {
+      card.appendChild(Dom.el('div', { style: 'margin-top:8px;padding:9px 12px;border-radius:8px;background:#FBEAE8;color:#7A1710;font-size:13px;' },
+        'Report it to child protection now — the Department of Community Services, or Mi’kmaw Family and Children’s Services. Follow the Department’s abuse protocol.'));
+    }
+    if (ns.confirm) { card.appendChild(Dom.el('div', { style: 'font-size:12px;color:#92400E;background:#FFFBEB;border-radius:8px;padding:8px 10px;margin-top:8px;' }, ns.confirm)); }
+
+    var list = Dom.el('div', { style: 'margin-top:12px;display:flex;flex-direction:column;gap:8px;' });
+    card.appendChild(list);
+    (ns.steps || []).forEach(function (st) {
+      var tone = st.state === 'done' && st.declined ? ['#F1F5F9', '#475569', 'Parent would not sign — recorded ' + fmtAgencyIso(st.done) + (st.declined_reason ? ': ' + st.declined_reason : '')]
+        : st.state === 'done' ? ['#ECFDF5', '#166534', 'Done ' + fmtAgencyIso(st.done)]
+        : st.state === 'overdue' ? ['#FEF2F2', '#B91C1C', 'Overdue — was due ' + fmtAgencyIso(st.due)]
+        : st.due ? ['#FFFBEB', '#92400E', 'Due by ' + fmtAgencyIso(st.due)]
+        : st.optional ? ['#F8FAFC', '#475569', 'If the protocol asks for it']
+        : ['#FFFBEB', '#92400E', st.immediate ? 'Do this now' : 'Not done yet'];
+      var row = Dom.el('div', { style: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:' + tone[0] + ';' });
+      var txt = Dom.el('div', { style: 'flex:1 1 240px;min-width:0;' });
+      txt.appendChild(Dom.el('div', { style: 'font-weight:700;font-size:13.5px;color:#0F172A;' }, st.label));
+      var extra = '';
+      if (st.key === 'department' && st.state === 'done' && st.method) { extra = ' · ' + st.method + (st.reference ? ' (' + st.reference + ')' : ''); }
+      if (st.key === 'referral' && st.state === 'done' && st.agency_label) { extra = ' · ' + st.agency_label + (st.reference ? ' (' + st.reference + ')' : ''); }
+      txt.appendChild(Dom.el('div', { style: 'font-size:12.5px;color:' + tone[1] + ';' }, tone[2] + (st.rule && st.state !== 'done' ? ' · ' + st.rule : '') + extra));
+      row.appendChild(txt);
+      if (dir && st.state !== 'done' && st.key !== 'parent_signed') {
+        var b = Dom.el('button', { class: 'btn btn-primary btn-sm' }, 'Record…');
+        b.addEventListener('click', function () { stepDialog(st); });
+        row.appendChild(b);
+      }
+      if (dir && st.key === 'parent_signed' && st.state !== 'done') {
+        var d = Dom.el('button', { class: 'btn btn-ghost btn-sm' }, 'Parent would not sign…');
+        d.addEventListener('click', function () { stepDialog({ key: 'parent_declined', label: 'Parent would not sign', rule: 'Note what happened instead of a signature.' }); });
+        row.appendChild(d);
+      }
+      list.appendChild(row);
+    });
+
+    var sigs = ns.staff_signatures || [];
+    if (ns.category !== 'abuse') {
+      card.appendChild(Dom.el('div', { style: 'font-weight:700;font-size:13px;color:#334155;margin-top:14px;' }, 'Signed by the staff involved'));
+      card.appendChild(Dom.el('div', { style: 'font-size:12.5px;color:#475569;margin-top:4px;' }, sigs.length
+        ? sigs.map(function (x) { return x.name + ' (' + fmtAgencyIso(x.at) + ')'; }).join(' · ')
+        : 'Nobody has signed yet.'));
+      var me = null;
+      try { me = (JSON.parse(sessionStorage.getItem('kt_user') || localStorage.getItem('kt_user') || '{}') || {}).id; } catch (e) {}
+      var signed = sigs.some(function (x) { return me && Number(x.user_id) === Number(me); });
+      if (staff && !signed) {
+        var sb = Dom.el('button', { class: 'btn btn-secondary btn-sm', style: 'margin-top:8px;' }, '✍️ I was involved — sign');
+        sb.addEventListener('click', function () { signNow(sb); });
+        card.appendChild(sb);
+      }
+    }
+
+    if (dir) {
+      var bar = Dom.el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;' });
+      if (ns.category !== 'abuse') {
+        var pdf = Dom.el('button', { class: 'btn btn-secondary' }, '📄 Summary report (this child)');
+        pdf.addEventListener('click', function () { openNsPdf(inc, pdf); });
+        bar.appendChild(pdf);
+      }
+      var ty = Dom.el('button', { class: 'btn btn-ghost' }, 'Change kind…');
+      ty.addEventListener('click', catDialog);
+      bar.appendChild(ty);
+      var un = Dom.el('button', { class: 'btn btn-ghost' }, 'Undo a step…');
+      un.addEventListener('click', undoDialog);
+      bar.appendChild(un);
+      card.appendChild(bar);
+      card.appendChild(Dom.el('div', { style: 'font-size:11.5px;color:#94A3B8;margin-top:8px;' },
+        'The summary report is KiddieTrac’s own printout, one per child, with other children’s names left out — not a government form.'));
     }
   }
 
@@ -1564,6 +1791,18 @@
             '</select>' +
             '<div style="font-size:12px;color:var(--kt-text-muted);margin-top:4px;">A reportable incident goes to your director at once — the agency must tell Child Care Connect immediately.</div>' +
           '</div>' : '') +
+          (isNovaScotiaAgency() ?
+          '<div class="form-row" style="grid-column:1/-1;">' +
+            '<label>Kind of incident (Nova Scotia)</label>' +
+            '<select name="ns_category" id="kt-ns-cat" style="padding:10px; border:1.5px solid var(--kt-border); border-radius:8px; width:100%;">' +
+              Object.keys(nsCfg().categories || {}).map(function (k) { return '<option value="' + esc(k) + '">' + esc(nsCfg().categories[k]) + '</option>'; }).join('') +
+            '</select>' +
+            '<select name="ns_serious_type" id="kt-ns-type" style="display:none; margin-top:8px; padding:10px; border:1.5px solid var(--kt-border); border-radius:8px; width:100%;">' +
+              '<option value="">Which serious incident?</option>' +
+              Object.keys(nsCfg().serious_types || {}).map(function (k) { return '<option value="' + esc(k) + '">' + esc(nsCfg().serious_types[k]) + '</option>'; }).join('') +
+            '</select>' +
+            '<div style="font-size:12px;color:var(--kt-text-muted);margin-top:4px;">A serious incident goes to your director at once — the licensee and the Department must be told within 24 hours. Suspected abuse: report to child protection now.</div>' +
+          '</div>' : '') +
           '<div class="form-row" style="grid-column:1/-1;">' +
             '<label>Location</label>' +
             '<input type="text" name="location" placeholder="e.g. Acorn Room, outdoor playground" style="padding:10px; border:1.5px solid var(--kt-border); border-radius:8px; width:100%;">' +
@@ -1594,6 +1833,13 @@
     });
 
     const form = wrap.querySelector('#kt-new-incident-form');
+    /* Nova Scotia: the serious-incident kind shows only when "Serious incident" is chosen (2026-12-05). */
+    (function () {
+      var c = form && form.querySelector('#kt-ns-cat'); var t = form && form.querySelector('#kt-ns-type');
+      if (!c || !t) return;
+      var sync = function () { var on = c.value === 'serious'; t.style.display = on ? 'block' : 'none'; t.required = on; if (!on) t.value = ''; };
+      c.addEventListener('change', sync); sync();
+    })();
     /* PREFILL from the link (2026-10-13): a headcount that finds a child unaccounted for links
        here with child_id, type=serious_occurrence, when, where and what the count showed. */
     try {

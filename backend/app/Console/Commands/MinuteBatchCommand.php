@@ -58,6 +58,7 @@ class MinuteBatchCommand extends Command
             'walks:nudge-quiet' => 10,
             'kiddietrac:task-reminders' => 10,
             'kt:ab-incident-deadlines' => 10,   // Alberta reportable incidents: Child Care Connect deadline bells (2026-12-04)
+            'kt:ns-incident-deadlines' => 10,   // Nova Scotia serious incidents / suspected abuse: deadline bells (2026-12-05)
             'rsvp:send-reminders' => 10,
             'kt:sales-meetings' => 10,
             'kt:server-health-sample' => 10,

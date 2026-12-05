@@ -461,27 +461,150 @@ final class Jurisdictions
                 'terms' => ['registry' => null, 'subsidy' => 'ChildCareBC / ACCB', 'quality_rating' => null],
             ],
 
+            /* NOVA SCOTIA (2026-12-05, Anthony: centres first). Sources, all read 2026-12-04:
+                 - Early Learning and Child Care Regulations, novascotia.ca/just/regulations/regs/elcc.htm - an UNOFFICIAL
+                   consolidation current to N.S. Reg. 165/2020 (Oct 27, 2020). Later amendments not found: confirm.
+                 - Licensee Manual Section A (rev. Sept 1, 2020); Section E Family Home Child-Care (May 2021); Section G
+                   Family Communications Plan (May 2020) - childcarenovascotia.ca/resources/ministerial-requirements.
+               Unclear or conflicting rules are recorded here with a 'confirm' note and never enforced. Ratios are warnings
+               only (App\Support\NsRatios), like Alberta. */
             'CA-NS' => [
                 'label' => 'Nova Scotia', 'country' => 'CA', 'currency' => 'CAD', 'timezone' => 'America/Halifax',
-                'authority' => 'Early Learning and Child Care Act and Regulations',
-                'license_types' => ['ns_centre' => 'Licensed child care centre', 'ns_fh_agency' => 'Family home day care agency'],
-                'ratios' => ['centre' => [
-                    ['band' => 'infant', 'label' => 'Infant', 'ratio' => 4, 'group' => null],
-                    ['band' => 'preschool', 'label' => 'Preschool', 'ratio' => 8, 'group' => null],
-                ], 'mixed_age' => null, 'nap_relief' => null, 'home' => null],
-                'drills' => [['type' => 'fire', 'every' => 'month', 'label' => 'Fire drill — monthly']],
+                'authority' => 'Early Learning and Child Care Act and Early Learning and Child Care Regulations (Department of Education and Early Childhood Development)',
+                'license_types' => [
+                    'ns_centre_full' => 'Full-day program (licensed facility)',
+                    'ns_centre_part' => 'Part-day program (licensed facility)',
+                    'ns_school_age' => 'School-age program (licensed facility)',
+                    'ns_fh_agency' => 'Family home child care agency (office)',
+                    'ns_fh_home' => 'Family child-care home (agency-approved)',
+                    'ns_centre' => 'Licensed child care facility (older setting - pick full-day, part-day or school-age)',
+                ],
+                'ratios' => [
+                    'engine' => 'ns',   // App\Support\NsRatios - warnings only
+                    // Reg. s.2 age groups; s.34(1) staff-to-children ratios; s.34(3) most children in one indoor room. Full-day.
+                    'centre' => [
+                        ['band' => 'infant', 'label' => 'Infant (under 18 months)', 'min_months' => 0, 'max_months' => 18, 'ratio' => 4, 'group' => 10],
+                        ['band' => 'toddler', 'label' => 'Toddler (18 to 35 months)', 'min_months' => 18, 'max_months' => 36, 'ratio' => 6, 'group' => 18],
+                        ['band' => 'preschool', 'label' => 'Preschooler (36 months and older, not in school)', 'min_months' => 36, 'max_months' => null, 'ratio' => 8, 'group' => 24],
+                    ],
+                    // Full-day: preschoolers together with toddlers over 30 months 1:7, group 24; any other mix uses the youngest child.
+                    'mixed_toddler_over_months' => 30, 'mixed_preschool_toddler' => ['ratio' => 7, 'group' => 24],
+                    'mixed_age' => 'youngest',
+                    // Part-day: toddlers over 30 months and preschoolers 1:12, group 24.
+                    'part_day' => ['ratio' => 12, 'group' => 24, 'min_months' => 30],
+                    // School-age: 1:15 (group 30); 1:12 with 8 or more pre-primary children, or pre-primary only; s.34(2A) 1:10 on
+                    // school closure days when pre-primary children attend (we cannot tell closure days: noted, not checked).
+                    'school_age' => ['ratio' => 15, 'group' => 30, 'pre_primary_ratio' => 12, 'pre_primary_at_least' => 8, 'closure_day_pre_primary_ratio' => 10],
+                    'min_staff_age' => 16,   // s.36(1): only staff 16 or older count - not checked (no birth dates for staff)
+                    'nap_relief' => null,
+                    /* Family child-care home, s.15A and s.34(1): at most 7 children INCLUDING the provider's own; with 4 to 7
+                       children no more than 3 under 3 years, and no more than 2 of those infants; school-age only: up to 9;
+                       at most 3 infants, and then no other children. */
+                    'home' => ['engine' => 'ns_fhcc', 'max' => 7, 'own_children_in_max' => true, 'own_children_in_age_limits' => true,
+                        'under_3_from_total' => 4, 'max_under_3' => 3, 'max_infants_with_others' => 2, 'max_infants' => 3, 'school_age_only_max' => 9,
+                        'infant_under_months' => 18, 'under_3_months' => 36,
+                        'confirm' => 'Pre-primary children: s.34(1) gives 1:9 for school-age and pre-primary children; s.15A(3) allows 9 for school-age only. We apply 9 only when every child is in school.'],
+                ],
+                // Reg. s.50A(3): an emergency evacuation drill at least once a month, facilities and family homes.
+                'drills' => [['type' => 'fire', 'every' => 'month', 'label' => 'Emergency evacuation drill — monthly']],
+                'drill_note' => 'Nova Scotia: an emergency evacuation drill at least once a month (Regulations s.50A(3)). Keep the fire safety plan, emergency numbers and the safe meeting place posted.',
+                /* Reg. s.43: everyone 18+ with contact (staff, volunteers, people living in the home): vulnerable sector check,
+                   renewed every 5 years; everyone 13+: Child Abuse Register check, renewed every 3 years. A new employee's
+                   results must be less than 2 years old before they start, and nobody has contact with children until the
+                   results are in and clear. A refused vulnerable sector check is replaced by proof of the refusal plus a
+                   criminal record check (s.43(8)). */
                 'background_checks' => [
-                    ['code' => 'vss', 'label' => 'Vulnerable sector check', 'renew_years' => 5],
-                    ['code' => 'abuse_register', 'label' => 'Child Abuse Register check', 'renew_years' => 3],
+                    ['code' => 'vss', 'label' => 'Vulnerable sector check', 'renew_years' => 5, 'before_start_months' => 24, 'from_age' => 18,
+                        'rule' => 'Before any contact with children - results less than 2 years old - then every 5 years'],
+                    ['code' => 'abuse_register', 'label' => 'Child Abuse Register check', 'renew_years' => 3, 'before_start_months' => 24, 'from_age' => 13,
+                        'rule' => 'Before any contact with children - results less than 2 years old - then every 3 years'],
+                    ['code' => 'criminal', 'label' => 'Criminal record check (when a vulnerable sector check is refused)', 'renew_years' => 5],
                     ['code' => 'reference', 'label' => 'Reference check', 'renew_years' => null],
                     ['code' => 'other', 'label' => 'Other', 'renew_years' => null],
                 ],
-                'certifications' => null,
+                'checks_required' => ['vss', 'abuse_register'],
+                'background_check_note' => 'Nova Scotia: no contact with children until the results are in and clear (Regulations s.43(10)). If a vulnerable sector check is refused, keep proof of the refusal and a criminal record check.',
+                // People living in a family child-care home (s.43(3)-(4)): by age. Visitors and occasional guests are not checked (Section E 11.2).
+                'household_checks' => ['by_age' => [['code' => 'vss', 'from_age' => 18], ['code' => 'abuse_register', 'from_age' => 13]],
+                    'note' => 'Everyone 18 or older who lives in the home needs a vulnerable sector check (every 5 years); everyone 13 or older needs a Child Abuse Register check (every 3 years).'],
+                /* ECE classification (Reg. s.36, Licensee Manual Section D). Level 1-3 and school-age approval are what the 2/3 rule
+                   counts; Entry Level is a classification below Level 1. First aid with infant CPR for everyone working with
+                   children (s.28(1); online-only courses are not accepted). Orientation within 6 months of hire (s.37, hired on
+                   or after Sept 1, 2018). */
+                'certifications' => [
+                    ['code' => 'NS_ECE_ENTRY', 'label' => 'ECE Entry Level classification', 'within_days_of_hire' => null],
+                    ['code' => 'NS_ECE_L1', 'label' => 'ECE Level 1 classification', 'within_days_of_hire' => null],
+                    ['code' => 'NS_ECE_L2', 'label' => 'ECE Level 2 classification', 'within_days_of_hire' => null],
+                    ['code' => 'NS_ECE_L3', 'label' => 'ECE Level 3 classification', 'within_days_of_hire' => null],
+                    ['code' => 'NS_SCHOOL_AGE', 'label' => 'School-age approval', 'within_days_of_hire' => null],
+                    ['code' => 'First_Aid', 'label' => 'First aid with infant CPR', 'within_days_of_hire' => null, 'required' => true,
+                        'rule' => 'Before working with children; keep it current (online-only courses are not accepted)'],
+                    ['code' => 'NS_ORIENTATION', 'label' => 'Orientation training', 'within_days_of_hire' => null, 'within_months_of_hire' => 6,
+                        'satisfied_by' => ['NS_ECE_L1', 'NS_ECE_L2', 'NS_ECE_L3', 'NS_SCHOOL_AGE'],
+                        'rule' => 'Within 6 months of hire, or comparable post-secondary courses (Regulations s.37)'],
+                    ['code' => 'CPR', 'label' => 'CPR', 'within_days_of_hire' => null],
+                    ['code' => 'Food_Handler', 'label' => 'Food Handler', 'within_days_of_hire' => null],
+                    ['code' => 'Other', 'label' => 'Other', 'within_days_of_hire' => null],
+                ],
+                'ece_levels' => ['NS_ECE_L1' => 1, 'NS_ECE_L2' => 2, 'NS_ECE_L3' => 3],
+                // s.38: 30 hours in every 3 years from the classification date (Classification Services). Phase 2 builds the
+                // rolling 3-year count; recorded only until then. Family home providers: 5 hours a year (Section E 10.1).
                 'pd_hours' => null,
+                'pd_rule' => ['hours' => 30, 'years' => 3, 'from' => 'classification', 'provider_hours_per_year' => 5, 'enforced' => false],
                 'immunization_schedule' => null,
-                'incident' => ['serious_label' => 'Serious incident', 'report_to' => null, 'deadline' => null],
-                'retention_floor_months' => null,
-                'terms' => ['registry' => null, 'subsidy' => 'Fee reduction', 'quality_rating' => null],
+                /* INCIDENTS (Reg. s.30, 30A, 30B; Licensee Manual A66-A70). App\Support\NovaScotiaIncidents holds the steps.
+                   - Notable situation (bites, minor falls, scrapes, communicable disease): medical help + parents told at once;
+                     a summary report signed by each staff member involved, with a place for the parent's signature, filed in
+                     each affected child's file (one form per child, other children's names kept out).
+                   - Serious incident (5 kinds, s.30B(1)): the licensee told within 24 hours, the Department advised within 24
+                     hours (family homes: the agency, within 24 hours of learning of it), the summary report in each child's
+                     file within 7 days.
+                   - Suspected abuse by staff or a care provider: the abuse protocol instead of the serious-incident steps -
+                     report to child protection (the Department of Community Services or Mi'kmaw Family and Children's
+                     Services). */
+                'incident' => ['serious_label' => 'Serious incident', 'report_to' => 'the Department of Education and Early Childhood Development (your regional Early Childhood Development office)',
+                    'deadline' => 'Department and licensee within 24 hours; summary report in the child\'s file within 7 days',
+                    'jurisdiction_engine' => 'ns',
+                    'department_hours' => 24, 'licensee_hours' => 24, 'summary_days' => 7,
+                    'categories' => [
+                        'notable' => 'Notable situation (accident, minor injury, communicable disease)',
+                        'serious' => 'Serious incident (must be reported to the Department)',
+                        'abuse' => 'Suspected abuse or neglect by staff or a care provider (abuse protocol)',
+                    ],
+                    'serious_types' => [
+                        'child_death' => 'Death of a child while attending',
+                        'emergency_medical' => 'Injury needing emergency medical attention (911, ambulance, emergency room)',
+                        'fire_disaster' => 'Fire or other disaster on the premises',
+                        'environment_risk' => 'A risk in the physical environment or an operational or safety practice',
+                        'unaccounted' => 'A child not accounted for',
+                    ],
+                    'referral_agencies' => [
+                        'dcs' => 'Child protection - Department of Community Services',
+                        'mfcs' => 'Mi\'kmaw Family and Children\'s Services',
+                    ],
+                    'communicable_disease_to' => 'Public Health (notifiable diseases and conditions list)',
+                    'confirm' => 'The abuse protocol PDF could not be opened during research: whether the Department must also be told, and when, is recorded but not timed.'],
+                // Months. s.31(4): child files 2 years after withdrawal; Section G 5.1(d): infant and toddler daily records 6 months.
+                'retention_floor_months' => ['attendance' => 24, 'incidents' => 24, 'child_file_after_withdrawal' => 24, 'daily_records' => 6],
+                /* LICENSING NOTICES TO PARENTS (s.46): written notice "as soon as is practicable" of an impending suspension,
+                   cancellation or non-renewal, a sale or closure, written information from the Minister, new terms or conditions,
+                   or a police or child-welfare direction - by ordinary mail or posted where parents can see it, with a COPY TO
+                   THE MINISTER (s.46(3)). No day counts: Alberta's 2- and 3-day deadlines stay Alberta's. */
+                'licensing_notices' => ['educators_days' => null, 'parents_days' => null, 'copy_to_minister' => true,
+                    'rule' => 'Tell parents in writing as soon as practicable - by mail or posted where they can see it - and send a copy to the Minister (Regulations s.46)',
+                    'kinds' => [
+                        'suspension' => 'Impending suspension, cancellation or non-renewal of the licence',
+                        'sale_closure' => 'Sale or closure',
+                        'minister_info' => 'Written information from the Minister',
+                        'conditions' => 'New terms or conditions on the licence',
+                        'direction' => 'A direction from the police or child welfare',
+                        'inspection_report' => 'Inspection report',
+                        'other' => 'Other',
+                    ]],
+                // Ontario's CWELCC screens (percentage reduction, base fee, WEG/WCF) do not describe Nova Scotia's funding.
+                'hidden_features' => ['cwelcc'],
+                'privacy_note' => 'Nova Scotia: personal information in child files is confidential (Regulations s.31(3)).',
+                'terms' => ['registry' => 'ECE classification number', 'registry_needs_level' => true, 'subsidy' => 'Child Care Subsidy', 'quality_rating' => null],
             ],
 
             'US-TX' => [
@@ -648,5 +771,14 @@ final class Jurisdictions
         $f = self::forAgency($agencyId)['retention_floor_months'] ?? null;
 
         return is_array($f) && isset($f[$key]) ? (int) $f[$key] : null;
+    }
+
+    /**
+     * A product feature this jurisdiction switches off (profile 'hidden_features'), e.g. 'cwelcc' for Nova Scotia: Ontario's
+     * CWELCC screens describe Ontario's funding, not theirs (2026-12-05). Reader and guard both ask this.
+     */
+    public static function hides(?int $agencyId, string $feature): bool
+    {
+        return in_array($feature, (array) (self::forAgency($agencyId)['hidden_features'] ?? []), true);
     }
 }

@@ -206,7 +206,9 @@ final class CurrencyController extends Controller
             // California and later profiles (2026-10-28): wording/rules screens show when present.
             'immunization_exemptions' => $p['immunization_exemptions'] ?? null, 'immunization_note' => $p['immunization_note'] ?? null,
             'sign_in' => $p['sign_in'] ?? null, 'drill_note' => $p['drill_note'] ?? null, 'facility_checks' => $p['facility_checks'] ?? [],
-            'background_check_note' => $p['background_check_note'] ?? null, 'terms' => $p['terms'] ?? null]);
+            'background_check_note' => $p['background_check_note'] ?? null, 'terms' => $p['terms'] ?? null]
+            // Screens this province or state switches off (Nova Scotia: 'cwelcc', 2026-12-05). Sent only when set, so other answers are unchanged.
+            + (! empty($p['hidden_features']) ? ['hidden_features' => array_values((array) $p['hidden_features'])] : []));
     }
 
     /**

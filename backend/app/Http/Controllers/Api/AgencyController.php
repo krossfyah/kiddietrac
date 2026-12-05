@@ -840,6 +840,8 @@ final class AgencyController extends Controller
             foreach (\App\Support\StaffSubmissionsFeed::incidents($request, $uid, $unscoped, $agencyIds) as $ev) $events->push($ev);
             // Alberta: Child Care Connect steps still to do on reportable incidents (App\Support\AlbertaIncidents, 2026-12-04).
             foreach (\App\Support\AlbertaIncidents::feed($request, $unscoped, $agencyIds) as $ev) $events->push($ev);
+            // Nova Scotia: serious incident / suspected abuse steps still to do (App\Support\NovaScotiaIncidents, 2026-12-05).
+            foreach (\App\Support\NovaScotiaIncidents::feed($request, $unscoped, $agencyIds) as $ev) $events->push($ev);
         } catch (\Throwable $e) {
             report($e);
         }

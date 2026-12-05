@@ -101,10 +101,10 @@
       + field('Copy of the notice (PDF)', '<input type="file" name="pdf" accept="application/pdf,.pdf" style="font-size:12.5px;">', true, 'sent with it — include it for a report')
       + '<div style="grid-column:1/-1;font-size:12.5px;color:#334155;">'
       +   '<div style="font-weight:600;color:#475569;margin:0 0 6px;">Send it to</div>'
-      +   '<label style="display:flex;gap:8px;align-items:center;margin:0 0 6px;"><input type="checkbox" name="to_educators" checked><span><span>Educators</span>' + (r ? ' <span style="color:#94A3B8;">· within ' + r.educators_days + ' days</span>' : '') + '</span></label>'
-      +   '<label style="display:flex;gap:8px;align-items:center;margin:0 0 10px;"><input type="checkbox" name="to_parents" checked><span><span>Parents and guardians</span> <span style="color:#94A3B8;">· ' + (r ? 'within ' + r.parents_days + ' days, ' : '') + 'always by email too</span></span></label>'
+      +   '<label style="display:flex;gap:8px;align-items:center;margin:0 0 6px;"><input type="checkbox" name="to_educators" checked><span><span>Educators</span>' + (r && r.educators_days ? ' <span style="color:#94A3B8;">· within ' + r.educators_days + ' days</span>' : '') + '</span></label>'
+      +   '<label style="display:flex;gap:8px;align-items:center;margin:0 0 10px;"><input type="checkbox" name="to_parents" checked><span><span>Parents and guardians</span> <span style="color:#94A3B8;">· ' + (r && r.parents_days ? 'within ' + r.parents_days + ' days, ' : '') + 'always by email too</span></span></label>'
       +   '<label style="display:flex;gap:8px;align-items:center;margin:0 0 4px;"><input type="radio" name="send_now" value="1" checked><span>Send now</span></label>'
-      +   '<label style="display:flex;gap:8px;align-items:center;"><input type="radio" name="send_now" value="0"><span><span>Save it and send later</span>' + (r ? ' <span style="color:#94A3B8;">· you get a reminder on the due day</span>' : '') + '</span></label>'
+      +   '<label style="display:flex;gap:8px;align-items:center;"><input type="radio" name="send_now" value="0"><span><span>Save it and send later</span>' + (r && (r.educators_days || r.parents_days) ? ' <span style="color:#94A3B8;">· you get a reminder on the due day</span>' : '') + '</span></label>'
       + '</div></form>';
     Shell.Modal.open({ title: 'Record a licensing notice', body: wrap, large: true, actions: [
       { label: 'Cancel' },
@@ -150,6 +150,29 @@
       }).join('') + '</tbody></table></div>';
   }
 
+  /* The copy to the Minister (Nova Scotia s.46(3)): shown only when the server sends n.minister_copy. */
+  function ministerHtml(n) {
+    var m = n.minister_copy;
+    if (!m) return '';
+    var IN = 'padding:8px 10px;border:1.5px solid #CBD5E1;border-radius:8px;font:inherit;font-size:13px;background:#fff;';
+    var methods = [['email', 'Email'], ['mail', 'Mail'], ['online', 'Online'], ['hand', 'By hand'], ['other', 'Other']];
+    var h = '<div style="margin:16px 0 0;padding:12px 14px;border:1px solid #E2E8F0;border-radius:10px;background:' + (m.at ? '#F0FDF4' : '#FFFBEB') + ';">'
+      + '<div style="font-weight:700;font-size:13.5px;color:#0F2540;">Copy to the Minister</div>'
+      + '<div style="font-size:12.5px;color:#475569;margin:2px 0 8px;">' + (m.at
+        ? 'Sent ' + esc(when(m.at)) + (m.method ? ' · ' + esc(m.method) : '') + (m.note ? ' · ' + esc(m.note) : '')
+        : 'Nova Scotia asks for a copy of every notice to parents to go to the Minister. Record when it went - it prints on the proof.') + '</div>';
+    if (n.can_write) {
+      h += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">'
+        + '<input type="datetime-local" data-ln-minister-at style="' + IN + '" title="When (leave empty for now)">'
+        + '<select data-ln-minister-method style="' + IN + '">' + methods.map(function (o) { return '<option value="' + o[0] + '"' + (m.method === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'
+        + '<input type="text" data-ln-minister-note maxlength="500" placeholder="Note (optional)" value="' + esc(m.note || '') + '" style="' + IN + 'flex:1 1 180px;">'
+        + '<button type="button" data-ln-minister-save style="' + BTN + '">' + (m.at ? 'Update' : 'Record it') + '</button>'
+        + (m.at ? '<button type="button" data-ln-minister-clear style="' + BTN + '">Clear</button>' : '')
+        + '</div>';
+    }
+    return h + '</div>';
+  }
+
   function openView(main, id) {
     var wrap = document.createElement('div');
     var cur = null;
@@ -173,6 +196,7 @@
         + (n.summary ? '<div style="font-size:13px;color:#334155;white-space:pre-wrap;margin:0 0 8px;">' + esc(n.summary) + '</div>' : '')
         + (n.pdf_name ? '<div style="font-size:12.5px;margin:0 0 6px;">📎 ' + (n.pdf_url ? '<a href="' + esc(n.pdf_url) + '" target="_blank" rel="noopener">' + esc(n.pdf_name) + '</a>' : esc(n.pdf_name)) + '</div>' : '')
         + part(n, 'educators', 'Educators') + part(n, 'parents', 'Parents')
+        + ministerHtml(n)
         + '<div style="margin:16px 0 0;">' + field('Also given another way', '<textarea data-ln-other rows="2" maxlength="2000"' + (n.can_write ? '' : ' disabled')
           + ' placeholder="e.g. Posted a copy in each home on Dec 5; paper copy handed to the Smith family" style="' + AREA + '">' + esc(n.other_delivery || '') + '</textarea>', true, 'printed on the proof')
           + (n.can_write ? '<div style="margin-top:6px;"><button type="button" data-ln-other-save style="' + BTN + '">Save note</button></div>' : '') + '</div>';
@@ -185,6 +209,23 @@
           }).catch(function (e) { b.disabled = false; toast('⚠️', 'Could not send it', e && e.message, '#DC2626'); });
         };
       });
+      /* Nova Scotia (2026-12-05): when and how the copy went to the Minister (Regulations s.46(3)), printed on the proof. */
+      var mc = wrap.querySelector('[data-ln-minister-save]');
+      if (mc) mc.onclick = function () {
+        var body = { method: wrap.querySelector('[data-ln-minister-method]').value, note: wrap.querySelector('[data-ln-minister-note]').value || '' };
+        var at = wrap.querySelector('[data-ln-minister-at]').value; if (at) body.at = at;
+        mc.disabled = true;
+        Api.post(BASE + '/' + n.id + '/minister-copy', body).then(function (r) {
+          toast('✅', 'Saved', '', '#16A34A'); paint(r.notice); render(main);
+        }).catch(function (e) { mc.disabled = false; toast('⚠️', 'Could not save', e && e.message, '#DC2626'); });
+      };
+      var mcx = wrap.querySelector('[data-ln-minister-clear]');
+      if (mcx) mcx.onclick = function () {
+        mcx.disabled = true;
+        Api.post(BASE + '/' + n.id + '/minister-copy', { method: 'clear' }).then(function (r) {
+          toast('✅', 'Cleared', '', '#16A34A'); paint(r.notice); render(main);
+        }).catch(function (e) { mcx.disabled = false; toast('⚠️', 'Could not save', e && e.message, '#DC2626'); });
+      };
       var save = wrap.querySelector('[data-ln-other-save]');
       if (save) save.onclick = function () {
         save.disabled = true;
@@ -225,7 +266,7 @@
     if (!data || !data.enabled) {
       main.innerHTML = '<div class="kt-section" data-ln-root>' + head
         + '<div style="background:#FEF3C7;border:1px solid #FDE68A;color:#92400E;border-radius:12px;padding:14px 16px;font-size:13px;">'
-        + esc((data && data.message) || 'Licensing notices are for Alberta agencies.') + '</div></div>';
+        + esc((data && data.message) || 'Licensing notices are not set up for this province or state.') + '</div></div>';
       return;
     }
     var list = data.notices || [], c = data.counts || {};

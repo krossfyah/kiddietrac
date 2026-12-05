@@ -4,6 +4,58 @@
         {
             "type": "new",
             "date": "2026-12-05",
+            "icon": "🦞",
+            "title": "Nova Scotia child care rules",
+            "body": "Nova Scotia agencies: choose Nova Scotia as your province and KiddieTrac uses its rules - full-day, part-day and school-age programs and family child-care homes; Room ratios warns by the youngest child (1:4, 1:6, 1:8, or 1:7 for preschoolers with toddlers over 30 months) and the room size limits; family homes are checked against the limit of 7 with your own children counted; staff checks include first aid with infant CPR and the Child Abuse Register check from age 13. The Ontario CWELCC screens are hidden.",
+            "roles": [
+                "agency_admin",
+                "centre_director"
+            ],
+            "title_fr": "Règles de garde d’enfants de la Nouvelle-Écosse",
+            "body_fr": "Agences de la Nouvelle-Écosse : choisissez la Nouvelle-Écosse comme province et KiddieTrac applique ses règles - programmes à temps plein, à temps partiel et d’âge scolaire, et services de garde en milieu familial; Ratios des salles avertit selon l’enfant le plus jeune (1:4, 1:6, 1:8, ou 1:7 pour les enfants d’âge préscolaire avec des tout-petits de plus de 30 mois) et les limites par salle; les milieux familiaux sont vérifiés selon la limite de 7 enfants, vos propres enfants compris; les vérifications du personnel comprennent les premiers soins avec RCR pour nourrissons et la vérification du Registre des mauvais traitements dès 13 ans. Les écrans ontariens du CWELCC sont masqués.",
+            "title_es": "Normas de cuidado infantil de Nueva Escocia",
+            "body_es": "Agencias de Nueva Escocia: elija Nueva Escocia como provincia y KiddieTrac aplica sus normas - programas de jornada completa, media jornada y edad escolar, y hogares de cuidado familiar; Proporciones por sala avisa según el niño más pequeño (1:4, 1:6, 1:8, o 1:7 para preescolares con niños pequeños de más de 30 meses) y los límites por sala; los hogares familiares se revisan con el límite de 7 niños, contando a sus propios hijos; las verificaciones del personal incluyen primeros auxilios con RCP infantil y la verificación del Registro de Abuso Infantil desde los 13 años. Las pantallas de CWELCC de Ontario quedan ocultas.",
+            "title_hi": "नोवा स्कोशिया के चाइल्ड केयर नियम",
+            "body_hi": "नोवा स्कोशिया की एजेंसियाँ: अपना प्रांत नोवा स्कोशिया चुनें और KiddieTrac उसके नियम लागू करता है - पूरे दिन, आधे दिन और स्कूली आयु के कार्यक्रम तथा पारिवारिक चाइल्ड-केयर होम; कमरे के अनुपात सबसे छोटे बच्चे के अनुसार चेतावनी देते हैं (1:4, 1:6, 1:8, या 30 महीने से बड़े टॉडलर के साथ प्रीस्कूलर के लिए 1:7) और कमरे की सीमा भी; पारिवारिक होम की जाँच 7 बच्चों की सीमा से होती है, आपके अपने बच्चे भी गिने जाते हैं; कर्मचारियों की जाँच में शिशु CPR सहित प्राथमिक चिकित्सा और 13 वर्ष से Child Abuse Register जाँच शामिल है। ओंटारियो की CWELCC स्क्रीन छिपा दी गई हैं।"
+        },
+        {
+            "type": "new",
+            "date": "2026-12-05",
+            "icon": "📝",
+            "title": "Nova Scotia incident reporting",
+            "body": "Nova Scotia agencies: each incident is a notable situation, a serious incident (one of the 5 kinds) or suspected abuse. A serious incident shows the 24-hour licensee and Department steps and the 7-day summary report, with reminders when they are due; suspected abuse shows the report to child protection. Everyone involved signs the summary report, and it prints one copy per child with other children's names left out.",
+            "roles": [
+                "agency_admin",
+                "centre_director",
+                "educator"
+            ],
+            "title_fr": "Déclaration des incidents en Nouvelle-Écosse",
+            "body_fr": "Agences de la Nouvelle-Écosse : chaque incident est une situation notable, un incident grave (l’un des 5 types) ou un soupçon de mauvais traitements. Un incident grave affiche les étapes de 24 heures pour le titulaire du permis et le Ministère, et le rapport sommaire de 7 jours, avec des rappels à l’échéance; un soupçon de mauvais traitements affiche le signalement à la protection de l’enfance. Toutes les personnes concernées signent le rapport sommaire, qui s’imprime en une copie par enfant sans le nom des autres enfants.",
+            "title_es": "Informes de incidentes en Nueva Escocia",
+            "body_es": "Agencias de Nueva Escocia: cada incidente es una situación notable, un incidente grave (uno de los 5 tipos) o una sospecha de abuso. Un incidente grave muestra los pasos de 24 horas para el titular de la licencia y el Departamento, y el informe resumido de 7 días, con recordatorios cuando vencen; una sospecha de abuso muestra el aviso a protección infantil. Todos los involucrados firman el informe resumido, que se imprime una copia por niño sin los nombres de los demás niños.",
+            "title_hi": "नोवा स्कोशिया में घटना की सूचना",
+            "body_hi": "नोवा स्कोशिया की एजेंसियाँ: हर घटना एक उल्लेखनीय स्थिति, गंभीर घटना (5 प्रकारों में से एक) या दुर्व्यवहार का संदेह होती है। गंभीर घटना में लाइसेंसधारी और विभाग के 24 घंटे वाले चरण और 7 दिन की सारांश रिपोर्ट दिखती है, समय आने पर याद दिलाया जाता है; दुर्व्यवहार के संदेह में बाल संरक्षण को सूचना देने का चरण दिखता है। शामिल सभी लोग सारांश रिपोर्ट पर हस्ताक्षर करते हैं, और यह हर बच्चे के लिए अलग प्रति में छपती है जिसमें दूसरे बच्चों के नाम नहीं होते।"
+        },
+        {
+            "type": "improved",
+            "date": "2026-12-05",
+            "icon": "📋",
+            "title": "Licensing notices for Nova Scotia",
+            "body": "Nova Scotia agencies can now record a notice from licensing, send it on to parents and educators, and note when the copy went to the Minister - all printed on the proof of delivery.",
+            "roles": [
+                "agency_admin",
+                "centre_director"
+            ],
+            "title_fr": "Avis de délivrance de permis pour la Nouvelle-Écosse",
+            "body_fr": "Les agences de la Nouvelle-Écosse peuvent maintenant consigner un avis de l’autorité de délivrance des permis, le transmettre aux parents et au personnel, et noter quand la copie a été envoyée au ministre - le tout imprimé sur la preuve de transmission.",
+            "title_es": "Avisos de licencias para Nueva Escocia",
+            "body_es": "Las agencias de Nueva Escocia ya pueden registrar un aviso de licencias, enviarlo a padres y educadores, y anotar cuándo se envió la copia al Ministro - todo impreso en el comprobante de entrega.",
+            "title_hi": "नोवा स्कोशिया के लिए लाइसेंसिंग सूचनाएँ",
+            "body_hi": "नोवा स्कोशिया की एजेंसियाँ अब लाइसेंसिंग की सूचना दर्ज कर सकती हैं, उसे माता-पिता और शिक्षकों को भेज सकती हैं, और लिख सकती हैं कि मंत्री को प्रति कब भेजी गई - यह सब डिलीवरी के प्रमाण पर छपता है।"
+        },
+        {
+            "type": "new",
+            "date": "2026-12-05",
             "icon": "🧮",
             "title": "Alberta ratios and group sizes",
             "body": "Alberta agencies: Room ratios now checks facility rooms against the Alberta regulation - the ratio and group size for the age of most children, infants in mixed groups, two adults on site from 7 children, and room settings looser than the rule. Shown as warnings (Check staffing) for now; nothing new is alerted.",

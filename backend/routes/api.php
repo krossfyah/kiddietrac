@@ -1626,6 +1626,9 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::get('/incidents', [IncidentController::class, 'index']);
             Route::get('/incidents/{id}', [IncidentController::class, 'show'])->where('id', '[0-9]+');
             Route::get('/incidents/{id}/report.pdf', [IncidentController::class, 'reportPdf'])->where('id', '[0-9]+');
+            // Nova Scotia (2026-12-05): staff involved read the steps and sign the summary report as themselves.
+            Route::get('/incidents/{id}/ns', [\App\Http\Controllers\Api\NovaScotiaIncidentController::class, 'show'])->whereNumber('id');
+            Route::post('/incidents/{id}/ns-sign', [\App\Http\Controllers\Api\NovaScotiaIncidentController::class, 'sign'])->whereNumber('id')->middleware('throttle:20,1,r-nssign');
             Route::get('/awards', [\App\Http\Controllers\Api\AwardController::class, 'index']);
             Route::get('/awards/roster', [\App\Http\Controllers\Api\AwardController::class, 'roster']);
             Route::get('/observations', [AiObservationController::class, 'index']);
@@ -1832,6 +1835,11 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::post('/incidents/{id}/alberta',              [\App\Http\Controllers\Api\AlbertaIncidentController::class, 'record'])->whereNumber('id');
             Route::get('/incidents/{id}/alberta-report.pdf',    [\App\Http\Controllers\Api\AlbertaIncidentController::class, 'reportPdf'])->whereNumber('id');
             Route::get('/incidents/{id}/alberta-notice.pdf',    [\App\Http\Controllers\Api\AlbertaIncidentController::class, 'noticePdf'])->whereNumber('id');
+            // Nova Scotia incidents (2026-12-05): notable situation / serious incident / suspected abuse steps + each child's summary report.
+            Route::get('/incidents/{id}/ns',                    [\App\Http\Controllers\Api\NovaScotiaIncidentController::class, 'show'])->whereNumber('id');
+            Route::post('/incidents/{id}/ns',                   [\App\Http\Controllers\Api\NovaScotiaIncidentController::class, 'record'])->whereNumber('id')->middleware('throttle:60,1,r-nsinc');
+            Route::post('/incidents/{id}/ns-sign',              [\App\Http\Controllers\Api\NovaScotiaIncidentController::class, 'sign'])->whereNumber('id')->middleware('throttle:20,1,r-nssign');
+            Route::get('/incidents/{id}/ns-summary.pdf',        [\App\Http\Controllers\Api\NovaScotiaIncidentController::class, 'summaryPdf'])->whereNumber('id');
             // Complaints log (2026-12-04): any agency; Alberta day home agencies send the month's record to the ministry.
             Route::get('/complaints',                            [\App\Http\Controllers\Api\ComplaintController::class, 'index']);
             Route::get('/complaints/monthly-record',             [\App\Http\Controllers\Api\ComplaintController::class, 'monthlyRecord']);
@@ -1845,6 +1853,7 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::get('/licensing-notices/{id}',                [\App\Http\Controllers\Api\LicensingNoticeController::class, 'show'])->whereNumber('id');
             Route::post('/licensing-notices/{id}/send',          [\App\Http\Controllers\Api\LicensingNoticeController::class, 'send'])->whereNumber('id')->middleware('throttle:20,1,r-licnotice');
             Route::post('/licensing-notices/{id}/delivery',      [\App\Http\Controllers\Api\LicensingNoticeController::class, 'delivery'])->whereNumber('id');
+            Route::post('/licensing-notices/{id}/minister-copy', [\App\Http\Controllers\Api\LicensingNoticeController::class, 'ministerCopy'])->whereNumber('id');   // Nova Scotia s.46(3)
             // Alberta funding claims (2026-12-04): Affordability Grant claim sheet + Workforce Supports hours, exported for the licensing portal.
             Route::get('/ab-funding',                            [\App\Http\Controllers\Api\AlbertaFundingController::class, 'index']);
             Route::get('/ab-funding/claim',                      [\App\Http\Controllers\Api\AlbertaFundingController::class, 'claim']);
@@ -4258,11 +4267,12 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
 
     // Compliance: CWELCC, retention, cert/check renewal calendar
     Route::middleware('role:centre_director,agency_admin,platform_admin')->group(function () {
-        Route::get ('/compliance/cwelcc/families',         [\App\Http\Controllers\Api\ComplianceController::class, 'cwelccFamilies']);
-        Route::patch('/compliance/cwelcc/families/{id}',   [\App\Http\Controllers\Api\ComplianceController::class, 'setCwelccEnrolment']);
-        Route::get ('/compliance/cwelcc/monthly',          [\App\Http\Controllers\Api\ComplianceController::class, 'cwelccMonthlyReport']);
-        Route::get ('/compliance/cwelcc/monthly/pdf',      [\App\Http\Controllers\Api\ComplianceController::class, 'cwelccMonthlyPdf']);
-        Route::get ('/compliance/cwelcc/monthly/csv',      [\App\Http\Controllers\Api\ComplianceController::class, 'cwelccMonthlyCsv']);
+        // CWELCC is Ontario's funding: a province that hides it (Nova Scotia) gets a 404 here (App\Http\Middleware\JurisdictionHides, 2026-12-05).
+        Route::get ('/compliance/cwelcc/families',         [\App\Http\Controllers\Api\ComplianceController::class, 'cwelccFamilies'])->middleware(\App\Http\Middleware\JurisdictionHides::class . ':cwelcc');
+        Route::patch('/compliance/cwelcc/families/{id}',   [\App\Http\Controllers\Api\ComplianceController::class, 'setCwelccEnrolment'])->middleware(\App\Http\Middleware\JurisdictionHides::class . ':cwelcc');
+        Route::get ('/compliance/cwelcc/monthly',          [\App\Http\Controllers\Api\ComplianceController::class, 'cwelccMonthlyReport'])->middleware(\App\Http\Middleware\JurisdictionHides::class . ':cwelcc');
+        Route::get ('/compliance/cwelcc/monthly/pdf',      [\App\Http\Controllers\Api\ComplianceController::class, 'cwelccMonthlyPdf'])->middleware(\App\Http\Middleware\JurisdictionHides::class . ':cwelcc');
+        Route::get ('/compliance/cwelcc/monthly/csv',      [\App\Http\Controllers\Api\ComplianceController::class, 'cwelccMonthlyCsv'])->middleware(\App\Http\Middleware\JurisdictionHides::class . ':cwelcc');
         // Provincial fee subsidies (2026-09-29): one per child at a time; invoices deduct them.
         Route::get   ('/compliance/subsidies',            [\App\Http\Controllers\Api\SubsidyController::class, 'index']);
         Route::get   ('/compliance/subsidies/csv',        [\App\Http\Controllers\Api\SubsidyController::class, 'csv']);
@@ -4338,7 +4348,7 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
         Route::post('/safe-arrival/test-call',          [\App\Http\Controllers\Api\SafeArrivalController::class, 'testCall'])->middleware('throttle:5,60,r-safe-arrival-test-call');
         // The family record's subsidy history, and CWELCC enrolment changes as dated periods.
         Route::get   ('/compliance/families/{id}/subsidies', [\App\Http\Controllers\Api\SubsidyController::class, 'familyHistory'])->where('id', '[0-9]+');
-        Route::post  ('/compliance/families/{id}/cwelcc',    [\App\Http\Controllers\Api\SubsidyController::class, 'familyCwelcc'])->where('id', '[0-9]+');
+        Route::post  ('/compliance/families/{id}/cwelcc',    [\App\Http\Controllers\Api\SubsidyController::class, 'familyCwelcc'])->where('id', '[0-9]+')->middleware(\App\Http\Middleware\JurisdictionHides::class . ':cwelcc');
         Route::get ('/compliance/retention',               [\App\Http\Controllers\Api\ComplianceController::class, 'retentionReport']);
         Route::get ('/compliance/expiry-calendar',         [\App\Http\Controllers\Api\ComplianceController::class, 'expiryCalendar']);
     });
@@ -4421,7 +4431,7 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
         Route::get('/exports/children',                [\App\Http\Controllers\Api\ExportsController::class, 'children']);
         Route::get('/exports/payroll',                 [\App\Http\Controllers\Api\ExportsController::class, 'payroll']);
         Route::get('/exports/background-checks',       [\App\Http\Controllers\Api\ExportsController::class, 'backgroundChecks']);
-        Route::get('/exports/cwelcc-monthly',     [\App\Http\Controllers\Api\ExportsController::class, 'cwelccMonthly']);
+        Route::get('/exports/cwelcc-monthly',     [\App\Http\Controllers\Api\ExportsController::class, 'cwelccMonthly'])->middleware(\App\Http\Middleware\JurisdictionHides::class . ':cwelcc');
         Route::get('/exports/forms/{id}/responses',    [\App\Http\Controllers\Api\ExportsController::class, 'formResponses']);
     });
 

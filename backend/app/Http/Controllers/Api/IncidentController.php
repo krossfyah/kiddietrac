@@ -62,6 +62,8 @@ class IncidentController extends Controller
             'witnesses.*.role'      => 'nullable|string|max:60',
             'body_parts_affected'   => 'nullable|array',
             'ab_reportable_type'    => 'nullable|string|max:40',   // Alberta only (App\Support\AlbertaIncidents)
+            'ns_category'           => 'nullable|string|max:20',   // Nova Scotia only (App\Support\NovaScotiaIncidents)
+            'ns_serious_type'       => 'nullable|string|max:40',
         ]);
         // SECURITY (v22p94): only the child's centre staff may file an incident.
         abort_unless($this->canAccessChildId($request->user(), (int) $data['child_id']), 403);
@@ -89,6 +91,21 @@ class IncidentController extends Controller
             && isset(\App\Support\AlbertaIncidents::types()[$abType])) {
             $data['ab_reportable_type'] = $abType;
             $data['is_serious_occurrence'] = true;
+        }
+        /* NOVA SCOTIA CATEGORY (2026-12-05): notable situation / serious incident (one of 5 kinds) / suspected abuse, kept in
+           incident_ns for a Nova Scotia agency only. Serious or abuse makes the incident serious and starts the clock. */
+        $nsCat = $data['ns_category'] ?? null;
+        $nsType = $data['ns_serious_type'] ?? null;
+        unset($data['ns_category'], $data['ns_serious_type']);
+        $nsAgency = (int) DB::table('centres')->where('id', $centreId)->value('agency_id');
+        $nsRow = null;
+        if ($nsCat && \App\Support\NovaScotiaIncidents::applies($nsAgency) && in_array($nsCat, \App\Support\NovaScotiaIncidents::CATEGORIES, true)) {
+            $nsTypes = (array) (\App\Support\NovaScotiaIncidents::config()['serious_types'] ?? []);
+            if ($nsCat === 'serious' && ! isset($nsTypes[$nsType])) {
+                return response()->json(['message' => 'Choose which kind of serious incident.', 'errors' => ['ns_serious_type' => ['Choose one.']]], 422);
+            }
+            $nsRow = ['agency_id' => $nsAgency, 'category' => $nsCat, 'serious_type' => $nsCat === 'serious' ? $nsType : null, 'created_at' => now(), 'updated_at' => now()];
+            if ($nsCat !== 'notable') $data['is_serious_occurrence'] = true;
         }
 
         /* room_id is NOT NULL with no default, and the form does not send one —
@@ -134,6 +151,7 @@ class IncidentController extends Controller
             'recorded_by_id' => $request->user()->id,
             'status'         => 'draft',
         ]));
+        if ($nsRow) DB::table('incident_ns')->insert($nsRow + ['incident_id' => $incident->id]);
 
         return response()->json(['data' => $incident], 201);
     }
@@ -470,6 +488,10 @@ class IncidentController extends Controller
         $incident->setAttribute('signature_stamps', $stamps);
         // Alberta agencies: the Child Care Connect steps (App\Support\AlbertaIncidents). Staff only; null elsewhere.
         $incident->setAttribute('alberta', $this->isStaff($request->user()) ? \App\Support\AlbertaIncidents::summary($incident, $stampAg) : null);
+        // Nova Scotia agencies: the notable / serious / abuse steps (App\Support\NovaScotiaIncidents). Staff only; absent elsewhere.
+        if ($this->isStaff($request->user()) && \App\Support\NovaScotiaIncidents::applies($stampAg)) {
+            $incident->setAttribute('nova_scotia', \App\Support\NovaScotiaIncidents::summary($incident, $stampAg));
+        }
 
         return response()->json(['data' => $incident]);
     }

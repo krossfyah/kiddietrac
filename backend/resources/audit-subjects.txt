@@ -138,10 +138,14 @@ director/immunizations/{id}#id | immunizations
 director/incidents/{id}#id | incidents
 director/incidents/{id}/close#id | incidents
 director/incidents/{id}/alberta#id | incidents
+director/incidents/{id}/ns#id | incidents
+director/incidents/{id}/ns-sign#id | incidents
+director/incidents/{id}/ns-summary.pdf#id | incidents
 director/complaints/{id}#id | complaints
 director/complaints/{id}/notes#id | complaints
 director/licensing-notices/{id}/send#id | licensing_notices
 director/licensing-notices/{id}/delivery#id | licensing_notices
+director/licensing-notices/{id}/minister-copy#id | licensing_notices
 director/incidents/{id}/email#id | incidents
 director/incidents/{id}/notes#id | incidents
 director/incidents/{id}/notify-parent#id | incidents
@@ -528,6 +532,8 @@ provider/incidents/{id}/notes#id | incidents
 provider/incidents/{id}/report.pdf#id | incidents
 provider/incidents/{id}/status#id | incidents
 provider/incidents/{id}/submit#id | incidents
+provider/incidents/{id}/ns#id | incidents
+provider/incidents/{id}/ns-sign#id | incidents
 provider/late-events/{id}/decide#id | late_events
 provider/lesson-plan-templates/{id}#id | lesson_plan_templates
 provider/lesson-plan-templates/{id}/used#id | lesson_plan_templates

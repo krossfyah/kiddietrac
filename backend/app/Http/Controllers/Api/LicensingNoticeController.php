@@ -39,6 +39,12 @@ use Illuminate\Support\Str;
  *   POST /director/licensing-notices/{id}/send       {audience: educators|parents} send a part not sent yet
  *   POST /director/licensing-notices/{id}/delivery   {other_delivery} other ways it was given (posted, paper, mail)
  *   GET  /director/licensing-notices/{id}/proof      ?format=pdf|csv  proof of delivery
+ *   POST /director/licensing-notices/{id}/minister-copy {at?, method, note?} the copy sent to the Minister (Nova Scotia)
+ *
+ * NOVA SCOTIA (2026-12-05): the CA-NS profile has 'licensing_notices' too - Regulations s.46: parents told in writing as soon
+ * as practicable (no day count, so nothing is due or late), by mail or posted, with a COPY TO THE MINISTER, kept here as
+ * proof ('copy_to_minister'). Its kinds of notice are the s.46(1) list (profile 'kinds'). Alberta's 2- and 3-day deadlines
+ * and its kinds stay Alberta's: nothing about an Alberta notice changes.
  */
 class LicensingNoticeController extends Controller
 {
@@ -61,7 +67,7 @@ class LicensingNoticeController extends Controller
         $agencyId = (int) $this->resolveAgencyId($request);
         abort_unless($agencyId > 0, 422, 'Choose an agency first.');
         $rules = self::rules($agencyId);
-        abort_unless(self::applies($agencyId), 404, 'Licensing notices are for Alberta agencies.');
+        abort_unless(self::applies($agencyId), 404, 'Licensing notices are not set up for this province or state.');
 
         return [$agencyId, CentreScope::ids($request, $agencyId), AgencyTime::tz($agencyId) ?: 'America/Toronto', $rules];
     }
@@ -76,6 +82,14 @@ class LicensingNoticeController extends Controller
     public static function rules(int $agencyId): array
     {
         return (array) (Jurisdictions::profile(Jurisdictions::codeFor($agencyId))['licensing_notices'] ?? []);
+    }
+
+    /** The kinds of notice for this agency: its profile's list (Nova Scotia s.46), else the Alberta list. */
+    public static function kinds(int $agencyId): array
+    {
+        $k = self::rules($agencyId)['kinds'] ?? null;
+
+        return is_array($k) && $k ? $k : self::KINDS;
     }
 
     private function find(Request $request, int $id): array
@@ -93,7 +107,7 @@ class LicensingNoticeController extends Controller
         // Outside Alberta the list says so quietly (the menu gate asks it on every agency switch; a 404 there would
         // surface as an error). Nothing is read; every other route is a 404.
         if (! self::applies((int) $this->resolveAgencyId($request))) {
-            return response()->json(['enabled' => false, 'message' => 'Licensing notices are for Alberta agencies.']);
+            return response()->json(['enabled' => false, 'message' => 'Licensing notices are not set up for this province or state.']);
         }
         [$agencyId, $scope, $tz, $rules] = $this->ctx($request);
         $q = DB::table('licensing_notices')->where('agency_id', $agencyId);
@@ -116,7 +130,7 @@ class LicensingNoticeController extends Controller
                     || in_array($r['parents']['state'], ['not_sent', 'due', 'overdue'], true))->count(),
                 'late' => $rows->filter(fn ($r) => $r['educators']['state'] === 'late' || $r['parents']['state'] === 'late')->count(),
             ],
-            'kinds' => self::KINDS,
+            'kinds' => self::kinds($agencyId),
             'centres' => $centres->map(fn ($c) => ['id' => (int) $c->id, 'name' => $c->name])->values(),
             'agency_wide' => $scope === null,
             'rules' => $rules ?: null,
@@ -153,10 +167,11 @@ class LicensingNoticeController extends Controller
         }
         unset($x);
 
-        return [
+        $kinds = self::kinds((int) $n->agency_id) + self::KINDS;
+        $out = [
             'id' => (int) $n->id,
             'ref' => 'LN-' . str_pad((string) $n->id, 4, '0', STR_PAD_LEFT),
-            'kind' => $n->kind, 'kind_label' => self::KINDS[$n->kind] ?? $n->kind,
+            'kind' => $n->kind, 'kind_label' => $kinds[$n->kind] ?? $n->kind,
             'title' => $n->title, 'summary' => $n->summary,
             'received_on' => $n->received_on,
             'centre_id' => $n->centre_id ? (int) $n->centre_id : null,
@@ -167,6 +182,14 @@ class LicensingNoticeController extends Controller
             'can_write' => CentreScope::canWrite($scope, $n->centre_id),
             'created_at' => Carbon::parse($n->created_at, 'UTC')->tz($tz)->toIso8601String(),
         ];
+        // Nova Scotia: the copy to the Minister (s.46(3)). Only where the profile asks for it, so other notices keep their shape.
+        if (! empty(self::rules((int) $n->agency_id)['copy_to_minister'])) {
+            $out['minister_copy'] = ['required' => true,
+                'at' => ! empty($n->minister_copy_at) ? Carbon::parse($n->minister_copy_at, 'UTC')->tz($tz)->toIso8601String() : null,
+                'method' => $n->minister_copy_method ?? null, 'note' => $n->minister_copy_note ?? null];
+        }
+
+        return $out;
     }
 
     private function readCount(int $annId): int
@@ -178,7 +201,7 @@ class LicensingNoticeController extends Controller
     {
         [$agencyId, $scope, $tz, $rules] = $this->ctx($request);
         $d = $request->validate([
-            'kind' => ['required', 'in:' . implode(',', array_keys(self::KINDS))],
+            'kind' => ['required', 'in:' . implode(',', array_keys(self::kinds($agencyId)))],
             'title' => ['required', 'string', 'max:160'],
             'summary' => ['nullable', 'string', 'max:4000'],
             'received_on' => ['required', 'date_format:Y-m-d'],
@@ -280,6 +303,32 @@ class LicensingNoticeController extends Controller
         return response()->json(['notice' => $this->detail(DB::table('licensing_notices')->where('id', $id)->first(), $tz, $scope)]);
     }
 
+    /** POST /{id}/minister-copy {at?, method, note?} - Nova Scotia: when and how the copy went to the Minister (s.46(3)). method 'clear' undoes it. */
+    public function ministerCopy(Request $request, int $id): JsonResponse
+    {
+        [$n, $agencyId, $scope, $tz, $rules] = $this->find($request, $id);
+        abort_unless(! empty($rules['copy_to_minister']), 404);
+        abort_unless(CentreScope::canWrite($scope, $n->centre_id), 403, 'You can only change notices for your own locations.');
+        $d = $request->validate(['at' => ['nullable', 'date_format:Y-m-d\TH:i'], 'method' => ['required', 'in:email,mail,online,hand,other,clear'],
+            'note' => ['nullable', 'string', 'max:500']]);
+        if ($d['method'] === 'clear') {
+            DB::table('licensing_notices')->where('id', $id)->update(['minister_copy_at' => null, 'minister_copy_method' => null, 'minister_copy_note' => null,
+                'minister_copy_by_id' => null, 'updated_at' => now()]);
+        } else {
+            $at = ! empty($d['at']) ? Carbon::createFromFormat('Y-m-d\TH:i', $d['at'], $tz) : Carbon::now($tz);
+            if ($at->gt(Carbon::now($tz)->addMinutes(5))) return response()->json(['message' => 'That time is in the future.', 'errors' => ['at' => ['In the future.']]], 422);
+            if ($at->toDateString() < (string) $n->received_on) return response()->json(['message' => 'That is before the notice was received.', 'errors' => ['at' => ['Too early.']]], 422);
+            DB::table('licensing_notices')->where('id', $id)->update(['minister_copy_at' => $at->copy()->utc(), 'minister_copy_method' => $d['method'],
+                'minister_copy_note' => trim((string) ($d['note'] ?? '')) ?: null, 'minister_copy_by_id' => $request->user()->id, 'updated_at' => now()]);
+        }
+        \App\Support\Audit::write([
+            'user_id' => $request->user()->id, 'agency_id' => $agencyId, 'action' => 'licensing_notice.minister_copy', 'entity_type' => 'licensing_notice', 'entity_id' => (int) $id,
+            'payload' => json_encode(['method' => $d['method']]), 'created_at' => now(),
+        ]);
+
+        return response()->json(['notice' => $this->detail(DB::table('licensing_notices')->where('id', $id)->first(), $tz, $scope)]);
+    }
+
     /**
      * Send one audience as an announcement through the house channels (bell + push + email; AnnouncementController
      * ::sendFamilyNotice is its public send). Parents always get email: the rule allows a portal only when the
@@ -288,7 +337,7 @@ class LicensingNoticeController extends Controller
     private function sendPart(object $n, string $who, $sender, string $tz): int
     {
         $agencyId = (int) $n->agency_id;
-        $kind = self::KINDS[$n->kind] ?? 'Licensing notice';
+        $kind = (self::kinds($agencyId) + self::KINDS)[$n->kind] ?? 'Licensing notice';
         $where = $n->centre_id ? (string) DB::table('centres')->where('id', $n->centre_id)->value('name') : null;
         $title = mb_substr('Licensing notice: ' . $n->title, 0, 200);
         $body = '<p><strong>' . e($kind) . '</strong>' . ($where ? ' — ' . e($where) : ' — the agency as a whole') . '</p>'
@@ -422,6 +471,8 @@ class LicensingNoticeController extends Controller
                     $p['due_on'] ? 'Due by ' . Carbon::parse($p['due_on'])->format('M j, Y') : '', $p['state'] === 'late' ? 'Sent late' : '']);
             }
             if ($x['other_delivery']) fputcsv($h, ['Also given', $x['other_delivery']]);
+            if (! empty($x['minister_copy'])) fputcsv($h, ['Copy to the Minister', $x['minister_copy']['at'] ? $fmt($x['minister_copy']['at']) : 'Not recorded',
+                (string) ($x['minister_copy']['method'] ?? ''), (string) ($x['minister_copy']['note'] ?? '')]);
             fputcsv($h, []);
             fputcsv($h, ['Audience', 'Name', 'Family', 'Email', 'Delivered in the app', 'Read in the app', 'Email', 'Email sent', 'Email opened']);
             foreach (['educators' => 'Educator', 'parents' => 'Parent'] as $who => $label) {

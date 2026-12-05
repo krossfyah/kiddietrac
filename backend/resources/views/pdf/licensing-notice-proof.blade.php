@@ -60,6 +60,7 @@
     </td></tr>
   @endforeach
   @if($x['other_delivery'])<tr><td class="k">Also given</td><td>{!! nl2br(e($x['other_delivery'])) !!}</td></tr>@endif
+  @if(! empty($x['minister_copy']))<tr><td class="k">Copy to the Minister</td><td>@if($x['minister_copy']['at']){{ \Illuminate\Support\Carbon::parse($x['minister_copy']['at'])->format('M j, Y g:i A') }}@if($x['minister_copy']['method']) · {{ ucfirst($x['minister_copy']['method']) }}@endif @if($x['minister_copy']['note'])<br>{{ $x['minister_copy']['note'] }}@endif @else <span class="late">Not recorded yet</span>@endif</td></tr>@endif
 </table>
 @if($x['summary'])<div class="notice"><b>What the notice says:</b> {!! nl2br(e($x['summary'])) !!}</div>@endif
 <div class="notice">Each person below was sent the notice in the KiddieTrac app (bell and phone notification) and by email to the address on their account.

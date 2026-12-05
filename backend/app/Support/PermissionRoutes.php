@@ -166,6 +166,7 @@ final class PermissionRoutes
         'POST api/v1/director/licensing-notices' => 'licensing.notices',
         'POST api/v1/director/licensing-notices/{id}/send' => 'licensing.notices',
         'POST api/v1/director/licensing-notices/{id}/delivery' => 'licensing.notices',
+        'POST api/v1/director/licensing-notices/{id}/minister-copy' => 'licensing.notices',   // Nova Scotia s.46(3)
         'GET api/v1/director/ab-funding' => 'funding.manage',
         'GET api/v1/director/ab-funding/claim' => 'funding.manage',
         'GET api/v1/director/ab-funding/claim/export' => 'funding.manage',
@@ -176,9 +177,13 @@ final class PermissionRoutes
         'GET api/v1/director/incidents/{id}/alberta' => 'incidents.view',
         'GET api/v1/director/incidents/{id}/alberta-report.pdf' => 'incidents.view',
         'GET api/v1/director/incidents/{id}/alberta-notice.pdf' => 'incidents.view',
+        'GET api/v1/director/incidents/{id}/ns' => 'incidents.view',   // Nova Scotia incident steps (2026-12-05)
+        'GET api/v1/director/incidents/{id}/ns-summary.pdf' => 'incidents.view',
+        'POST api/v1/director/incidents/{id}/ns-sign' => 'incidents.view',
         'POST api/v1/household/{centre}/own-children' => 'credentials.own',
         'DELETE api/v1/household-own-children/{id}' => 'credentials.own',
         'POST api/v1/director/incidents/{id}/alberta' => 'incidents.review',
+        'POST api/v1/director/incidents/{id}/ns' => 'incidents.review',   // Nova Scotia incident steps (2026-12-05)
         'GET api/v1/compliance/privacy-requests' => 'privacy.manage',
         'GET api/v1/compliance/privacy-requests/subjects' => 'privacy.manage',
         'GET api/v1/compliance/privacy-requests/{id}' => 'privacy.manage',
@@ -432,6 +437,7 @@ final class PermissionRoutes
         'GET api/v1/provider/children/{child}/emergency-card/print-link' => 'children.view',
         'GET api/v1/provider/children/{child}/notes' => 'observations.view',
         'GET api/v1/provider/children/{child}/parent-contacts' => 'children.view',
+        'GET api/v1/provider/incidents/{id}/ns' => 'incidents.view',   // Nova Scotia incident steps (2026-12-05)
         'GET api/v1/provider/files' => 'files.share',
         'GET api/v1/provider/files/recipients' => 'files.share',
         'GET api/v1/provider/files/settings' => 'files.share',
@@ -903,6 +909,7 @@ final class PermissionRoutes
         'POST api/v1/provider/announcements/state' => 'announcements.create',
         'POST api/v1/provider/announcements/{id}/done' => 'announcements.create',
         'POST api/v1/provider/announcements/{id}/resend' => 'announcements.create',
+        'POST api/v1/provider/incidents/{id}/ns-sign' => 'incidents.view',   // Nova Scotia: a staff member involved signs the summary report (2026-12-05)
         'POST api/v1/provider/chats/{conversation}/call' => 'messages.use',
         'POST api/v1/provider/chats/{conversation}/text-email' => 'messages.use',
         'POST api/v1/provider/children/{child}/message-parents' => 'children.view',
