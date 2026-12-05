@@ -27,6 +27,10 @@ use Illuminate\Support\Facades\DB;
  *   GET  /director/ab-funding/claim/export       ?centre_id&month&format=pdf|csv
  *   POST /director/ab-funding/registered-hours   {centre_id, child_id, month, hours} from that month on
  *   POST /director/ab-funding/claim/entered      {centre_id, month, portal_ref?} snapshot what was entered (kept 6 years)
+ *   GET  /director/ab-funding/schedule           ?centre_id  the location's Schedule A fees (in force + history)
+ *   POST /director/ab-funding/schedule           {centre_id, effective_from, fees: {category: {full, part}}} new fees from a date
+ *   POST /director/ab-funding/absences           {centre_id, child_id, month, note, approval_ref?} approved absence
+ *   DELETE /director/ab-funding/absences         {centre_id, child_id, month} remove it
  *   GET  /director/ab-funding/workforce          ?month&centre_id  Workforce Supports hours
  *   GET  /director/ab-funding/workforce/export   ?month&centre_id  CSV
  *   GET  /platform/ab-funding-settings           the figures (platform admins)
@@ -182,22 +186,24 @@ class AlbertaFundingController extends Controller
         $s = AlbertaAffordability::settings();
         $file = 'affordability-claim-' . preg_replace('/[^a-z0-9]+/', '-', strtolower((string) $c->name)) . '-' . $month;
         $catLabel = ['full' => 'Full time (100+ h)', 'part' => 'Part time (50-99 h)', 'under' => 'Under 50 h', 'preschool' => 'Preschool'];
-        $statusLabel = ['claim' => 'Claim', 'zero' => 'Zero attendance hours', 'not_set' => 'Registered hours not set', 'not_eligible' => 'Not eligible'];
+        $statusLabel = ['claim' => 'Claim', 'approved_absence' => 'Approved absence', 'zero' => 'Zero attendance hours', 'not_set' => 'Registered hours not set', 'not_eligible' => 'Not eligible'];
 
         if ($fmt === 'csv') {
             $h = fopen('php://temp', 'r+');
             fputcsv($h, ['Affordability Grant claim sheet', $c->name, Carbon::parse($month . '-01')->format('F Y'), 'Licence ' . ($c->license_number ?: '-')]);
             fputcsv($h, ['Child', 'Reference', 'Birthdate', 'Age category', 'Registered hours', 'Hours category', 'Claim', 'Days attended', 'Hours attended',
-                'Parent fee charged', 'Supplemental fees', 'Fee limit', 'Preschool reduction', 'Parent / guardian', 'Phone', 'Email', 'Notes']);
+                'Parent fee charged', 'Supplemental fees', 'Fee limit', 'Preschool reduction', 'Estimated grant (the portal\'s figure is final)', 'Parent / guardian', 'Phone', 'Email', 'Notes']);
             foreach ($sheet['lines'] as $l) {
                 $p = $l['parents'][0] ?? ['name' => '', 'phone' => '', 'email' => ''];
                 fputcsv($h, [$l['name'], $l['ref'], $l['date_of_birth'], $l['age_label'], $l['registered_hours'], $catLabel[$l['hours_category']] ?? '',
                     $statusLabel[$l['status']] ?? $l['status'], $l['attended_days'], $l['attended_hours'], number_format($l['parent_fee'], 2, '.', ''),
                     number_format($l['supplemental_fees'], 2, '.', ''), $l['fee_cap'] === null ? '' : number_format($l['fee_cap'], 2, '.', ''),
                     $l['preschool_grant'] === null ? '' : number_format($l['preschool_grant'], 2, '.', ''),
+                    $l['estimated_grant'] === null ? '' : number_format($l['estimated_grant'], 2, '.', ''),
                     $p['name'], $p['phone'], $p['email'], implode(' ', $l['flags'])]);
             }
             fputcsv($h, []);
+            fputcsv($h, ['Estimated grant total', number_format($sheet['totals']['estimated_total'], 2, '.', ''), 'Estimate - the portal\'s figure is final']);
             foreach (AlbertaAffordability::unconfirmed($s) as $label) fputcsv($h, ['To be confirmed', $label]);
             fputcsv($h, ['Source', $s['source']]);
             rewind($h);
@@ -218,6 +224,86 @@ class AlbertaFundingController extends Controller
         $dompdf->render();
 
         return response($dompdf->output(), 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="' . $file . '.pdf"']);
+    }
+
+    // ---- Schedule A fees and approved absences (Anthony, 2026-12-05) -------------------------------------------------
+
+    public function schedule(Request $request): JsonResponse
+    {
+        [$agencyId, $scope, $tz] = $this->ctx($request);
+        $c = $this->centre($request, $agencyId, $scope);
+        $hist = DB::table('ab_schedule_fees as f')->leftJoin('users as u', 'u.id', '=', 'f.set_by_id')->where('f.agency_id', $agencyId)
+            ->where('f.centre_id', $c->id)->orderByDesc('f.effective_from')->orderByDesc('f.id')->limit(200)
+            ->get(['f.age_category', 'f.full_time_fee', 'f.part_time_fee', 'f.effective_from', 'f.created_at', 'u.first_name', 'u.last_name']);
+
+        return response()->json([
+            'centre' => ['id' => (int) $c->id, 'name' => $c->name, 'preschool' => $c->license_type === 'ab_preschool'],
+            'categories' => array_diff_key(AlbertaAffordability::AGE_CATEGORIES, ['school' => 1]),
+            'in_force' => AlbertaAffordability::scheduleFees((int) $c->id, Carbon::now($tz)->toDateString()),
+            'history' => $hist->map(fn ($r) => ['category' => $r->age_category, 'full' => $r->full_time_fee, 'part' => $r->part_time_fee,
+                'from' => $r->effective_from, 'by' => trim(($r->first_name ?? '') . ' ' . ($r->last_name ?? '')) ?: null,
+                'at' => Carbon::parse($r->created_at, 'UTC')->setTimezone($tz)->format('M j, Y')])->values(),
+            'part_time_pct' => AlbertaAffordability::settings()['part_time_funding_pct'],
+        ]);
+    }
+
+    public function saveSchedule(Request $request): JsonResponse
+    {
+        [$agencyId, $scope, $tz] = $this->ctx($request);
+        $d = $request->validate(['centre_id' => ['required', 'integer'], 'effective_from' => ['required', 'date_format:Y-m-d'],
+            'fees' => ['required', 'array'], 'fees.*.full' => ['nullable', 'numeric', 'min:0', 'max:20000'], 'fees.*.part' => ['nullable', 'numeric', 'min:0', 'max:20000']]);
+        $c = $this->centre($request, $agencyId, $scope);
+        $cats = array_diff_key(AlbertaAffordability::AGE_CATEGORIES, ['school' => 1]);
+        $rows = [];
+        foreach ((array) $d['fees'] as $cat => $f) {
+            abort_unless(isset($cats[$cat]), 422, 'Unknown age category.');
+            $full = isset($f['full']) && $f['full'] !== '' ? round((float) $f['full'], 2) : null;
+            $part = isset($f['part']) && $f['part'] !== '' ? round((float) $f['part'], 2) : null;
+            if ($full === null && $part === null) continue;
+            $rows[] = ['agency_id' => $agencyId, 'centre_id' => (int) $c->id, 'age_category' => $cat, 'full_time_fee' => $full, 'part_time_fee' => $part,
+                'effective_from' => $d['effective_from'], 'set_by_id' => $request->user()?->id, 'created_at' => now(), 'updated_at' => now()];
+        }
+        abort_unless($rows, 422, 'Enter at least one fee.');
+        DB::table('ab_schedule_fees')->insert($rows);
+
+        return response()->json(['ok' => true, 'message' => 'Schedule A fees saved from ' . Carbon::parse($d['effective_from'])->format('M j, Y') . '.']);
+    }
+
+    public function setAbsence(Request $request): JsonResponse
+    {
+        [$agencyId, $scope, $tz] = $this->ctx($request);
+        $d = $request->validate(['centre_id' => ['required', 'integer'], 'child_id' => ['required', 'integer'],
+            'note' => ['required', 'string', 'max:500'], 'approval_ref' => ['nullable', 'string', 'max:80']]);
+        $c = $this->centre($request, $agencyId, $scope);
+        $month = $this->month($request, $tz);
+        $this->enrolledHere((int) $c->id, (int) $d['child_id']);
+        DB::table('ab_claim_absences')->updateOrInsert(
+            ['child_id' => (int) $d['child_id'], 'centre_id' => (int) $c->id, 'month' => $month],
+            ['agency_id' => $agencyId, 'note' => trim($d['note']), 'approval_ref' => $d['approval_ref'] ?? null, 'set_by_id' => $request->user()?->id,
+                'updated_at' => now(), 'created_at' => now()]
+        );
+
+        return response()->json(['ok' => true, 'message' => 'Approved absence saved for ' . Carbon::parse($month . '-01')->format('F Y') . '.']);
+    }
+
+    public function clearAbsence(Request $request): JsonResponse
+    {
+        [$agencyId, $scope, $tz] = $this->ctx($request);
+        $request->validate(['centre_id' => ['required', 'integer'], 'child_id' => ['required', 'integer']]);
+        $c = $this->centre($request, $agencyId, $scope);
+        $month = $this->month($request, $tz);
+        $n = DB::table('ab_claim_absences')->where('agency_id', $agencyId)->where('centre_id', $c->id)
+            ->where('child_id', (int) $request->input('child_id'))->where('month', $month)->delete();
+        abort_unless($n, 404, 'No approved absence recorded for that month.');
+
+        return response()->json(['ok' => true, 'message' => 'Approved absence removed.']);
+    }
+
+    private function enrolledHere(int $centreId, int $childId): void
+    {
+        $ok = DB::table('enrollments as e')->join('rooms as r', 'r.id', '=', 'e.room_id')->join('children as ch', 'ch.id', '=', 'e.child_id')
+            ->where('r.centre_id', $centreId)->where('e.child_id', $childId)->whereNull('ch.deleted_at')->exists();
+        abort_unless($ok, 404, 'That child is not enrolled at this location.');
     }
 
     /** [workforce data, month] for the screen and the CSV. */

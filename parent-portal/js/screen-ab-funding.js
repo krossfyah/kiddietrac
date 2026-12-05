@@ -6,7 +6,10 @@
    Licensing Portal (no public API: export, never submit). Per child: age
    category, the hours registered for the month (carried forward until
    changed), attendance, the parent fee charged against the flat-fee limit.
-   "Mark as entered" keeps a snapshot for six years.
+   "Mark as entered" keeps a snapshot for six years. Each location keeps its
+   Schedule A fees (from a date) for an estimated grant per child - an
+   estimate, the portal's figure is final - and a child away all month with
+   the grant team's approval can be marked as an approved absence.
 
    #ab-funding (agency_admin, centre_director; platform admins inside an
    agency). Alberta only: the menu item shows where /director/ab-funding
@@ -25,7 +28,7 @@
   var BASE = '/director/ab-funding';
   var CAT = { full: 'Full time', part: 'Part time', under: 'Under 50 h', preschool: 'Preschool' };
   var STATUS = {
-    claim: ['Claim', '#1E8E60', '#E7F4EC'], zero: ['Zero attendance', '#AE7015', '#FBF1DC'],
+    claim: ['Claim', '#1E8E60', '#E7F4EC'], approved_absence: ['Approved absence', '#1F6FB2', '#E8F1FB'], zero: ['Zero attendance', '#AE7015', '#FBF1DC'],
     not_set: ['Hours not set', '#BE4038', '#FBE9E6'], not_eligible: ['Not eligible', '#64748B', '#F1F5F9']
   };
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -109,6 +112,70 @@
     ] });
   }
 
+  // ── Approved absence (house popup) ────────────────────────────────
+  function openAbsence(main, l) {
+    var a = l.absence || {};
+    var wrap = document.createElement('div');
+    wrap.innerHTML = '<div style="font-size:13px;color:#334155;margin:0 0 10px;"><b>' + esc(l.name) + '</b> · ' + esc(monthLabel(S.month)) + '</div>'
+      + '<p style="font-size:12.5px;color:#475569;margin:0 0 10px;line-height:1.5;"><span>For a child away the whole month for a medical reason or a public health order, when the Affordability Grant team has approved the claim. Without it the month is claimed as zero attendance hours.</span></p>'
+      + '<label style="display:block;margin:0 0 10px;"><span style="display:block;font-size:12px;font-weight:600;color:#475569;margin:0 0 4px;">Why the child was away</span>'
+      + '<textarea data-abf-note maxlength="500" style="' + INPUT + 'width:100%;height:64px;font-family:inherit;">' + esc(a.note || '') + '</textarea></label>'
+      + '<label style="display:block;"><span style="display:block;font-size:12px;font-weight:600;color:#475569;margin:0 0 4px;">Approval reference <span style="font-weight:400;color:#94A3B8;">(optional)</span></span>'
+      + '<input type="text" maxlength="80" data-abf-aref value="' + esc(a.approval_ref || '') + '" style="' + INPUT + 'width:100%;"></label>';
+    var actions = [{ label: 'Cancel' }];
+    if (l.absence) actions.push({ label: 'Remove', busyLabel: 'Removing…', handler: function () {
+      return Api.delete(BASE + '/absences?centre_id=' + encodeURIComponent(S.centre) + '&child_id=' + l.child_id + '&month=' + encodeURIComponent(S.month)).then(function (r) {
+        toast('✅', 'Removed', r && r.message, '#16A34A'); paintClaim(main);
+      }).catch(function (e) { toast('⚠️', 'Could not remove it', e && e.message, '#DC2626'); return false; });
+    } });
+    actions.push({ label: 'Save', primary: true, busyLabel: 'Saving…', handler: function () {
+      var note = (wrap.querySelector('[data-abf-note]').value || '').trim();
+      if (!note) { toast('⚠️', 'Add a note', 'Why the child was away.', '#DC2626'); return false; }
+      return Api.post(BASE + '/absences', { centre_id: S.centre, child_id: l.child_id, month: S.month, note: note, approval_ref: wrap.querySelector('[data-abf-aref]').value || null }).then(function (r) {
+        toast('✅', 'Saved', r && r.message, '#16A34A'); paintClaim(main);
+      }).catch(function (e) { toast('⚠️', 'Could not save', e && e.message, '#DC2626'); return false; });
+    } });
+    Shell.Modal.open({ title: 'Approved absence', body: wrap, actions: actions });
+  }
+
+  // ── Schedule A fees (house popup) ──────────────────────────────────
+  async function openSchedule(main) {
+    var sc;
+    try { sc = await Api.get(BASE + '/schedule?centre_id=' + encodeURIComponent(S.centre)); }
+    catch (e) { toast('⚠️', 'Could not load the fees', e && e.message, '#DC2626'); return; }
+    var first = S.month + '-01';
+    var wrap = document.createElement('div');
+    var rows = Object.keys(sc.categories).map(function (k) {
+      var f = sc.in_force[k] || {};
+      return '<tr><td>' + esc(sc.categories[k]) + (f.from ? '<div style="font-size:11.5px;color:#94A3B8;"><span>since</span> ' + esc(day(f.from)) + '</div>' : '') + '</td>'
+        + '<td><input type="number" min="0" step="0.01" data-abf-ft="' + k + '" value="' + esc(f.full == null ? '' : f.full) + '" style="' + INPUT + 'width:110px;"></td>'
+        + '<td><input type="number" min="0" step="0.01" data-abf-pt="' + k + '" value="' + esc(f.part == null ? '' : f.part) + '" placeholder="' + esc(f.full ? (f.full * sc.part_time_pct / 100).toFixed(2) : '') + '" style="' + INPUT + 'width:110px;"></td></tr>';
+    }).join('');
+    var hist = (sc.history || []).slice(0, 30).map(function (h) {
+      return '<tr><td>' + esc(day(h.from)) + '</td><td>' + esc(sc.categories[h.category] || h.category) + '</td><td>' + (h.full == null ? '—' : money(h.full)) + '</td><td>' + (h.part == null ? '—' : money(h.part)) + '</td><td>' + esc(h.by || '') + ' · ' + esc(h.at) + '</td></tr>';
+    }).join('');
+    wrap.innerHTML = '<p style="font-size:12.5px;color:#475569;margin:0 0 10px;line-height:1.5;"><span>The monthly childcare fee for each age category in Schedule A of this location\'s grant agreement. The estimated grant is this fee less the flat parent fee; a part-time fee left blank is taken as</span> ' + esc(sc.part_time_pct) + '% <span>of the full-time fee.</span></p>'
+      + '<label style="display:block;margin:0 0 10px;"><span style="display:block;font-size:12px;font-weight:600;color:#475569;margin:0 0 4px;">These fees apply from</span><input type="date" data-abf-from value="' + esc(first) + '" style="' + INPUT + '"></label>'
+      + '<div style="overflow-x:auto;"><table data-kt-no-kebab data-kt-no-controls data-kt-no-filter style="width:100%;font-size:12.5px;"><thead><tr><th>Age category</th><th>Full time ($ a month)</th><th>Part time ($ a month)</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+      + (hist ? '<details style="margin-top:12px;"><summary style="cursor:pointer;font-size:12.5px;font-weight:600;color:#334155;">Earlier fees</summary><div style="overflow-x:auto;"><table data-kt-no-kebab data-kt-no-controls data-kt-no-filter style="width:100%;font-size:12px;"><thead><tr><th>From</th><th>Age category</th><th>Full time</th><th>Part time</th><th>Saved</th></tr></thead><tbody>' + hist + '</tbody></table></div></details>' : '');
+    Shell.Modal.open({ title: 'Schedule A fees · ' + sc.centre.name, body: wrap, large: true, actions: [
+      { label: 'Cancel' },
+      { label: 'Save fees', primary: true, busyLabel: 'Saving…', handler: function () {
+        var fees = {};
+        Object.keys(sc.categories).forEach(function (k) {
+          var ft = wrap.querySelector('[data-abf-ft="' + k + '"]').value, pt = wrap.querySelector('[data-abf-pt="' + k + '"]').value;
+          var f = sc.in_force[k] || {};
+          var same = String(ft) === String(f.full == null ? '' : f.full) && String(pt) === String(f.part == null ? '' : f.part);
+          if ((ft !== '' || pt !== '') && !same) fees[k] = { full: ft === '' ? null : +ft, part: pt === '' ? null : +pt };
+        });
+        if (!Object.keys(fees).length) { toast('⚠️', 'Nothing changed', 'Type the new fees first.', '#DC2626'); return false; }
+        return Api.post(BASE + '/schedule', { centre_id: S.centre, effective_from: wrap.querySelector('[data-abf-from]').value, fees: fees }).then(function (r) {
+          toast('✅', 'Saved', r && r.message, '#16A34A'); paintClaim(main);
+        }).catch(function (e) { toast('⚠️', 'Could not save', e && e.message, '#DC2626'); return false; });
+      } }
+    ] });
+  }
+
   function openEntered(main, d) {
     var wrap = document.createElement('div');
     wrap.innerHTML = '<p style="font-size:13px;color:#334155;margin:0 0 10px;line-height:1.5;"><span>Once you have entered this month\'s claim in the Child Care Licensing Portal, save a copy here. It is kept for six years as the claims record.</span></p>'
@@ -149,10 +216,12 @@
         + '<td>' + pill(l.status) + '</td>'
         + '<td style="white-space:nowrap;">' + esc(l.attended_days) + ' <span>days</span><div style="font-size:11.5px;color:#64748B;">' + esc(l.attended_hours) + ' h</div></td>'
         + '<td style="white-space:nowrap;">' + fee + '</td>'
+        + '<td style="white-space:nowrap;">' + (l.estimated_grant == null ? '<span style="color:#94A3B8;">—</span>' : '<b>' + money(l.estimated_grant) + '</b>') + '</td>'
         + '<td style="font-size:12px;color:' + (l.flags.length ? '#9A3412' : '#94A3B8') + ';min-width:180px;">' + (l.flags.length ? l.flags.map(esc).join('<br>') : '—') + '</td>'
-        + '<td style="white-space:nowrap;">' + (d.centre.preschool ? '' : '<button type="button" data-abf-set="' + i + '" style="' + BTN + '">Set hours</button>') + '</td>'
+        + '<td style="white-space:nowrap;">' + (d.centre.preschool ? '' : '<button type="button" data-abf-set="' + i + '" style="' + BTN + '">Set hours</button> ')
+        + '<button type="button" data-abf-abs="' + i + '" style="' + BTN + '">' + (l.absence ? 'Edit absence' : 'Approved absence') + '</button></td>'
         + '</tr>';
-    }).join('') || '<tr><td colspan="8" style="text-align:center;color:#64748B;padding:22px;">No children enrolled at this location in this month.</td></tr>';
+    }).join('') || '<tr><td colspan="9" style="text-align:center;color:#64748B;padding:22px;">No children enrolled at this location in this month.</td></tr>';
     var ent = d.entered;
     box.innerHTML = unconfirmedNote(d.settings)
       + (ent ? '<div style="background:#ECFDF5;border:1px solid #A7F3D0;color:#065F46;border-radius:10px;padding:10px 12px;font-size:12.5px;margin:0 0 12px;">✓ <span>Marked as entered in the portal</span> '
@@ -161,20 +230,27 @@
       + '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px;">'
       +   tile(t.children, 'Children', '#0F2540')
       +   (d.centre.preschool ? tile(t.preschool, 'Preschool', '#1E8E60') : tile(t.full, 'Full time', '#1E8E60') + tile(t.part, 'Part time', '#1E8E60'))
+      +   (t.approved_absence ? tile(t.approved_absence, 'Approved absence', '#1F6FB2') : '')
       +   tile(t.zero, 'Zero attendance', t.zero ? '#AE7015' : '#64748B')
       +   tile(t.not_set, 'Hours not set', t.not_set ? '#BE4038' : '#1E8E60')
-      +   tile(t.over_cap, 'Over the fee limit', t.over_cap ? '#BE4038' : '#1E8E60')
+      +   tile(t.over_cap, 'Fees to check', t.over_cap ? '#AE7015' : '#1E8E60')
+      +   tile(money(t.estimated_total), 'Estimated grant*', '#0F2540')
       +   tile(t.not_eligible, 'Not eligible', '#64748B')
       +   '<div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;">'
+      +     '<button type="button" data-abf-sched style="' + BTN + '">Schedule A fees</button>'
       +     '<button type="button" data-abf-csv style="' + BTN + '">Spreadsheet</button>'
       +     '<button type="button" data-abf-pdf style="' + BTN + '">Claim sheet (PDF)</button>'
       +     '<button type="button" data-abf-entered style="' + PRIMARY + '">Mark as entered…</button>'
       +   '</div></div>'
-      + '<div class="kt-card" style="overflow-x:auto;"><table style="width:100%;"><thead><tr><th>Child</th><th>Age category</th><th>Registered hours</th><th>Claim</th><th>Attended</th><th>Parent fee</th><th>Notes</th><th></th></tr></thead>'
+      + '<div class="kt-card" style="overflow-x:auto;"><table style="width:100%;"><thead><tr><th>Child</th><th>Age category</th><th>Registered hours</th><th>Claim</th><th>Attended</th><th>Parent fee</th><th>Estimated grant*</th><th>Notes</th><th></th></tr></thead>'
       + '<tbody>' + rows + '</tbody></table></div>'
+      + '<p style="font-size:12px;color:#334155;margin:10px 0 0;line-height:1.5;"><b>* <span>Estimate — the portal\'s figure is final.</span></b> <span>Schedule A fee for the age category less the flat parent fee.</span>'
+      + (t.no_schedule ? ' <span style="color:#9A3412;">' + esc(t.no_schedule) + ' <span>' + (t.no_schedule === 1 ? 'claimed child has no Schedule A fee for their age category - add it under Schedule A fees.' : 'claimed children have no Schedule A fee for their age category - add them under Schedule A fees.') + '</span></span>' : '') + '</p>'
       + '<p style="font-size:12px;color:#64748B;margin:10px 0 0;line-height:1.5;"><span>Enter these figures in the Child Care Licensing Portal - KiddieTrac does not submit claims. Attendance and fees come from sign-ins and invoices for the month.</span> '
       + '<span>Source</span>: ' + esc((d.settings && d.settings.source) || '') + '.</p>';
     box.querySelectorAll('[data-abf-set]').forEach(function (b) { b.onclick = function () { openHours(main, d.lines[+b.getAttribute('data-abf-set')]); }; });
+    box.querySelectorAll('[data-abf-abs]').forEach(function (b) { b.onclick = function () { openAbsence(main, d.lines[+b.getAttribute('data-abf-abs')]); }; });
+    box.querySelector('[data-abf-sched]').onclick = function () { openSchedule(main); };
     var file = 'affordability-claim-' + S.month;
     box.querySelector('[data-abf-csv]').onclick = function () { download(this, '/claim/export' + q() + '&format=csv', file, 'csv'); };
     box.querySelector('[data-abf-pdf]').onclick = function () { download(this, '/claim/export' + q() + '&format=pdf', file, 'pdf'); };

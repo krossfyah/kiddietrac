@@ -44,14 +44,16 @@
   <td><b>{{ $t['full'] }}</b>full time</td>
   <td><b>{{ $t['part'] }}</b>part time</td>
   @if($t['preschool'])<td><b>{{ $t['preschool'] }}</b>preschool</td>@endif
+  @if($t['approved_absence'])<td><b>{{ $t['approved_absence'] }}</b>approved absence</td>@endif
   <td><b>{{ $t['zero'] }}</b>zero attendance</td>
   <td><b>{{ $t['not_eligible'] }}</b>not eligible</td>
   <td><b>{{ $t['not_set'] }}</b>hours not set</td>
-  <td><b>{{ $t['over_cap'] }}</b>over the fee limit</td>
+  <td><b>{{ $t['over_cap'] }}</b>fees to check</td>
+  <td><b>${{ number_format($t['estimated_total'], 2) }}</b>estimated grant*</td>
 </tr></table>
 <table class="list">
   <tr><th>Child</th><th>Birthdate</th><th>Age category</th><th class="num">Reg. hours</th><th>Category</th><th>Claim</th>
-      <th class="num">Days</th><th class="num">Hours</th><th class="num">Parent fee</th><th class="num">Supplemental</th><th class="num">Limit</th><th>Parent / guardian</th><th>Notes</th></tr>
+      <th class="num">Days</th><th class="num">Hours</th><th class="num">Parent fee</th><th class="num">Supplemental</th><th class="num">Limit</th><th class="num">Est. grant*</th><th>Parent / guardian</th><th>Notes</th></tr>
   @foreach($sheet['lines'] as $l)
     @php $p = $l['parents'][0] ?? null; @endphp
     <tr>
@@ -66,12 +68,14 @@
       <td class="num">${{ number_format($l['parent_fee'], 2) }}</td>
       <td class="num">${{ number_format($l['supplemental_fees'], 2) }}</td>
       <td class="num">{{ $l['fee_cap'] === null ? '—' : '$' . number_format($l['fee_cap'], 2) }}</td>
+      <td class="num">{{ $l['estimated_grant'] === null ? '—' : '$' . number_format($l['estimated_grant'], 2) }}</td>
       <td>@if($p){{ $p['name'] }}<br><span class="muted">{{ $p['phone'] }}@if($p['phone'] && $p['email']) · @endif{{ $p['email'] }}</span>@else<span class="warn">No parent on file</span>@endif</td>
       <td class="{{ $l['flags'] ? 'warn' : 'muted' }}">{{ implode(' ', $l['flags']) }}</td>
     </tr>
   @endforeach
-  @if(! $sheet['lines'])<tr><td colspan="13" class="muted">No children enrolled at this location in {{ $monthLabel }}.</td></tr>@endif
+  @if(! $sheet['lines'])<tr><td colspan="14" class="muted">No children enrolled at this location in {{ $monthLabel }}.</td></tr>@endif
 </table>
+<div class="muted" style="margin-top:6px;">* Estimate — the portal's figure is final. From the location's Schedule A fees in KiddieTrac less the flat parent fee@if($sheet['totals']['no_schedule']); {{ $sheet['totals']['no_schedule'] }} claimed {{ $sheet['totals']['no_schedule'] === 1 ? 'child has' : 'children have' }} no fee on file for their age category@endif.</div>
 @if($unconfirmed)
   <div class="note"><b>To be confirmed:</b> {{ implode('; ', $unconfirmed) }}. These figures are settings in KiddieTrac and have not been checked against a published source.</div>
 @endif

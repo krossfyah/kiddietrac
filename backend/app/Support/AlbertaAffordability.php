@@ -26,6 +26,11 @@ use Illuminate\Support\Facades\DB;
  * including supplemental fees) are kept six years after the agreement ends: the sheet is built from those records, and
  * "Marked as entered" saves a snapshot in ab_claim_records, which nothing deletes.
  *
+ * ESTIMATED GRANT (Anthony, 2026-12-05): each location's Schedule A childcare fee per age category (ab_schedule_fees, from a
+ * date) less the flat parent fee - full time: fee - $326.25; part time: the part-time fee (65% of the full-time fee when
+ * none is typed) - $230; preschool: up to $100. An estimate only: the licensing portal's figure is final.
+ * APPROVED ABSENCE: a child away all month with the grant team's approval (ab_claim_absences) is claimed, not "zero".
+ *
  * EVERY RATE, CAP AND THRESHOLD is a platform setting ('ab_affordability', DEFAULTS below), editable by a platform admin
  * without a deploy, and each carries 'confirmed' - false means we could not verify it against a published source and the
  * screens say so (the Workforce Supports 181 hours a month, the kindergarten age date). Nothing here blocks anything.
@@ -145,6 +150,31 @@ final class AlbertaAffordability
         return $out;
     }
 
+    /** Schedule A fees in force on a date, per age category: [cat => ['full' => ?float, 'part' => ?float, 'from' => date]]. */
+    public static function scheduleFees(int $centreId, string $onDate): array
+    {
+        $rows = DB::table('ab_schedule_fees')->where('centre_id', $centreId)->where('effective_from', '<=', $onDate)
+            ->orderBy('effective_from')->orderBy('id')->get(['age_category', 'full_time_fee', 'part_time_fee', 'effective_from']);
+        $out = [];
+        foreach ($rows as $r) $out[$r->age_category] = ['full' => $r->full_time_fee === null ? null : (float) $r->full_time_fee,
+            'part' => $r->part_time_fee === null ? null : (float) $r->part_time_fee, 'from' => (string) $r->effective_from];
+
+        return $out;
+    }
+
+    /** Estimated grant for one child: null when it cannot be estimated (no fee on file, not claimed). Pure. */
+    public static function estimate(?string $cat, ?array $fee, array $s): ?float
+    {
+        if (! $fee) return null;
+        if ($cat === 'full' && $fee['full'] !== null) return round(max(0, $fee['full'] - (float) $s['full_time_parent_fee']), 2);
+        if ($cat === 'part') {
+            $pt = $fee['part'] ?? ($fee['full'] !== null ? round($fee['full'] * (float) $s['part_time_funding_pct'] / 100, 2) : null);
+            return $pt === null ? null : round(max(0, $pt - (float) $s['part_time_parent_fee']), 2);
+        }
+
+        return null;
+    }
+
     /**
      * The month's claim sheet for one location.
      * @return array{lines:array, totals:array}
@@ -177,6 +207,9 @@ final class AlbertaAffordability
         $ids = array_keys($byChild);
 
         $reg = self::registeredHours($ids, $centreId, $month);
+        $fees = self::scheduleFees($centreId, $start->toDateString());
+        $away = $ids ? DB::table('ab_claim_absences')->where('centre_id', $centreId)->where('month', $month)->whereIn('child_id', $ids)
+            ->get(['child_id', 'note', 'approval_ref'])->keyBy('child_id') : collect();
 
         // Attendance: visits per local day, summed.
         [$a, $b] = AgencyTime::spanRange($agencyId, $start->toDateString(), $end->toDateString());
@@ -194,7 +227,7 @@ final class AlbertaAffordability
         }
 
         // Parent fees charged: invoices for the month (by period start), not void or draft.
-        $fees = [];
+        $charged = [];
         if ($ids) {
             $lines = DB::table('invoice_lines as l')->join('invoices as i', 'i.id', '=', 'l.invoice_id')
                 ->whereIn('l.child_id', $ids)->whereNotIn('i.status', ['void', 'draft'])
@@ -202,9 +235,9 @@ final class AlbertaAffordability
                 ->get(['l.child_id', 'l.line_type', 'l.amount']);
             foreach ($lines as $l) {
                 $cid = (int) $l->child_id;
-                $fees[$cid] ??= ['care' => 0.0, 'supplemental' => 0.0, 'invoiced' => true];
-                if ($l->line_type === 'tuition') $fees[$cid]['care'] += (float) $l->amount;
-                elseif (! in_array($l->line_type, ['adjustment', 'subsidy', 'discount', 'credit', 'refund'], true)) $fees[$cid]['supplemental'] += (float) $l->amount;
+                $charged[$cid] ??= ['care' => 0.0, 'supplemental' => 0.0, 'invoiced' => true];
+                if ($l->line_type === 'tuition') $charged[$cid]['care'] += (float) $l->amount;
+                elseif (! in_array($l->line_type, ['adjustment', 'subsidy', 'discount', 'credit', 'refund'], true)) $charged[$cid]['supplemental'] += (float) $l->amount;
             }
         }
 
@@ -220,7 +253,8 @@ final class AlbertaAffordability
         $open = $centre->open_time ? substr((string) $centre->open_time, 0, 5) : null;
         $close = $centre->close_time ? substr((string) $centre->close_time, 0, 5) : null;
         $out = [];
-        $t = ['children' => 0, 'full' => 0, 'part' => 0, 'preschool' => 0, 'under' => 0, 'not_set' => 0, 'zero' => 0, 'not_eligible' => 0, 'over_cap' => 0, 'no_fee' => 0];
+        $t = ['children' => 0, 'full' => 0, 'part' => 0, 'preschool' => 0, 'under' => 0, 'not_set' => 0, 'zero' => 0, 'not_eligible' => 0, 'over_cap' => 0, 'no_fee' => 0,
+            'approved_absence' => 0, 'estimated_total' => 0.0, 'no_schedule' => 0];
         foreach ($byChild as $cid => $e) {
             $t['children']++;
             $age = self::ageCategory($e->date_of_birth, $start, (string) $s['kindergarten_age_by']);
@@ -233,8 +267,9 @@ final class AlbertaAffordability
             $cat = $preschool ? 'preschool' : self::hoursCategory($hrs, $s);
             $mins = $att[$cid]['minutes'] ?? 0;
             $attDays = $att[$cid]['days'] ?? 0;
-            $care = round((float) ($fees[$cid]['care'] ?? 0), 2);
-            $sup = round((float) ($fees[$cid]['supplemental'] ?? 0), 2);
+            $care = round((float) ($charged[$cid]['care'] ?? 0), 2);
+            $sup = round((float) ($charged[$cid]['supplemental'] ?? 0), 2);
+            $abs = $away[$cid] ?? null;
             $flags = [];
             $status = 'claim';
             $cap = null;
@@ -242,9 +277,14 @@ final class AlbertaAffordability
             if ($age === 'school') { $status = 'not_eligible'; $flags[] = 'School-age (grade 1 and up): not eligible for the grant.'; }
             elseif (! $preschool && $cat === null) { $status = 'not_set'; $flags[] = 'Set the hours this child is registered to attend this month.'; }
             elseif ($cat === 'under') { $status = 'not_eligible'; $flags[] = 'Under ' . (int) $s['part_time_hours'] . ' hours: no grant - the program sets the fee.'; }
-            if ($status === 'claim' && $attDays === 0) {
+            if ($status === 'claim' && $attDays === 0 && $abs) {
+                $status = 'approved_absence';
+                $flags[] = 'Approved absence' . ($abs->approval_ref ? ' (' . $abs->approval_ref . ')' : '') . ': ' . $abs->note;
+            } elseif ($status === 'claim' && $attDays === 0) {
                 $status = 'zero';
                 $flags[] = $monthOver ? 'No attendance all month: claim zero attendance hours (no grant this month).' : 'No attendance yet this month.';
+            } elseif ($abs) {
+                $flags[] = 'An approved absence is recorded, but the child attended this month - remove it if it does not apply.';
             }
             if ($cat === 'full') $cap = (float) $s['full_time_parent_fee'];
             elseif ($cat === 'part') $cap = (float) $s['part_time_parent_fee'];
@@ -256,10 +296,18 @@ final class AlbertaAffordability
             if ($age === 'kindergarten' && $status !== 'not_eligible') $flags[] = 'Kindergarten-age: only care during school hours is claimed; full-time kindergarten is not eligible.';
             if ($cap !== null && $care > $cap + 0.005) {
                 $t['over_cap']++;
-                $flags[] = 'Parent charged $' . number_format($care, 2) . ' for care - more than the $' . number_format($cap, 2) . ($preschool ? ' after the preschool reduction.' : ' flat fee.');
+                $flags[] = 'Fees invoiced this month ($' . number_format($care, 2) . ') are above the $' . number_format($cap, 2) . ($preschool ? ' left after the preschool reduction' : ' cap')
+                    . ' - check if billing is weekly or split.';
             }
-            if (empty($fees[$cid]) && in_array($status, ['claim', 'zero'], true)) { $t['no_fee']++; $flags[] = 'No parent fee invoiced for this month.'; }
-            if ($status === 'claim') $t[$cat === 'preschool' ? 'preschool' : $cat]++;
+            if (empty($charged[$cid]) && in_array($status, ['claim', 'zero', 'approved_absence'], true)) { $t['no_fee']++; $flags[] = 'No parent fee invoiced for this month.'; }
+            $est = null;
+            if (in_array($status, ['claim', 'approved_absence'], true)) {
+                $est = $preschool ? $grant : self::estimate($cat, $age ? ($fees[$age] ?? null) : null, $s);
+                if ($est === null) $t['no_schedule']++;
+                else $t['estimated_total'] += $est;
+            }
+            if ($status === 'approved_absence') $t['approved_absence']++;
+            if ($status === 'claim' || $status === 'approved_absence') $t[$cat === 'preschool' ? 'preschool' : $cat]++;
             elseif ($status === 'zero') $t['zero']++;
             elseif ($status === 'not_set') $t['not_set']++;
             else { $t['not_eligible']++; if ($cat === 'under') $t['under']++; }
@@ -272,12 +320,16 @@ final class AlbertaAffordability
                 'hours_category' => $cat, 'status' => $status,
                 'attended_hours' => round($mins / 60, 1), 'attended_days' => $attDays,
                 'parent_fee' => $care, 'supplemental_fees' => $sup, 'fee_cap' => $cap, 'preschool_grant' => $grant,
+                'estimated_grant' => $est, 'schedule_fee' => $age ? ($fees[$age] ?? null) : null,
+                'absence' => $abs ? ['note' => $abs->note, 'approval_ref' => $abs->approval_ref] : null,
                 'parents' => $parents[(int) $e->family_id] ?? [],
                 'flags' => $flags,
             ];
         }
 
-        return ['lines' => $out, 'totals' => $t, 'month_over' => $monthOver];
+        $t['estimated_total'] = round($t['estimated_total'], 2);
+
+        return ['lines' => $out, 'totals' => $t, 'month_over' => $monthOver, 'schedule' => $fees];
     }
 
     /** Workforce Supports: hours worked in the month by program staff at these locations, with ECE level. */

@@ -1862,6 +1862,10 @@ Route::post('/public/tours', [\App\Http\Controllers\Api\CareController::class, '
             Route::post('/ab-funding/claim/entered',             [\App\Http\Controllers\Api\AlbertaFundingController::class, 'markEntered'])->middleware('throttle:30,1,r-abfund');
             Route::get('/ab-funding/workforce',                  [\App\Http\Controllers\Api\AlbertaFundingController::class, 'workforce']);
             Route::get('/ab-funding/workforce/export',           [\App\Http\Controllers\Api\AlbertaFundingController::class, 'workforceExport']);
+            Route::get('/ab-funding/schedule',                   [\App\Http\Controllers\Api\AlbertaFundingController::class, 'schedule']);
+            Route::post('/ab-funding/schedule',                  [\App\Http\Controllers\Api\AlbertaFundingController::class, 'saveSchedule'])->middleware('throttle:30,1,r-abfund');
+            Route::post('/ab-funding/absences',                  [\App\Http\Controllers\Api\AlbertaFundingController::class, 'setAbsence'])->middleware('throttle:60,1,r-abfund');
+            Route::delete('/ab-funding/absences',                [\App\Http\Controllers\Api\AlbertaFundingController::class, 'clearAbsence'])->middleware('throttle:60,1,r-abfund');
             Route::get('/licensing-notices/{id}/proof',          [\App\Http\Controllers\Api\LicensingNoticeController::class, 'proof'])->whereNumber('id');
 
             // v21: AI Lesson Plan Generator

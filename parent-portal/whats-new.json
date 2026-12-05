@@ -4,6 +4,17 @@
         {
             "type": "new",
             "date": "2026-12-05",
+            "icon": "🧾",
+            "title": "Alberta funding: estimated grant and approved absences",
+            "body": "Alberta agencies: add each location’s Schedule A fees and the claim sheet shows every child’s estimated grant (the licensing portal’s figure is final). Mark a child away all month with the grant team’s approval as an approved absence, and fee checks now say what to look at.",
+            "roles": [
+                "agency_admin",
+                "centre_director"
+            ]
+        },
+        {
+            "type": "new",
+            "date": "2026-12-05",
             "icon": "🦞",
             "title": "Nova Scotia child care rules",
             "body": "Nova Scotia agencies: choose Nova Scotia as your province and KiddieTrac uses its rules - full-day, part-day and school-age programs and family child-care homes; Room ratios warns by the youngest child (1:4, 1:6, 1:8, or 1:7 for preschoolers with toddlers over 30 months) and the room size limits; family homes are checked against the limit of 7 with your own children counted; staff checks include first aid with infant CPR and the Child Abuse Register check from age 13. The Ontario CWELCC screens are hidden.",
