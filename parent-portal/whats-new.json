@@ -4,6 +4,24 @@
         {
             "type": "new",
             "date": "2026-12-05",
+            "icon": "📘",
+            "title": "Help: province & state requirements guides",
+            "body": "Help & guides has a new Province & state requirements section: one guide for each province and state KiddieTrac knows (Ontario, Alberta, Nova Scotia, British Columbia, Ohio, California, Texas and New York). Each says which ratios, staff checks, incident steps, funding tools and record rules KiddieTrac checks for you, what is a warning and what is enforced, and what your agency still does itself, with buttons to the right screens. New guides also cover Complaints log, Licensing notices, Funding claims, Funding and staffing, and ADP.",
+            "roles": [
+                "agency_admin",
+                "platform_admin",
+                "centre_director"
+            ],
+            "title_fr": "Aide : guides des exigences par province et par État",
+            "body_fr": "Aide et guides comporte une nouvelle section Exigences par province et par État : un guide pour chaque province et État que KiddieTrac connaît (Ontario, Alberta, Nouvelle-Écosse, Colombie-Britannique, Ohio, Californie, Texas et New York). Chacun indique les ratios, les vérifications du personnel, les étapes en cas d’incident, les outils de financement et les règles de conservation que KiddieTrac vérifie pour vous, ce qui est un avertissement et ce qui est appliqué, et ce que votre agence fait encore elle-même, avec des boutons vers les bons écrans. De nouveaux guides couvrent aussi le registre des plaintes, les avis de délivrance de permis, les demandes de financement, le financement et la dotation, et ADP.",
+            "title_es": "Ayuda: guías de requisitos por provincia y estado",
+            "body_es": "Ayuda y guías tiene una nueva sección de requisitos por provincia y estado: una guía para cada provincia y estado que KiddieTrac conoce (Ontario, Alberta, Nueva Escocia, Columbia Británica, Ohio, California, Texas y Nueva York). Cada una explica qué proporciones, verificaciones del personal, pasos ante incidentes, herramientas de financiación y reglas de conservación de registros revisa KiddieTrac por usted, qué es un aviso y qué se aplica, y qué sigue haciendo su agencia, con botones a las pantallas correspondientes. También hay guías nuevas para el registro de quejas, los avisos de licencia, las solicitudes de financiación, la financiación y el personal, y ADP.",
+            "title_hi": "सहायता: प्रांत और राज्य की आवश्यकताओं की गाइड",
+            "body_hi": "सहायता और गाइड में एक नया अनुभाग है, प्रांत और राज्य की आवश्यकताएँ: KiddieTrac जिन प्रांतों और राज्यों को जानता है उनमें से हर एक के लिए एक गाइड (ओंटारियो, अल्बर्टा, नोवा स्कोशिया, ब्रिटिश कोलंबिया, ओहायो, कैलिफ़ोर्निया, टेक्सास और न्यूयॉर्क)। हर गाइड बताती है कि KiddieTrac आपके लिए कौन-से अनुपात, स्टाफ़ जाँचें, घटना के चरण, फ़ंडिंग टूल और रिकॉर्ड रखने के नियम जाँचता है, क्या सिर्फ़ चेतावनी है और क्या लागू किया जाता है, और आपकी एजेंसी को अब भी ख़ुद क्या करना है, सही स्क्रीन के बटनों के साथ। नई गाइड शिकायत लॉग, लाइसेंसिंग सूचनाएँ, फ़ंडिंग दावे, फ़ंडिंग और स्टाफ़िंग, और ADP भी समझाती हैं।"
+        },
+        {
+            "type": "new",
+            "date": "2026-12-05",
             "icon": "🧾",
             "title": "Nova Scotia funding and staffing",
             "body": "Nova Scotia centres: mark a location as a funded centre and its invoices show the province's daily fee reduction for each child, while new registration or waitlist fees and fee increases are refused there. The same screen builds the QIG worksheet for each 2-week reporting period and the monthly Child Care Subsidy claim (due by the 15th), and records the acting director; Room ratios now checks that two thirds of staff are classified and that the director or acting director is on duty.",
